@@ -33,7 +33,8 @@ unit SdCompBar;
   What is typed in the list is the filter, over every category (as Component Bar's: the category
   goes back to All Components, and choosing a category clears the filter): the names that begin
   with the text, then - with Match Anywhere - those that hold it further on; * and ? make it a mask.
-  Enter or a double click chooses the selected component (OnChoose: the owner's Add to Form,
+  Enter or a double click chooses the selected component (with Shift: AddingAfter - beside the one
+  added before), OnChoose: the owner's Add to Form,
   which calls AddSelected; without it AddSelected itself), AddSelected adds it to the form being
   designed (OnAdd); a
   drag onto the form drops it there (OnCanDrop, OnDrop); Esc during the drag ends it without a
@@ -94,8 +95,8 @@ type
     tbMatchAnywhere: TToolButton;
     tbLetterBar: TToolButton;
     tbSep2: TToolButton;
-    tbResetUsage: TToolButton;
-    tbSep3: TToolButton;
+    tbFavourites: TToolButton;
+    tbSep4: TToolButton;
     tbProperties: TToolButton;
     Header: TPanel;
     CategoryLabel: TLabel;
@@ -107,6 +108,8 @@ type
     MenuActions: TActionList;
     aCompAdd: TAction;
     aCompShowCategory: TAction;
+    aCompFavourite: TAction;
+    aCompShowFavourites: TAction;
     aCompAll: TAction;
     aCompPrevCategory: TAction;
     aCompNextCategory: TAction;
@@ -117,6 +120,7 @@ type
     aCompMatchAnywhere: TAction;
     aCompToolBar: TAction;
     aCompLetterBar: TAction;
+    aCompClassic: TAction;
     aCompLettersLeft: TAction;
     aCompLettersRight: TAction;
     aCompResetUsage: TAction;
@@ -125,6 +129,7 @@ type
     CompPopup: TPopupMenu;
     pmComp1: TMenuItem;
     pmComp2: TMenuItem;
+    pmCompFavourite: TMenuItem;
     pmComp3: TMenuItem;
     pmComp4: TMenuItem;
     pmCompSort: TMenuItem;
@@ -136,6 +141,7 @@ type
     pmCompSort5: TMenuItem;
     pmCompToolBar: TMenuItem;
     pmCompLetters: TMenuItem;
+    pmCompClassic: TMenuItem;
     pmCompReset: TMenuItem;
     pmComp7: TMenuItem;
     pmComp5: TMenuItem;
@@ -158,7 +164,6 @@ type
     procedure ListClick(Sender: TObject);
     procedure ListKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure ListKeyPress(Sender: TObject; var Key: Char);
-    procedure ListDblClick(Sender: TObject);
     procedure ListDrawItem(Control: TWinControl; Index: Integer; Rect: TRect; State: TOwnerDrawState);
     procedure ListMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure ListMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
@@ -191,6 +196,7 @@ type
     FDragItem: TPaletteItem;         // what is dragged (a component template too)
     FOnAdd: TSdCompAddEvent;
     FOnChoose: TNotifyEvent;
+    FAddingAfter: Boolean;            // Shift held for the add being made (AddingAfter)
     FOnDrop: TSdCompDropEvent;
     FOnCanDrop: TSdCompCanDropEvent;
     FOnStatusChange: TNotifyEvent;
@@ -198,6 +204,8 @@ type
     FClassic: Boolean;
     FHideCategory: Boolean;
     FUsed: TStringList;           // the components added from the view: Class=count;last use
+    FFavourites: TStrings;        // the favourites by ItemTitle, sorted (Favourites)
+    FHasFavourites: Boolean;      // the Favourites category is listed: a favourite is offered, or it is shown
     FUsedIndex: TStringList;      // ... their class names, sorted; Objects: the line in FUsed (UsageOf)
     FUsedStale: Boolean;          // ... FUsed changed since FUsedIndex was made
     FSortMode: TSdCompSort;
@@ -239,7 +247,11 @@ type
     procedure IndexUsed;
     procedure UsageChanged;
     function GetUsed: TStrings;
+    procedure FavouritesChanged(Sender: TObject);
+    procedure StatusChanged;
     procedure Refill;
+    procedure ReadCategories;
+    procedure RefillFromTop;
     procedure FillCategoryMenu;
     procedure CategoryClick(Sender: TObject);
     procedure UpdateHeader;
@@ -248,6 +260,8 @@ type
     procedure SetFilter(const Value: string);
     procedure ShowList(const Category, Filter: string; LetterOnly: Boolean);
     function ListCommandKey(Key: Word; Shift: TShiftState): Boolean;
+    procedure ListDoubleClick(After: Boolean);
+    function StarAt(X: Integer): Boolean;
     procedure RunCommand(A: TAction);
     procedure ListCancel;
     procedure StopDrag;
@@ -264,13 +278,19 @@ type
     destructor Destroy; override;
     procedure Reload;                           // the palette changed (packages, its layout)
     procedure AddSelected;                      // Add to Form
-    procedure Choose;                           // Enter, a double click: OnChoose, else AddSelected
+    procedure Choose(After: Boolean);           // Enter, a double click: OnChoose, else AddSelected
     { the components of a category ('' = All Components), the filter cleared (Component Bar's) }
     procedure ShowCategory(const Name: string);
     { the previous (-1) / next (1) category, round; from All Components the last / first }
     procedure StepCategory(Delta: Integer);
     { Reset Usage Statistics: no component counts as added from the view any more }
     procedure ResetUsage;
+    { the item is one of the favourites; Add to / Remove from Favourites on the selected one }
+    function IsFavourite(Item: TPaletteItem): Boolean;
+    procedure ToggleFavourite(Item: TPaletteItem = nil);        // nil: the selected item
+    { the Favourites category is shown; Show Favourites shows it, or - shown - All Components }
+    function ShowingFavourites: Boolean;
+    procedure ShowFavourites;
     { the states of the view's commands: MenuActions' OnUpdate (at idle, when a menu opens, before a
       command runs); OnCanAdd says whether Add to Form can add }
     procedure UpdateCommands;
@@ -292,6 +312,9 @@ type
     property Classic: Boolean read FClassic write SetClassic;              // Component Bar's look (default)
     property HideCategory: Boolean read FHideCategory write SetHideCategory;   // False by default
     property Used: TStrings read GetUsed;      // kept by the owner (the settings): Class=count;last use
+    { the favourites (kept by the owner): a component's class name, a component template's caption;
+      while one of them is offered, the category Favourites leads the categories with them }
+    property Favourites: TStrings read FFavourites;
     property SortMode: TSdCompSort read FSortMode write SetSortMode;           // csName by default
     { the filter keeps the names that hold the text anywhere (Component Bar's Extended mode), else
       only those that begin with it (its Simple mode); True by default }
@@ -307,14 +330,19 @@ type
     property OnAdd: TSdCompAddEvent read FOnAdd write FOnAdd;
     property OnCanAdd: TSdCompCanAddEvent read FOnCanAdd write FOnCanAdd;
     property OnChoose: TNotifyEvent read FOnChoose write FOnChoose;
+    { during OnChoose / OnAdd: Shift was held with Enter or the double click - the component goes
+      beside the one added before (several in a row), not into the selected container }
+    property AddingAfter: Boolean read FAddingAfter;
     property OnDrop: TSdCompDropEvent read FOnDrop write FOnDrop;
     property OnCanDrop: TSdCompCanDropEvent read FOnCanDrop write FOnCanDrop;
-    { the list or the filter changed: StatusText says something new }
+    { the list or the filter changed - StatusText says something new -, or the list's colour, the
+      status line's ground (List.Color, the text CategoryLabel.Font.Color) }
     property OnStatusChange: TNotifyEvent read FOnStatusChange write FOnStatusChange;
   end;
 
 const
   AllComponents = 'All Components';
+  FavouritesName = 'Favourites';      // the category of the favourites (a palette page of that name gives way)
 
 { the keys of a list that a search box above it passes on (Up, Down, Page Up, Page Down): the
   list box moves its own selection; True and Key 0 when it was one of them }
@@ -340,7 +368,7 @@ procedure DrawComponentIcon(C: TCanvas; X, Top, Bottom: Integer; AClass: TClass)
 implementation
 
 uses
-  SdIcons;
+  CommCtrl, SdIcons;
 
 {$R *.dfm}
 
@@ -350,6 +378,25 @@ begin
   if not Result then Exit;
   SendMessage(List.Handle, WM_KEYDOWN, Key, 0);
   Key := 0;
+end;
+
+{ the star's left in a row W wide (16 px, 4 px from the right end) }
+function StarLeft(W: Integer): Integer;
+begin
+  Result := W - 4 - 16;
+end;
+
+{ an item by its name: a component template's caption (a template of a component's class is not
+  that component), else the class name - the menu's, the favourites' }
+function ItemTitle(Item: TPaletteItem): string;
+begin
+  if Item.Caption <> '' then Result := Item.Caption else Result := Item.ComponentClass.ClassName;
+end;
+
+{ ... as the list shows it: a component without its T (Frames for the Frames tool) }
+function ItemName(Item: TPaletteItem): string;
+begin
+  if Item.Caption <> '' then Result := Item.Caption else Result := ComponentDisplayName(Item.ComponentClass.ClassName);
 end;
 
 procedure DrawPaletteIcon(C: TCanvas; X, Top, Bottom: Integer; B: TBitmap);
@@ -544,6 +591,7 @@ type
   private
     FBar: TSdComponentBar;
     FWidth: Integer;              // the width the rows were drawn for
+    FStarClick: Boolean;          // the last press was on a star: its double click is that click's second half
   protected
     procedure Hook(var Message: TMessage); override;
   end;
@@ -603,11 +651,28 @@ begin
       begin
         P := SmallPointToPoint(TWMMouse(Message).Pos);
         Shift := KeysToShiftState(TWMMouse(Message).Keys);
+        { a double click after a press on a star: nothing more (the star's press may have changed the
+          list - the last favourite gone takes the category -, and the row now under the pointer is
+          not what was clicked) }
+        if (Message.Msg = WM_LBUTTONDBLCLK) and FStarClick then
+        begin
+          FStarClick := False;
+          Message.Result := 0;
+          Exit;
+        end;
         I := L.ItemAtPos(P, True);
-        if I >= 0 then L.ItemIndex := I;
         if L.CanFocus and not L.Focused then L.SetFocus;
+        { on a row's star: that item a favourite, or no longer - not chosen, nothing scrolls }
+        FStarClick := (I >= 0) and FBar.StarAt(P.X);
+        if FStarClick then
+        begin
+          FBar.ToggleFavourite(TPaletteItem(L.Items.Objects[I]));
+          Message.Result := 0;
+          Exit;
+        end;
+        if I >= 0 then L.ItemIndex := I;
         L.MouseCapture := True;
-        if Message.Msg = WM_LBUTTONDBLCLK then L.DblClick
+        if Message.Msg = WM_LBUTTONDBLCLK then FBar.ListDoubleClick(ssShift in Shift)
         else L.MouseDown(mbLeft, Shift, P.X, P.Y);
         Message.Result := 0;
         Exit;
@@ -671,7 +736,7 @@ begin
   { the tool bar lies in the view's frame, as Component Bar's: the view lays it out, in a view
     bar's look (hidden by default: the .dfm) }
   UIViewToolBar(Bar);
-  UIModernToolBar(CategoryBar);
+  UIToolBarOwnGround(CategoryBar);     // on the header's colour: the header is double-buffered
   FCategories := TStringList.Create;
   FMatchAnywhere := True;
   FLetterBar := True;
@@ -681,6 +746,10 @@ begin
   UINoListTracking(List);           // long names end in "...", as in Component Bar
   FUsed := TStringList.Create;
   FUsed.OnChange := UsedChanged;
+  FFavourites := TStringList.Create;
+  TStringList(FFavourites).Sorted := True;
+  TStringList(FFavourites).Duplicates := dupIgnore;
+  TStringList(FFavourites).OnChange := FavouritesChanged;
   FUsedIndex := TStringList.Create;
   FUsedIndex.Sorted := True;
   FUsedIndex.Duplicates := dupIgnore;
@@ -703,6 +772,7 @@ begin
   FCategories.Free;
   FLetterBmp.Free;
   FUsed.Free;
+  FFavourites.Free;
   FUsedIndex.Free;
   FSmallFont.Free;
   FRowBmp.Free;
@@ -714,15 +784,14 @@ begin
   Result := FUsed;
 end;
 
-{ a row: the icon (24, or Component Bar's 28 x 28 tile) and the name, with the category two
-  lines of text; at least 4 px around the icon }
+{ a row, Component Bar's in both looks: the 28 x 28 tile (its place in the current look) and the
+  name, with the category in Small Fonts under it; at least 4 px around the tile }
 procedure TSdComponentBar.UpdateRowHeight;
 var
   H: Integer;
 begin
-  if FClassic then H := 28 + 4 else H := 24 + 4;
-  if not FHideCategory and not FClassic and (2 * UITextHeight + 4 > H) then H := 2 * UITextHeight + 4;
-  if not FHideCategory and FClassic and (UITextHeight + 13 + 4 > H) then H := UITextHeight + 13 + 4;
+  H := 28 + 4;
+  if not FHideCategory and (UITextHeight + 13 + 4 > H) then H := UITextHeight + 13 + 4;
   if FHideCategory and (UITextHeight + 4 > H) then H := UITextHeight + 4;
   if List.ItemHeight <> H then List.ItemHeight := H;      // the list box makes its window again
   { Component Bar's list takes the colour of its form (ParentColor): clBtnFace }
@@ -734,6 +803,7 @@ begin
   Header.Color := List.Color;
   CategoryBar.Color := List.Color;
   if FClassic then CategoryLabel.Font.Color := clBtnText else CategoryLabel.Font.Color := clWindowText;
+  StatusChanged;                  // the status line on the list's colour
   if HandleAllocated then Invalidate;      // the rows above the tool bar, the letter bar
 end;
 
@@ -816,11 +886,14 @@ begin
   if FSortMode in [csRecentlyUsed, csMostUsed] then Refill else List.Invalidate;
 end;
 
-{ no erase: what the children leave - the frame, the lines, the letter bar - is painted whole }
+{ no erase: what the children leave - the frame, the lines, the letter bar - is painted whole, also
+  at every new size (the frame's right and bottom lines move: painting only what a resize uncovers
+  left the old ones in the gap above the tool bar) }
 procedure TSdComponentBar.CreateParams(var Params: TCreateParams);
 begin
   inherited CreateParams(Params);
   Params.Style := Params.Style or WS_CLIPCHILDREN;
+  Params.WindowClass.style := Params.WindowClass.style or CS_HREDRAW or CS_VREDRAW;
 end;
 
 procedure TSdComponentBar.WMEraseBkgnd(var Message: TWMEraseBkgnd);
@@ -1224,12 +1297,6 @@ end;
 
 { the categories as the palette has them; the chosen one stays if it is still there }
 procedure TSdComponentBar.Reload;
-var
-  I, K: Integer;
-  Keep, S: string;
-  Item: TPaletteItem;
-  Used: set of Char;
-  Ch: Char;
 begin
   if not HandleAllocated or (DesignHost = nil) then
   begin
@@ -1238,7 +1305,24 @@ begin
   end;
   FReloadPending := False;
   FLoaded := True;
+  ReadCategories;
+  Refill;
+end;
+
+{ the categories - the favourites' first while one of them is offered -, the letter bar's letters and
+  the menu of the categories; the category shown gone: All Components }
+procedure TSdComponentBar.ReadCategories;
+var
+  I, K: Integer;
+  Any: Boolean;
+  Keep, S: string;
+  Item: TPaletteItem;
+  Used: set of Char;
+  Ch: Char;
+begin
   FCategories.Clear;
+  { the category shown stays while it is, also with no favourite left }
+  Any := False;
   Used := [];
   for I := 0 to DesignHost.PageCount - 1 do
   begin
@@ -1248,10 +1332,14 @@ begin
     begin
       Item := TPaletteItem(DesignHost.Pages[I].Items[K]);
       if not Item.Offered or (Item.ComponentClass = nil) then Continue;
-      if Item.Caption <> '' then S := Item.Caption else S := ComponentDisplayName(Item.ComponentClass.ClassName);
+      S := ItemName(Item);
       if S <> '' then Include(Used, UpCase(S[1]));
+      if not Any then Any := IsFavourite(Item);
     end;
   end;
+  FHasFavourites := Any or ShowingFavourites;
+  { the favourites first }
+  if FHasFavourites and (FCategories.IndexOf(FavouritesName) < 0) then FCategories.Insert(0, FavouritesName);
   FLetters := '';
   for Ch := 'A' to 'Z' do
     if Ch in Used then FLetters := FLetters + Ch;
@@ -1260,7 +1348,6 @@ begin
   I := FCategories.IndexOf(Keep);
   if I >= 0 then FCategory := FCategories[I] else FCategory := '';
   FillCategoryMenu;
-  Refill;
 end;
 
 { the menu of the categories (the header's): All Components, an item for each category - an
@@ -1401,11 +1488,12 @@ begin
   if Result = 0 then Result := AnsiCompareText(List[Index1], List[Index2]);
 end;
 
+{ another order starts from its first component, not the one chosen before }
 procedure TSdComponentBar.SetSortMode(Value: TSdCompSort);
 begin
   if FSortMode = Value then Exit;
   FSortMode := Value;
-  Refill;
+  RefillFromTop;
 end;
 
 procedure TSdComponentBar.SetMatchAnywhere(Value: Boolean);
@@ -1429,7 +1517,7 @@ procedure TSdComponentBar.Refill;
 var
   I, K, P, N: Integer;
   S, KeepCaption: string;
-  All: Boolean;
+  All, Fav: Boolean;
   Page: TPalettePage;
   Item: TPaletteItem;
   First, Rest: TStringList;
@@ -1450,6 +1538,7 @@ begin
   KeepCaption := FChosenCaption;
   Matcher := TSdNameFilter.Create(FFilter);
   All := FCategory = '';
+  Fav := ShowingFavourites;
   First := TStringList.Create;
   Rest := TStringList.Create;
   try
@@ -1460,13 +1549,13 @@ begin
     for I := 0 to DesignHost.PageCount - 1 do
     begin
       Page := DesignHost.Pages[I];
-      if not All and not SameText(Page.Name, FCategory) then Continue;
+      if not All and not Fav and not SameText(Page.Name, FCategory) then Continue;
       for K := 0 to Page.Items.Count - 1 do
       begin
         Item := TPaletteItem(Page.Items[K]);
         if not Item.Offered or (Item.ComponentClass = nil) then Continue;
-        { a template's name, Frames for the Frames tool }
-        if Item.Caption <> '' then S := Item.Caption else S := ComponentDisplayName(Item.ComponentClass.ClassName);
+        if Fav and not IsFavourite(Item) then Continue;
+        S := ItemName(Item);
         P := Matcher.Match(S);
         if (P = 0) or ((P > 1) and (not FMatchAnywhere or FLetterOnly)) then Continue;
         SortEntries[N].Item := Item;
@@ -1523,6 +1612,11 @@ begin
   if (List.ItemIndex < 0) and (List.Items.Count > 0) then List.ItemIndex := 0;
   NoteChoice;
   UpdateHeader;
+  StatusChanged;
+end;
+
+procedure TSdComponentBar.StatusChanged;
+begin
   if Assigned(FOnStatusChange) then FOnStatusChange(Self);
 end;
 
@@ -1547,18 +1641,24 @@ end;
   not the one chosen before - also when it is shown already }
 procedure TSdComponentBar.ShowList(const Category, Filter: string; LetterOnly: Boolean);
 var
-  All: Boolean;
+  All, Leaving: Boolean;
 begin
   All := (Category = '') and (Filter = '');
   if not All and (Category = FCategory) and (Filter = FFilter) and (LetterOnly = FLetterOnly) then Exit;
+  Leaving := ShowingFavourites and not SameText(Category, FavouritesName);
   FCategory := Category;
   FFilter := Filter;
   FLetterOnly := LetterOnly;
-  if All then
-  begin
-    FChosenClass := nil;
-    FChosenCaption := '';
-  end;
+  { Favourites left with no favourite in it: the category goes }
+  if Leaving then ReadCategories;
+  if All then RefillFromTop else Refill;
+end;
+
+{ the list made again from its first component: nothing chosen before is kept }
+procedure TSdComponentBar.RefillFromTop;
+begin
+  FChosenClass := nil;
+  FChosenCaption := '';
   Refill;
 end;
 
@@ -1591,23 +1691,26 @@ end;
 
 function TSdComponentBar.SelectedItem: TPaletteItem;
 begin
-  if List.ItemIndex >= 0 then Result := TPaletteItem(List.Items.Objects[List.ItemIndex]) else Result := nil;
-end;
-
-function TSdComponentBar.SelectedClass: TComponentClass;
-begin
   if (List.ItemIndex >= 0) and (List.ItemIndex < List.Items.Count) then
-    Result := TPaletteItem(List.Items.Objects[List.ItemIndex]).ComponentClass
+    Result := TPaletteItem(List.Items.Objects[List.ItemIndex])
   else
     Result := nil;
 end;
 
-function TSdComponentBar.SelectedCategory: string;
+function TSdComponentBar.SelectedClass: TComponentClass;
+var
+  Item: TPaletteItem;
 begin
-  if (List.ItemIndex >= 0) and (List.ItemIndex < List.Items.Count) then
-    Result := TPaletteItem(List.Items.Objects[List.ItemIndex]).Page
-  else
-    Result := '';
+  Item := SelectedItem;
+  if Item <> nil then Result := Item.ComponentClass else Result := nil;
+end;
+
+function TSdComponentBar.SelectedCategory: string;
+var
+  Item: TPaletteItem;
+begin
+  Item := SelectedItem;
+  if Item <> nil then Result := Item.Page else Result := '';
 end;
 
 procedure TSdComponentBar.ShowCategory(const Name: string);
@@ -1640,6 +1743,47 @@ begin
   UsageChanged;
 end;
 
+function TSdComponentBar.IsFavourite(Item: TPaletteItem): Boolean;
+begin
+  Result := FFavourites.IndexOf(ItemTitle(Item)) >= 0;
+end;
+
+procedure TSdComponentBar.ToggleFavourite(Item: TPaletteItem = nil);
+var
+  I: Integer;
+begin
+  if Item = nil then Item := SelectedItem;
+  if Item = nil then Exit;
+  I := FFavourites.IndexOf(ItemTitle(Item));
+  if I >= 0 then FFavourites.Delete(I) else FFavourites.Add(ItemTitle(Item));
+end;
+
+{ the category comes with the first favourite (one shown stays: ReadCategories); the list is not made
+  again - made again, it shows its top first - but its stars repaint: in Favourites a favourite no
+  longer keeps its row, greyed (a click pins it again), until the category is shown again }
+procedure TSdComponentBar.FavouritesChanged(Sender: TObject);
+begin
+  if not FLoaded then Exit;
+  ReadCategories;
+  List.Invalidate;
+end;
+
+{ X in the list (a row's) is on its star, a pixel around it }
+function TSdComponentBar.StarAt(X: Integer): Boolean;
+begin
+  Result := (X >= StarLeft(List.ClientWidth) - 1) and (X <= StarLeft(List.ClientWidth) + 16);
+end;
+
+function TSdComponentBar.ShowingFavourites: Boolean;
+begin
+  Result := FHasFavourites and SameText(FCategory, FavouritesName);
+end;
+
+procedure TSdComponentBar.ShowFavourites;
+begin
+  if ShowingFavourites then ShowCategory('') else ShowCategory(FavouritesName);
+end;
+
 procedure TSdComponentBar.UpdateCommands;
 var
   Selected, Can: Boolean;
@@ -1649,6 +1793,9 @@ begin
   if Can and Assigned(FOnCanAdd) then FOnCanAdd(Self, Can);
   aCompAdd.Enabled := Can;
   aCompShowCategory.Enabled := Selected;
+  aCompFavourite.Enabled := Selected;
+  aCompShowFavourites.Enabled := FHasFavourites;
+  aCompShowFavourites.Checked := ShowingFavourites;
   aCompPrevCategory.Enabled := FCategories.Count > 0;
   aCompNextCategory.Enabled := FCategories.Count > 0;
   aCompSortName.Checked := FSortMode = csName;
@@ -1658,6 +1805,7 @@ begin
   aCompMatchAnywhere.Checked := FMatchAnywhere;
   aCompToolBar.Checked := FToolBar;
   aCompLetterBar.Checked := FLetterBar;
+  aCompClassic.Checked := FClassic;
   aCompLettersLeft.Checked := FLettersLeft;
   aCompLettersRight.Checked := not FLettersLeft;
   aCompResetUsage.Enabled := FUsed.Count > 0;
@@ -1671,19 +1819,18 @@ end;
 procedure TSdComponentBar.MenuOpening;
 var
   Item: TPaletteItem;
-  S: string;
 begin
   UpdateCommands;
   Item := SelectedItem;
+  if (Item <> nil) and IsFavourite(Item) then SetActionCaption(aCompFavourite, 'Remove from &Favourites')
+  else SetActionCaption(aCompFavourite, 'Add to &Favourites');
   if Item = nil then
   begin
     SetActionCaption(aCompAdd, '&Add to Form');
     SetActionCaption(aCompShowCategory, '&Jump to Category');
     Exit;
   end;
-  { a component template by its name }
-  if Item.Caption <> '' then S := Item.Caption else S := Item.ComponentClass.ClassName;
-  SetActionCaption(aCompAdd, '&Add ' + UINoAccel(S) + ' to Form');
+  SetActionCaption(aCompAdd, '&Add ' + UINoAccel(ItemTitle(Item)) + ' to Form');
   SetActionCaption(aCompShowCategory, '&Jump to Category: ' + UINoAccel(Item.Page));
 end;
 
@@ -1693,6 +1840,7 @@ begin
   if A = aCompMatchAnywhere then MatchAnywhere := not FMatchAnywhere
   else if A = aCompToolBar then ToolBar := not FToolBar
   else if A = aCompLetterBar then LetterBar := not FLetterBar
+  else if A = aCompClassic then Classic := not FClassic
   else if (A = aCompLettersLeft) or (A = aCompLettersRight) then LettersLeft := A = aCompLettersLeft
   else if (A = aCompSortName) or (A = aCompSortRecent) or (A = aCompSortMost) or (A = aCompSortPalette) then
     SortMode := TSdCompSort(TAction(A).Tag)
@@ -1719,9 +1867,14 @@ begin
   if Result then RunCommand(aCompShowCategory);
 end;
 
-procedure TSdComponentBar.Choose;
+procedure TSdComponentBar.Choose(After: Boolean);
 begin
-  if Assigned(FOnChoose) then FOnChoose(Self) else AddSelected;
+  FAddingAfter := After;
+  try
+    if Assigned(FOnChoose) then FOnChoose(Self) else AddSelected;
+  finally
+    FAddingAfter := False;
+  end;
 end;
 
 procedure TSdComponentBar.AddSelected;
@@ -1739,7 +1892,7 @@ end;
 procedure TSdComponentBar.ListKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   case Key of
-    VK_RETURN: Choose;
+    VK_RETURN: Choose(ssShift in Shift);
     VK_ESCAPE: ShowList('', '', False);
     VK_UP, VK_DOWN:
       if ssShift in Shift then
@@ -1780,26 +1933,28 @@ begin
   SetFilter(S);
 end;
 
-procedure TSdComponentBar.ListDblClick(Sender: TObject);
+{ a double click on a row (TCompListHook): its Shift from the message }
+procedure TSdComponentBar.ListDoubleClick(After: Boolean);
 begin
   FPressed := False;
   NoteChoice;
-  Choose;
+  Choose(After);
 end;
 
 { A row in the system's colours, drawn into a bitmap and put on the list in one piece: a change
   of the selection draws the rows straight on the screen (not through the list's double
-  buffer), and filling the row before drawing the icon made the icon flicker. Current look:
-  the icon as it is, the name in the UI font and (unless hidden) the category in grey below
-  it. Classic look, Component Bar's: on clBtnFace, the icon on Delphi 7's raised tile, the
-  category in Small Fonts. In both the name of a component added from the view before is bold,
-  and a name or category too long for the row ends in "...". }
+  buffer), and filling the row before drawing the icon made the icon flicker. Both looks are
+  Component Bar's rows, the category (unless hidden) in Small Fonts under the name: the classic
+  one on clBtnFace with the icon on Delphi 7's raised tile, the current one in the window's
+  colours with the icon where the tile's lies, without it. In both the name of a component added from the view before is bold,
+  the star at the row's right end is lit for a favourite, else greyed, and a name or category too long
+  for the row ends in "..." (before the star). }
 procedure TSdComponentBar.ListDrawItem(Control: TWinControl; Index: Integer; Rect: TRect;
   State: TOwnerDrawState);
 var
   C: TCanvas;
   Item: TPaletteItem;
-  W, H, HC, HP, X, Y, Gap: Integer;
+  W, H, HC, HP, X, Y, TextRight: Integer;
   Back, Fore, Grey: TColor;
   Used: Boolean;
   UseCount: Integer;
@@ -1811,7 +1966,7 @@ var
     R: TRect;
   begin
     SelectObject(C.Handle, C.Font.Handle);
-    R := Classes.Rect(X, Top, W - 2, Top + Height);
+    R := Classes.Rect(X, Top, TextRight, Top + Height);
     UIText(C.Handle, S, R, DT_LEFT or DT_SINGLELINE or DT_NOPREFIX or DT_END_ELLIPSIS, Color);
   end;
 
@@ -1850,15 +2005,15 @@ begin
       Back := UISelectionTint(Back);
   UIFill(C.Handle, Classes.Rect(0, 0, W, H), Back);
   if FClassic then
-  begin
-    UIDrawComponentTile(C.Handle, Classes.Rect(2, (H - 28) div 2, 30, (H - 28) div 2 + 28), DesignHost.ItemBitmap(Item));
-    X := 35;
-  end
+    UIDrawComponentTile(C.Handle, Classes.Rect(2, (H - 28) div 2, 30, (H - 28) div 2 + 28), DesignHost.ItemBitmap(Item))
   else
-  begin
-    DrawPaletteIcon(C, 4, 0, H, DesignHost.ItemBitmap(Item));
-    X := 34;
-  end;
+    DrawPaletteIcon(C, 4, 0, H, DesignHost.ItemBitmap(Item));       // where the tile puts it
+  X := 35;
+  { the star at the row's right end - a favourite's, else greyed (a click on it makes one: StarAt) -, the
+    texts up to it }
+  if IsFavourite(Item) then IconList.Draw(C, StarLeft(W), (H - 16) div 2, IconIndex(iiFavourite))
+  else ImageList_Draw(DisabledIcons, IconIndex(iiFavourite), C.Handle, StarLeft(W), (H - 16) div 2, ILD_TRANSPARENT);
+  TextRight := StarLeft(W) - 2;
   Used := UsageOf(Item.ComponentClass.ClassName, UseCount, UseLast);
   if Used then C.Font.Style := [fsBold];
   HC := C.TextHeight('Wg');
@@ -1866,21 +2021,12 @@ begin
     TextLine(List.Items[Index], X, (H - HC) div 2, HC, Fore)
   else
   begin
-    { the category under the name, the two centred together: classic in Small Fonts, 2 px lower
-      and 1 px further left; current in the UI font, right under it }
-    if FClassic then
-    begin
-      C.Font := FSmallFont;
-      Gap := 2;
-    end
-    else
-    begin
-      C.Font.Style := [];
-      Gap := 0;
-    end;
+    { the category under the name in Small Fonts, 1 px lower, both from X, the two centred
+      together as 2 px apart }
+    C.Font := FSmallFont;
     HP := C.TextHeight('Wg');
-    Y := (H - (HC + Gap + HP)) div 2;
-    TextLine(Item.Page, X - Ord(FClassic), Y + HC + Gap, HP, Grey);
+    Y := (H - (HC + 2 + HP)) div 2;
+    TextLine(Item.Page, X, Y + HC + 1, HP, Grey);
     C.Font := List.Font;
     if Used then C.Font.Style := [fsBold];
     TextLine(List.Items[Index], X, Y, HC, Fore);

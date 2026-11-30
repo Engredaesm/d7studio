@@ -129,8 +129,8 @@ type
     { View | Bookmarks and its view's Toggle Bookmark }
     iiBookmarks, iiBookmarkToggle,
     { the Components view's tool bar: Most Used First, In Palette Order, Reset Usage Statistics, Letter Bar; its header's
-      clear button (All Components) }
-    iiSortUsage, iiSortPalette, iiResetUsage, iiLetterBar, iiShowAll);
+      clear button (All Components), its menu's Add to / Remove from Favourites }
+    iiSortUsage, iiSortPalette, iiResetUsage, iiLetterBar, iiShowAll, iiFavourite);
 
 const
   { the icons that also come at 32 x 32 (ICONS32, in this order): File | New | Other's items.

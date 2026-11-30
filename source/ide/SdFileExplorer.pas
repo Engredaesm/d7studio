@@ -360,6 +360,7 @@ constructor TFileExplorerView.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   Tree.Images := IconList;
+  FilterEdit.DoubleBuffered := True;   // resized with the view: an edit repaints whole, erased first
   UIFlatBorder(FilterEdit);
   UICueBanner(FilterEdit, UIFilterCue);
   TFxTreeHook.Create(Tree, True);

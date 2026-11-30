@@ -82,12 +82,13 @@ object ComponentBar: TSdComponentBar
       Width = 8
       Style = tbsSeparator
     end
-    object tbResetUsage: TToolButton
+    object tbFavourites: TToolButton
       Left = 154
       Top = 0
-      Action = aCompResetUsage
+      Action = aCompShowFavourites
+      Style = tbsCheck
     end
-    object tbSep3: TToolButton
+    object tbSep4: TToolButton
       Left = 177
       Top = 0
       Width = 8
@@ -166,7 +167,6 @@ object ComponentBar: TSdComponentBar
     ItemHeight = 32
     TabOrder = 2
     OnClick = ListClick
-    OnDblClick = ListDblClick
     OnDrawItem = ListDrawItem
     OnKeyDown = ListKeyDown
     OnKeyPress = ListKeyPress
@@ -181,12 +181,24 @@ object ComponentBar: TSdComponentBar
     object aCompAdd: TAction
       Category = 'Components'
       Caption = '&Add to Form'
-      Hint = 'Add the component to the form being designed'
+      Hint = 'Add the component to the form being designed (Shift+Enter: beside the one added before)'
     end
     object aCompShowCategory: TAction
       Category = 'Components'
       Caption = '&Jump to Category'
       Hint = 'Show the components of the category of this one'
+    end
+    object aCompFavourite: TAction
+      Category = 'Components'
+      Caption = 'Add to &Favourites'
+      Hint = 'Add the component to the Favourites category, or take it out of it'
+      ImageIndex = 287
+    end
+    object aCompShowFavourites: TAction
+      Category = 'Components'
+      Caption = 'Show &Favourites'
+      Hint = 'Show your favourite components (again: all of them)'
+      ImageIndex = 287
     end
     object aCompAll: TAction
       Category = 'Components'
@@ -254,6 +266,11 @@ object ComponentBar: TSdComponentBar
       Hint = 'The letters A to Z beside the list: a click shows the components that begin with one'
       ImageIndex = 285
     end
+    object aCompClassic: TAction
+      Category = 'Components'
+      Caption = '&Classic Look'
+      Hint = 'Component Bar''s look: the icons on raised tiles, on the dialog colour'
+    end
     object aCompLettersLeft: TAction
       Category = 'Components'
       Caption = '&Left Alignment'
@@ -292,6 +309,9 @@ object ComponentBar: TSdComponentBar
     end
     object pmComp2: TMenuItem
       Action = aCompShowCategory
+    end
+    object pmCompFavourite: TMenuItem
+      Action = aCompFavourite
     end
     object pmComp3: TMenuItem
       Action = aCompAll
@@ -335,6 +355,9 @@ object ComponentBar: TSdComponentBar
     end
     object pmCompLetters: TMenuItem
       Action = aCompLetterBar
+    end
+    object pmCompClassic: TMenuItem
+      Action = aCompClassic
     end
     object pmCompReset: TMenuItem
       Action = aCompResetUsage

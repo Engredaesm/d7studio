@@ -115,6 +115,8 @@ type
     FFocusControl: TWinControl;
     FShowStatus: Boolean;
     FStatusText: string;
+    FStatusColor: TColor;           // its status line's ground and text (clBtnFace, clBtnText)
+    FStatusTextColor: TColor;
     FToolBar: TToolBar;             // the view's tool bar, laid out by the dock (nil: none)
     FFloatOnly: Boolean;            // floats alone, never docks (SetFloatOnly)
     FFloatHome: TRect;              // ... its window's first place
@@ -129,6 +131,9 @@ type
     procedure TextChanged;
     procedure SetShowStatus(Value: Boolean);
     procedure SetStatusText(const Value: string);
+    procedure SetStatusColor(Value: TColor);
+    procedure SetStatusTextColor(Value: TColor);
+    procedure StatusChanged;
     procedure SetToolBar(Value: TToolBar);
   public
     function Showing: Boolean;          // visible, the active panel of its group, and on the screen
@@ -150,6 +155,10 @@ type
       what it says }
     property ShowStatus: Boolean read FShowStatus write SetShowStatus;
     property StatusText: string read FStatusText write SetStatusText;
+    { its ground and the text's colour (clBtnFace, clBtnText): a view on another ground than the
+      dock's (a list on clWindow) gives its status line that ground }
+    property StatusColor: TColor read FStatusColor write SetStatusColor;
+    property StatusTextColor: TColor read FStatusTextColor write SetStatusTextColor;
     { the view's tool bar (one of its .dfm): the dock lays it out under the caption (and tabs on
       top), above the view, while the view is shown - in the look of every view's bar
       (UIViewToolBar), on its own ground - and moves it with the view }
@@ -235,12 +244,14 @@ type
   TSdDockStatus = class(TSdControl)
   private
     FText: string;
-    procedure SetText(const Value: string);
+    FGround: TColor;
+    FInk: TColor;
   protected
     procedure PaintBuffer(C: TCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
-    property Text: string read FText write SetText;
+    { a panel's text and colours, repainted when they change }
+    procedure Take(Panel: TSdDockPanel);
   end;
 
   { the edge of the group that is out, towards the centre: its area's splitter while the group
@@ -818,7 +829,25 @@ end;
 procedure TSdDockPanel.SetStatusText(const Value: string);
 begin
   FStatusText := Value;
-  if (FGroup <> nil) and (FGroup.FActive = Self) then FGroup.FStatus.Text := Value;
+  StatusChanged;
+end;
+
+procedure TSdDockPanel.SetStatusColor(Value: TColor);
+begin
+  FStatusColor := Value;
+  StatusChanged;
+end;
+
+procedure TSdDockPanel.SetStatusTextColor(Value: TColor);
+begin
+  FStatusTextColor := Value;
+  StatusChanged;
+end;
+
+{ the status line shows this panel's: its text and colours }
+procedure TSdDockPanel.StatusChanged;
+begin
+  if (FGroup <> nil) and (FGroup.FActive = Self) then FGroup.FStatus.Take(Self);
 end;
 
 procedure TSdDockPanel.SetToolBar(Value: TToolBar);
@@ -1017,16 +1046,18 @@ begin
   RedrawWhole := True;
 end;
 
-procedure TSdDockStatus.SetText(const Value: string);
+procedure TSdDockStatus.Take(Panel: TSdDockPanel);
 begin
-  if Value = FText then Exit;
-  FText := Value;
+  if (Panel.FStatusText = FText) and (Panel.FStatusColor = FGround) and (Panel.FStatusTextColor = FInk) then Exit;
+  FText := Panel.FStatusText;
+  FGround := Panel.FStatusColor;
+  FInk := Panel.FStatusTextColor;
   Invalidate;
 end;
 
 procedure TSdDockStatus.PaintBuffer(C: TCanvas);
 begin
-  UIDrawViewStatus(C.Handle, ClientRect, FText);
+  UIDrawViewStatus(C.Handle, ClientRect, FText, FGround, FInk);
 end;
 
 { ---------------------------------------------------------------- TSdDockSizer }
@@ -1873,6 +1904,8 @@ begin
   Result.FVisible := True;
   Result.FImageIndex := -1;
   Result.FTabTextColor := clNone;
+  Result.FStatusColor := clBtnFace;
+  Result.FStatusTextColor := clBtnText;
   AControl.Visible := False;            // Layout shows it where it belongs
   Adopt(AControl);
   FPanels.Add(Result);
@@ -3067,7 +3100,7 @@ begin
         Put(G.Panels[K].FControl, V, Vis and G.Panels[K].Showing, G.Panels[K]);
         Put(G.Panels[K].FToolBar, BR, Vis and G.Panels[K].Showing, nil);
       end;
-      if G.ShowsStatus then G.FStatus.Text := G.FActive.FStatusText;
+      if G.ShowsStatus then G.FStatus.Take(G.FActive);
       Put(G.FStatus, G.StatusRect, Vis and G.ShowsStatus, nil);
     end;
   finally

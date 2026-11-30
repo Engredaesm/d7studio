@@ -2966,7 +2966,7 @@ begin
     { as Delphi's: what the list leaves out; the dock's status strip under the list's frame }
     if (FGrid <> nil) and (FGrid.HiddenCount > 0) then S := Format('%d hidden', [FGrid.HiddenCount])
     else S := 'All shown';
-    UIDrawViewStatus(DC, Rect(0, FStatusTop, ClientWidth, ClientHeight), S);
+    UIDrawViewStatus(DC, Rect(0, FStatusTop, ClientWidth, ClientHeight), S, clBtnFace, clBtnText);
   end
   else if FFrameTop < ClientHeight then
     UIDrawBorder(DC, Rect(0, FFrameTop, ClientWidth, ClientHeight));

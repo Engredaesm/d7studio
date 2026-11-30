@@ -264,11 +264,12 @@ end;
 procedure TSdColumnTree.DrawRow(const CD: TNMTVCustomDraw);
 var
   Node: TTreeNode;
-  R, TR, NR, VR: TRect;
+  R, TR, NR, VR, CR: TRect;
   DC: HDC;
   Value: string;
   Color, Back, Swatch: TColor;
-  Focused: Boolean;
+  Focused, Selected: Boolean;
+  BoxLeft: Integer;
   OldFont: HGDIOBJ;
 begin
   Node := Tree.Items.GetNode(HTreeItem(CD.nmcd.dwItemSpec));
@@ -281,12 +282,27 @@ begin
   if Assigned(FOnCell) then FOnCell(Self, Node, Value, Color);
   Focused := GetFocus = Tree.Handle;
   Back := Tree.Color;
-  if Focused and (CD.nmcd.uItemState and CDIS_SELECTED <> 0) then
+  Selected := CD.nmcd.uItemState and CDIS_SELECTED <> 0;
+  { the selection: the highlight while the tree has the focus; else the box comctl32 draws round
+    the selected item's image, carried on over the row (button face in a flat 1 px frame without
+    the visual style) }
+  if Selected and Focused then
   begin
     Back := clHighlight;
     Color := clHighlightText;
   end;
-  UIFill(DC, Rect(TR.Left, R.Top, R.Right, R.Bottom), Back);
+  CR := Rect(TR.Left, R.Top, R.Right, R.Bottom);
+  UIFill(DC, CR, Back);
+  if Selected and not Focused then
+  begin
+    BoxLeft := TR.Left - 8;
+    if Tree.Images <> nil then Dec(BoxLeft, Tree.Images.Width);
+    if not UIDrawTreeSelection(DC, Rect(BoxLeft, R.Top, R.Right, R.Bottom), CR, False) then
+    begin
+      UIFill(DC, CR, clBtnFace);
+      UIFrame(DC, CR, clBtnShadow);
+    end;
+  end;
   OldFont := SelectObject(DC, Tree.Font.Handle);
   NR := Rect(TR.Left + 2, R.Top, FColWidth - 4, R.Bottom);
   if NR.Right > NR.Left then

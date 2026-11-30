@@ -379,6 +379,7 @@ type
     aTabsLeft: TAction;
     aTabsRight: TAction;
     aAutoHide: TAction;
+    aBarCaptions: TAction;
     aPaneClose: TAction;
     aDsnRevert: TAction;
     aDsnAddToRepository: TAction;
@@ -1161,6 +1162,7 @@ type
     procedure ViewDblClick(Sender: TObject);
     procedure PaneMenuPopup(Sender: TObject);
     procedure ActPane(Sender: TObject);
+    procedure ActBarCaptions(Sender: TObject);
     procedure ActViewMenu(Sender: TObject);
     procedure ActTwin(Sender: TObject);
     procedure ActEditorMenu(Sender: TObject);
@@ -1258,6 +1260,8 @@ type
     FExpertViews: TSdExpertViews;    // the experts' dockable windows as views (SdOtaViews)
     FExpertsLoaded: Boolean;         // the experts of the start have loaded (ExpertsLoaded)
     FCompPanel: TSdDockPanel;
+    FPlacedName: string;            // the component PlaceComponent added last, by name, and its designer's root
+    FPlacedRoot: TComponent;        // (compared only, never used: the form may be closed)
     FCodeExp: TCodeExplorerView;
     FObjTree: TObjTreeView;
     FObjTreeDirty: Boolean;          // its designer's form changed since it was made: made again at StructTimer
@@ -1421,6 +1425,7 @@ type
     FBottomPanels: array[0..8] of TSdDockPanel;   // Messages .. Error List, indexed BT_MESSAGES .. BT_ERRORS
     FMenuPanel: TSdDockPanel;        // the panel whose caption or tab menu is open
     FMenuGroup: Boolean;             // ... opened on the caption: its whole group
+    FMenuBar: TToolBar;              // ... opened on a view's tool bar (Show Captions): that bar, else nil
     FTwins: array of TTwinActions;   // the menus' actions with Delphi's names there, and their commands
     FFlickerDone: Boolean;           // UIReduceFlicker ran again on the first idle (for what was made since FormCreate)
     FReopenBatch: Boolean;           // files open in a batch (LoadDesktop): the Reopen menus are made once, after it
@@ -1437,6 +1442,7 @@ type
     procedure CreatePanes;
     procedure AddDockItems(const Menus: array of TPopupMenu);
     function CenterPaneAction(Edge: TSdDockEdge): TAction;
+    function ViewBarCaptions(Bar: TToolBar; Default: Boolean): Boolean;
     procedure WireViewMenu(Menu: TPopupMenu; Actions: TActionList; Handler: TNotifyEvent);
     procedure DisableUnbuilt;
     function WithoutDesktopsButton(const Buttons: string): string;
@@ -1701,7 +1707,7 @@ type
     procedure EditTabOrder(D: TFormDesigner);
     procedure EditCreationOrder(D: TFormDesigner);
     procedure NewComponent;
-    procedure PlaceComponent(Cls: TComponentClass);
+    procedure PlaceComponent(Cls: TComponentClass; After: Boolean = False);
     procedure ShowComponentList;
     procedure PaletteComponents(L: TStringList);
     procedure ShowInsight;
@@ -2135,6 +2141,7 @@ const
   CompSection = 'Components';   // the Components view: its look, the components added from it
   ToolbarSection = 'Toolbars';  // Customize | Options: ShowTooltips, ShowShortcuts
   InspSection = 'PropertyInspector';   // the Object Inspector's ArrangeBy, HiddenCategories (Delphi's)
+  ViewBarSection = 'ViewBarCaptions';  // Show Captions of each view's bar: <view>=0/1 (UIViewBarKey)
   UnitFilter = 'Delphi unit (*.pas)|*.pas|Any file (*.*)|*.*';     // Save / Save As of a page
 
 { the file dialog filter of a project file: a package (.dpk) or a program/library (.dpr) }
@@ -3653,6 +3660,9 @@ begin
     bottom area docks with the editor only). Without a saved arrangement: the Components view at
     the left, Project Manager / Structure above the Object Inspector at
     the right, Messages and the debugger's views under the editor }
+  { each view's bar with or without its captions as kept for its view (Show Captions), from the
+    first bar on - the package editors' too, made later }
+  UIViewBarCaptionsWanted := ViewBarCaptions;
   FDock := TSdDock.Create(Self);
   Screen.OnActiveControlChange := ActiveControlChange;
   FDock.Parent := DockSite;
@@ -3822,6 +3832,7 @@ begin
   FInspPanel.FocusControl := FInspector.Grid;
   FCompPanel.FocusControl := FCompBar.List;
   FCompBar.List.PopupMenu := FCompBar.CompPopup;
+  FCompBar.Bar.PopupMenu := FCompBar.CompPopup;      // its bar lies in the view, not in the dock
   FCompPanel.PopupMenu := FCompBar.CompPopup;
   { the count and the sort order at the view's foot }
   FCompPanel.ShowStatus := True;
@@ -3829,6 +3840,7 @@ begin
   CompBarStatus(FCompBar);
   ApplyCompBarOptions;
   FCompBar.Used.CommaText := Settings.ReadString(CompSection, 'Used', '');
+  FCompBar.Favourites.CommaText := Settings.ReadString(CompSection, 'Favourites', '');
   FInspector.Grid.Split := Settings.ReadInteger('Layout', 'InspectorSplit', FInspector.Grid.SplitWanted);
   { its View and Arrange, under the names of Delphi's desktop }
   FInspector.Grid.HiddenCategories := Settings.ReadString(InspSection, 'HiddenCategories', '');
@@ -4666,7 +4678,8 @@ begin
 end;
 
 { the dock's commands at the end of each view's menu, the same in every one (made here, not in
-  the menus' .dfm): the submenu Dock - Dock Left ... Dock in Editor Area, Floating -, Tabs, Auto Hide, and Close where
+  the menus' .dfm): the submenu Dock - Dock Left ... Dock in Editor Area, Floating -, Tabs, Show Captions (on a
+  view's tool bar only), Auto Hide, and Close where
   Delphi's items of the menu have no Hide (PaneMenuPopup sets their states); the separator only
   after items of the view }
 procedure TMainForm.AddDockItems(const Menus: array of TPopupMenu);
@@ -4708,6 +4721,7 @@ begin
     NewItem(Tabs, aTabsBottom, '', 7, True);
     NewItem(Tabs, aTabsLeft, '', 7, True);
     NewItem(Tabs, aTabsRight, '', 7, True);
+    NewItem(M.Items, aBarCaptions, '', 0, False);
     NewItem(M.Items, aAutoHide, '', 0, False);
     if not HasHide then NewItem(M.Items, aPaneClose, '', 0, False);
   end;
@@ -4744,6 +4758,13 @@ begin
   C := TPopupMenu(Sender).PopupComponent;
   FMenuPanel := FDock.PanelOf(C);
   FMenuGroup := C is TSdDockCaption;
+  { Show Captions: opened on a view's tool bar (or a button of it) }
+  if (C is TToolButton) and (TToolButton(C).Parent is TToolBar) then FMenuBar := TToolBar(TToolButton(C).Parent)
+  else if C is TToolBar then FMenuBar := TToolBar(C)
+  else FMenuBar := nil;
+  if not UIIsViewToolBar(FMenuBar) then FMenuBar := nil;
+  aBarCaptions.Visible := FMenuBar <> nil;
+  aBarCaptions.Checked := (FMenuBar <> nil) and FMenuBar.ShowCaptions;
   { by the edge: a column beside an area (side by side) is docked at that edge too; a centre
     area's view has its side in Dock in Editor Area }
   InCenter := (FMenuPanel <> nil) and not FMenuPanel.Group.Floating and FMenuPanel.Group.Area.InCenter;
@@ -4917,6 +4938,7 @@ begin
     EnvOptions.CompMatchAnywhere := FCompBar.MatchAnywhere;
     EnvOptions.CompToolBar := FCompBar.ToolBar;
     EnvOptions.CompLetterBar := FCompBar.LetterBar;
+    EnvOptions.CompClassic := FCompBar.Classic;
     EnvOptions.CompLettersLeft := FCompBar.LettersLeft;
     EnvOptions.Save;
   end
@@ -4932,6 +4954,8 @@ begin
   else if Sender = FCompBar.aCompPrevCategory then FCompBar.StepCategory(-1)
   else if Sender = FCompBar.aCompNextCategory then FCompBar.StepCategory(1)
   else if Sender = FCompBar.aCompShowCategory then FCompBar.ShowCategory(FCompBar.SelectedCategory)
+  else if Sender = FCompBar.aCompFavourite then FCompBar.ToggleFavourite
+  else if Sender = FCompBar.aCompShowFavourites then FCompBar.ShowFavourites
   else if Sender = FCompBar.aCompAll then FCompBar.ShowCategory('');
 end;
 
@@ -4995,6 +5019,26 @@ begin
   for E := Low(TSdDockEdge) to High(TSdDockEdge) do
     if Sender = CenterPaneAction(E) then A := FCenterAreas[E];
   if FMenuGroup then FDock.MoveGroup(FMenuPanel.Group, A) else FDock.MovePanel(FMenuPanel, A);
+end;
+
+{ Show Captions: the bar's captions to the right of its icons, or its icons alone - on every bar of
+  its view (all package editors) and kept for the view (ViewBarCaptions) }
+procedure TMainForm.ActBarCaptions(Sender: TObject);
+var
+  Show: Boolean;
+begin
+  if not UIIsViewToolBar(FMenuBar) then Exit;
+  Show := not FMenuBar.ShowCaptions;
+  UIShowViewBarCaptions(FMenuBar, Show);
+  Settings.WriteBool(ViewBarSection, UIViewBarKey(FMenuBar), Show);
+  FDock.Layout;
+end;
+
+{ the captions a view's bar shows (UIViewBarCaptionsWanted): as kept for its view, else Default -
+  its .dfm's }
+function TMainForm.ViewBarCaptions(Bar: TToolBar; Default: Boolean): Boolean;
+begin
+  Result := Settings.ReadBool(ViewBarSection, UIViewBarKey(Bar), Default);
 end;
 
 { the command of Dock in Editor Area that moves a view into the centre area of Edge }
@@ -6381,6 +6425,7 @@ begin
   if FTodo <> nil then FTodo.Save(Settings);
   FFileExp.Save(Settings);
   Settings.WriteString(CompSection, 'Used', FCompBar.Used.CommaText);
+  Settings.WriteString(CompSection, 'Favourites', FCompBar.Favourites.CommaText);
   SaveEditorOptions(Settings);
   SaveDebuggerOptions(Settings);
   SaveFormatterOptions(Settings);
@@ -10812,7 +10857,7 @@ begin
         button is never lower than its image and frame: when the tabs are lower (a small UI
         font), they are raised to the buttons (FitRowHeight) - else the row cut the buttons off }
       FitTabRow;
-      FPageTabs.FitRowHeight(HiWord(SendMessage(HistoryBar.Handle, TB_GETBUTTONSIZE, 0, 0)));
+      FPageTabs.FitRowHeight(UIToolButtonHeight(HistoryBar));
       FitTabRow;
       FTabRow.Visible := True;
     end;
@@ -15084,7 +15129,10 @@ end;
 
 procedure TMainForm.CompBarStatus(Sender: TObject);
 begin
-  if FCompPanel <> nil then FCompPanel.StatusText := FCompBar.StatusText;
+  if FCompPanel = nil then Exit;
+  FCompPanel.StatusText := FCompBar.StatusText;
+  FCompPanel.StatusColor := FCompBar.List.Color;
+  FCompPanel.StatusTextColor := FCompBar.CategoryLabel.Font.Color;
 end;
 
 { Add to Form can add: a form is being designed }
@@ -15113,7 +15161,7 @@ begin
     if Done then ActiveDesigner.PasteText(ShiftTemplateText(It.Template, 8, 8));
     Exit;
   end;
-  PlaceComponent(Cls);
+  PlaceComponent(Cls, FCompBar.AddingAfter);
 end;
 
 { a drag over the code or the diagram of a unit with a form shows its form, where the component
@@ -15170,21 +15218,34 @@ begin
 end;
 
 { a component on the form being designed, inside the selected container (Enter or a double
-  click in the Components view, View | Component List | Add to form) }
-procedure TMainForm.PlaceComponent(Cls: TComponentClass);
+  click in the Components view, View | Component List | Add to form); After (Shift with Enter or a
+  double click): beside the one added last, if it is still on this form - in its container, 8 px
+  right of and below it -, so that several in a row neither cover each other nor go into the one
+  before (a panel just added is selected) }
+procedure TMainForm.PlaceComponent(Cls: TComponentClass; After: Boolean = False);
 var
   D: TFormDesigner;
-  C: TComponent;
+  C, Prev: TComponent;
   Parent: TComponent;
 begin
   D := ActiveDesigner;
   if (D = nil) or (Cls = nil) then Exit;
-  Parent := D.Root;
-  if (D.SelectionCount = 1) and (D.Selections[0] is TWinControl) and
-    (csAcceptsControls in TWinControl(D.Selections[0]).ControlStyle) then
-    Parent := TComponent(D.Selections[0]);
-  C := D.AddComponent(Cls, Parent, 16, 16, 0, 0);
-  if C <> nil then D.Select(C);
+  Prev := nil;
+  if After and (FPlacedName <> '') and (FPlacedRoot = D.Root) then Prev := D.Root.FindComponent(FPlacedName);
+  if Prev <> nil then
+    C := D.AddComponentAfter(Cls, Prev, 8)
+  else
+  begin
+    Parent := D.Root;
+    if (D.SelectionCount = 1) and (D.Selections[0] is TWinControl) and
+      (csAcceptsControls in TWinControl(D.Selections[0]).ControlStyle) then
+      Parent := TComponent(D.Selections[0]);
+    C := D.AddComponent(Cls, Parent, 16, 16, 0, 0);
+  end;
+  if C = nil then Exit;
+  D.Select(C);
+  FPlacedName := C.Name;
+  FPlacedRoot := D.Root;
 end;
 
 procedure TMainForm.StructTimerTick(Sender: TObject);

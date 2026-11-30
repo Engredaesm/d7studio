@@ -456,13 +456,18 @@ procedure UIDrawExpandBox(DC: HDC; X, Y: Integer; Expanded: Boolean; Size: Integ
   UICloseTreeTheme (a theme change). }
 procedure UIDrawTreeGlyph(DC: HDC; const R: TRect; Opened: Boolean; Hot: Boolean = False);
 function UITreeGlyphSize(DC: HDC): Integer;
+{ the visual style's selected tree item - Explorer's trees: the box comctl32 draws round the selected
+  item, Focused or not - as Box, drawn only inside Clip (the part of a row that is painted over
+  comctl32's: the box stays one with what comctl32 drew left of Clip); False without the style }
+function UIDrawTreeSelection(DC: HDC; const Box, Clip: TRect; Focused: Boolean): Boolean;
 procedure UICloseTreeTheme;
 function UICheckBoxSize: Integer;          // the visual style's check box (13 at 96 DPI)
 procedure UIDrawGlyphButton(DC: HDC; const R: TRect; Glyph: TUIGlyph; State: TUIButtonState);
 procedure UIDrawBorder(DC: HDC; const R: TRect);           // the flat 1 px border of the views' lists
 { a view's status line in R (UIDockTabHeight high), right under the view's frame: the frame's sides
-  go on down and close under it, the frame's bottom line above parts the two; Text in the UI font }
-procedure UIDrawViewStatus(DC: HDC; const R: TRect; const Text: string);
+  go on down and close under it, the frame's bottom line above parts the two; Text in the UI font,
+  in Ink on Ground (a view's: clBtnText on clBtnFace) }
+procedure UIDrawViewStatus(DC: HDC; const R: TRect; const Text: string; Ground, Ink: TColor);
 procedure UIPaintFrameBorder(Wnd: HWND);                   // ... as the frame of a WS_BORDER window (WM_NCPAINT)
 { a tool button's highlight: a square box in a soft tint of the accent colour with a darker
   edge (bsHot), a stronger tint for bsDown and bsChecked; nothing for the other states }
@@ -485,10 +490,37 @@ procedure UIOwnerDrawMenus(Owner: TComponent);
 { S as a menu item's caption, its "&" shown and no access key (a file's, a category's name) }
 function UINoAccel(const S: string): string;
 procedure UIModernToolBar(Bar: TToolBar);
-{ The tool bar of a view of the dock (TSdDockPanel.ToolBar gives it): flat buttons with their icons
-  only in one row, the hints shown, as high as its buttons and two pixels more - on a ground of its
-  own (the view's colour, painted in the bar's buffer: no parent has to paint under it) }
+{ the height comctl32 gives Bar's buttons (TB_GETBUTTONSIZE; Bar's window is made for it): above
+  ButtonHeight when they need more - their captions beside a drop-down arrow (comctl32 6: 30 px for
+  22), an image or a font higher than it }
+function UIToolButtonHeight(Bar: TToolBar): Integer;
+{ The tool bar of a view of the dock (TSdDockPanel.ToolBar gives it): flat buttons in one row, with
+  their icons only or each with its caption to the right of it (UIViewBarCaptionsWanted; by default
+  as the .dfm says: List set), the hints shown, as high as its buttons and two pixels more - on a
+  ground of its own (the view's colour, painted in the bar's buffer: no parent has to paint under it) }
 procedure UIViewToolBar(Bar: TToolBar);
+
+type
+  { whether a view's bar shows its captions; Default: the bar's .dfm (List set) }
+  TUIViewBarCaptionsEvent = function(Bar: TToolBar; Default: Boolean): Boolean of object;
+
+var
+  { asked by UIViewToolBar for each bar it is given (unassigned: Default) - the choice the IDE keeps
+    for the bar's view }
+  UIViewBarCaptionsWanted: TUIViewBarCaptionsEvent;
+
+{ the view a bar of UIViewToolBar belongs to, as the name its choice of captions is kept under: its
+  owner's class without the T (one for every package editor), else the bar's name }
+function UIViewBarKey(Bar: TToolBar): string;
+{ Bar is a view's bar that UIViewToolBar was given and that still exists (compared, never read: Bar
+  may be gone) }
+function UIIsViewToolBar(Bar: TToolBar): Boolean;
+{ every view bar of Bar's view (UIViewBarKey) with its captions to the right of the icons, or its
+  icons alone; the caller lays out what lies under a bar whose height changed }
+procedure UIShowViewBarCaptions(Bar: TToolBar; Show: Boolean);
+{ a modern tool bar (UIModernToolBar) on a ground of its own, its Color painted in its buffer: under a
+  double-buffered parent, which skips the erase a flat bar asks of it }
+procedure UIToolBarOwnGround(Bar: TToolBar);
 { a drop-down button's face drops its menu as its arrow does - the VCL's own drop-down, the button
   pressed while the menu is open }
 procedure UIDropButtonMenu(Button: TToolButton);
@@ -3971,6 +4003,14 @@ begin
     Result := S.cx;
 end;
 
+function UIDrawTreeSelection(DC: HDC; const Box, Clip: TRect; Focused: Boolean): Boolean;
+const
+  States: array[Boolean] of Integer = (TREIS_SELECTEDNOTFOCUS, TREIS_SELECTED);
+begin
+  Result := (TreeGlyphTheme <> 0) and Assigned(DrawThemeBackground) and
+    (DrawThemeBackground(TreeTheme, DC, TVP_TREEITEM, States[Focused], Box, @Clip) = S_OK);
+end;
+
 procedure UIDrawTreeGlyph(DC: HDC; const R: TRect; Opened, Hot: Boolean);
 const
   States: array[Boolean] of Integer = (GLPS_CLOSED, GLPS_OPENED);
@@ -4055,12 +4095,12 @@ begin
   UIFrame(DC, R, clBtnShadow);
 end;
 
-procedure UIDrawViewStatus(DC: HDC; const R: TRect; const Text: string);
+procedure UIDrawViewStatus(DC: HDC; const R: TRect; const Text: string; Ground, Ink: TColor);
 var
   T: TRect;
   Old: HFONT;
 begin
-  UIFill(DC, R, clBtnFace);
+  UIFill(DC, R, Ground);
   UIVLine(DC, R.Left, R.Top, R.Bottom, clBtnShadow);
   UIVLine(DC, R.Right - 1, R.Top, R.Bottom, clBtnShadow);
   UIHLine(DC, R.Left, R.Right, R.Bottom - 1, clBtnShadow);
@@ -4068,7 +4108,7 @@ begin
   InflateRect(T, -4, 0);
   Old := SelectObject(DC, UIFont.Handle);
   UIText(DC, Text, T, DT_LEFT or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX or DT_PATH_ELLIPSIS,
-    clBtnText);
+    Ink);
   SelectObject(DC, Old);
 end;
 
@@ -4878,8 +4918,11 @@ type
   TToolBarLook = class(TUIWindowHook)
   private
     FOwnGround: Boolean;            // its ground its own colour (UIViewToolBar), else its parent's
+    FViewBar: Boolean;              // a view's bar (UIViewToolBar): in ViewBars
   protected
     procedure Hook(var Message: TMessage); override;
+  public
+    destructor Destroy; override;
   end;
   TPixelRow = array[0..MaxInt div 8] of Cardinal;    // a row of a 32-bit DIB: $AARRGGBB
   PPixelRow = ^TPixelRow;
@@ -5114,18 +5157,121 @@ begin
   end;
 end;
 
+var
+  ViewBars: TList;                  // the TToolBarLook of every view bar (UIViewToolBar) while it exists
+
+destructor TToolBarLook.Destroy;
+begin
+  if ViewBars <> nil then ViewBars.Remove(Self);
+  inherited;
+end;
+
+function UIToolButtonHeight(Bar: TToolBar): Integer;
+begin
+  Bar.HandleNeeded;
+  Result := HiWord(Bar.Perform(TB_GETBUTTONSIZE, 0, 0));
+end;
+
+{ Bar with each caption to the right of its icon - list style, each button as wide as its caption,
+  the bar as high as comctl32 makes them (UIToolButtonHeight: a drop-down arrow beside captions makes
+  them 30 px) -, or with its icons alone, a button's command named by its hint, the buttons an icon's
+  size (its image and comctl32's padding: 23 x 22 for 16 px; the VCL keeps the captioned size it read
+  back otherwise); 2 px more than the buttons either way }
+procedure SetBarCaptions(Bar: TToolBar; Show: Boolean);
+var
+  I: Integer;
+  Pad: Cardinal;
+begin
+  if Show then
+  begin
+    Bar.List := True;
+    for I := 0 to Bar.ButtonCount - 1 do
+      if not (Bar.Buttons[I].Style in [tbsSeparator, tbsDivider]) then Bar.Buttons[I].AutoSize := True;
+  end;
+  Bar.ShowCaptions := Show;
+  if Show then
+    Bar.Height := UIToolButtonHeight(Bar) + 2
+  else
+  begin
+    { a bar that had its captions (its window made then): back to an icon's buttons }
+    if (Bar.Images <> nil) and Bar.HandleAllocated then
+    begin
+      Pad := Bar.Perform(TB_GETPADDING, 0, 0);
+      Bar.ButtonWidth := Bar.Images.Width + LoWord(Pad);
+      Bar.ButtonHeight := Bar.Images.Height + HiWord(Pad);
+    end;
+    Bar.Height := Bar.ButtonHeight + 2;
+  end;
+end;
+
 procedure UIViewToolBar(Bar: TToolBar);
+var
+  L: TToolBarLook;
+  Show: Boolean;
 begin
   Bar.Align := alNone;
   Bar.AutoSize := False;
   Bar.EdgeBorders := [];
   Bar.Flat := True;
-  Bar.ShowCaptions := False;            // icons only: a button's command is named by its hint
   Bar.Wrapable := False;
   Bar.Transparent := False;
   Bar.ParentShowHint := False;
   Bar.ShowHint := True;
-  Bar.Height := Bar.ButtonHeight + 2;
+  UIToolBarOwnGround(Bar);
+  L := TToolBarLook(UIFindHook(Bar, TToolBarLook));
+  if not L.FViewBar then
+  begin
+    L.FViewBar := True;
+    if ViewBars = nil then ViewBars := TList.Create;
+    ViewBars.Add(L);
+  end;
+  Show := Bar.List;
+  if Assigned(UIViewBarCaptionsWanted) then Show := UIViewBarCaptionsWanted(Bar, Show);
+  SetBarCaptions(Bar, Show);
+end;
+
+function UIViewBarKey(Bar: TToolBar): string;
+begin
+  if Bar.Owner <> nil then
+  begin
+    Result := Bar.Owner.ClassName;
+    if (Result <> '') and (Result[1] = 'T') then Delete(Result, 1, 1);
+  end
+  else
+    Result := Bar.Name;
+end;
+
+function UIIsViewToolBar(Bar: TToolBar): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if (Bar = nil) or (ViewBars = nil) then Exit;
+  for I := 0 to ViewBars.Count - 1 do
+    if TToolBarLook(ViewBars[I]).FControl = Bar then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+procedure UIShowViewBarCaptions(Bar: TToolBar; Show: Boolean);
+var
+  I: Integer;
+  Key: string;
+  B: TToolBar;
+begin
+  if not UIIsViewToolBar(Bar) then Exit;
+  Key := UIViewBarKey(Bar);
+  for I := 0 to ViewBars.Count - 1 do
+  begin
+    B := TToolBar(TToolBarLook(ViewBars[I]).FControl);
+    if UIViewBarKey(B) = Key then SetBarCaptions(B, Show);
+  end;
+end;
+
+procedure UIToolBarOwnGround(Bar: TToolBar);
+begin
   UIModernToolBar(Bar);
   TToolBarLook(UIFindHook(Bar, TToolBarLook)).FOwnGround := True;
 end;
@@ -5401,5 +5547,6 @@ finalization
   UICloseTreeTheme;
   FreeAndNil(UIFont);
   FreeAndNil(EraseCounts);
+  FreeAndNil(ViewBars);
 
 end.

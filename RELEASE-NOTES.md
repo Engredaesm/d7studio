@@ -11,6 +11,37 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.1.0.5] - 2026-11-30
+
+### Added
+
+- **IDE**: the Components view pins favourites - a click on the grey star at the end of a row, or _Add to Favourites_
+  in its menu; their stars are lit, and they make a _Favourites_ category at the top of its categories, which its
+  tool bar's star shows - and its menu has _Classic Look_, which switches between Delphi 7's tiles and the icons as
+  its option in _Environment Options ▸ Components_ does. Shift+Enter or a Shift+double click adds a component beside the one added before, in the same
+  container, so that several in a row neither cover each other nor go into a panel just added.
+- **IDE**: _Show Captions_ in a view tool bar's right-click menu switches between the buttons' names beside their
+  icons and the icons alone; each view keeps its choice.
+
+### Changed
+
+- **IDE**: the Components view's modern look lays its rows out as the classic one - the same height, names and
+  categories - in the window's colours, with the icons drawn without the raised tile; the category sits a pixel
+  closer to the name, and in line with it, in both looks. _Reset Usage Statistics_ is in its menu only, no longer on
+  its tool bar, and choosing another order starts the list at its first component.
+- **IDE**: the views' tool bars show each button's name beside its icon (_New_, _Activate_, _Compile_, _Install_,
+  _Apply_, _Callers_, _Run_, _Toggle_ ...) - the Project Manager, File Explorer, the package editor, Resources,
+  Refactorings, Call Hierarchy, Type Hierarchy, Metrics, Bookmarks and the Macro Library; the Components view keeps
+  its small icon-only buttons.
+
+### Fixed
+
+- **IDE**: with the Components view's classic look off, the buttons in its header and its status line no longer sit
+  on a grey ground; resizing the view no longer leaves marks above its tool bar.
+- **IDE**: the package editor and the Resources view keep their selected row marked - in the same grey box as its
+  icon - while the keyboard is elsewhere.
+- **IDE**: the File Explorer's filter box no longer flickers while the view is resized.
+
 ## [1.1.0.4] - 2026-11-30
 
 ### Added
@@ -849,7 +880,8 @@ The first release.
   its settings. It also installs Microsoft's WinHelp viewer, which shows Delphi 7's help on
   Windows 10 and 11.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.4...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.5...HEAD
+[1.1.0.5]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.4...v1.1.0.5
 [1.1.0.4]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.3...v1.1.0.4
 [1.1.0.3]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.2...v1.1.0.3
 [1.1.0.2]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.1...v1.1.0.2

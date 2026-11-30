@@ -56,6 +56,9 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
 - **The dock's commands in every view's menu** (right-click its caption or its tab): _Docking_ (_Dock Left_,
   _Dock Right_, _Dock Bottom_, _Dock Bottom (Full Width)_, _Dock in Editor Area_ - left, top, right or
   bottom -, _Floating_), _Tabs_ (top, bottom, left or right), _Auto Hide_ and _Close_.
+- **Tool bars with or without captions.** Right-click a view's tool bar and choose _Show Captions_ to show
+  each button's name beside its icon, or only the icons. Each view remembers its choice, and all package
+  editors share one. Most views show the captions at first; the Components view shows only icons.
 - **Auto hide.** The pin on a caption collapses its group into tabs along the window's edge. Click
   a tab, or rest the pointer on it, and the group slides out; it slides back when you leave it. Drag
   its inner edge to make it wider or taller. A failed compile slides Messages out, a debugger stop its view.
@@ -79,12 +82,16 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   (_All Components_, or the filter you type): click it for the list of pages, or step through them with the arrows
   beside it (Shift+Up / Shift+Down); the x beside them (or Esc) shows all components again. Type in the list to filter it over every page (`*` and `?` for a mask;
   Backspace takes a letter back, Esc clears it), or click a letter of the letter bar beside the list for the
-  components that begin with it. Its tool bar (_Tool Bar_ in its menu shows it) sorts the list by name, last used, most used or palette order, filters
-  by the names' start or anywhere in them (_Match Anywhere_), shows or hides the letter bar, opens its options
-  and resets the usage statistics. The status line below the
+  components that begin with it. Its tool bar (_Tool Bar_ in its menu shows it) sorts the list by name, last used, most used or palette order,
+  filters by the names' start or anywhere in them (_Match Anywhere_), shows or hides the letter bar, shows your
+  favourites and opens its options; its menu also resets the usage statistics. The status line below the
   list shows how many components it holds and their order. Enter or a
-  double click puts the chosen component on the form; drag it to drop it where you want it; Ctrl+Enter shows its
-  page. _Tools ▸ Environment Options ▸ Components_ chooses Delphi 7's tiles or icons beside the names,
+  double click puts the chosen component on the form - with Shift beside the one added before, in the same
+  container, for several in a row; drag it to drop it where you want it; Ctrl+Enter shows its
+  page. A click on the grey star at the end of a row - or _Add to Favourites_ in its menu - pins a component: its star
+  lights up, and your favourites make the first category, _Favourites_ (the star on its tool bar shows it).
+  _Classic Look_ in its menu, or _Tools ▸ Environment Options ▸ Components_, chooses Delphi 7's tiles or
+  icons beside the names; the options page also sets
   the order and a shortcut key for the view.
 - **IDE Insight** (_View ▸ IDE Insight_, Ctrl+.): type part of a name and one list finds it among the menu
   commands (with their menu and shortcut; experts' commands too), the commands of the code editor's right-click menu

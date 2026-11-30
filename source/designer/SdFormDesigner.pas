@@ -442,6 +442,9 @@ type
     { ... the editors let go (their package unloads: their verbs' items are gone first) }
     procedure ReleaseVerbs;
     function AddComponent(AClass: TComponentClass; AParent: TComponent; ALeft, ATop, AWidth, AHeight: Integer): TComponent;
+    { a component added after Prev (one of the root's): in Prev's container - a non-visual one's is
+      the root -, Step px right of and below it }
+    function AddComponentAfter(AClass: TComponentClass; Prev: TComponent; Step: Integer): TComponent;
     { a component dragged from the Components view: the designed control under a screen point
       (nil: not on the visible form), and the component dropped there }
     function ControlAtScreen(const ScreenPt: TPoint): TControl;
@@ -6412,6 +6415,25 @@ begin
     StructureChanged;
     PostUpdateHelpers;
   end;
+end;
+
+function TFormDesigner.AddComponentAfter(AClass: TComponentClass; Prev: TComponent; Step: Integer): TComponent;
+var
+  Parent: TComponent;
+  P: TPoint;
+begin
+  if Prev is TControl then
+  begin
+    Parent := TControl(Prev).Parent;
+    P := Point(TControl(Prev).Left, TControl(Prev).Top);
+  end
+  else
+  begin
+    Parent := nil;
+    P := DesignPos(Prev);
+  end;
+  if (Parent = nil) or (Parent = FForm) then Parent := FRoot;
+  Result := AddComponent(AClass, Parent, P.X + Step, P.Y + Step, 0, 0);
 end;
 
 { C (perhaps freed already) is still one of the root's components; compared as a pointer }
