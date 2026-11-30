@@ -3613,6 +3613,7 @@ var
   FirstUnitNameChar: PAnsiChar;
   LClassInfo: Pointer;
   UnitName: PShortString;
+  LColon: Integer;
 {$endif EnableMemoryLeakReportingUsesQualifiedClassName}
   LPClassName: PShortString;
 begin
@@ -3625,17 +3626,27 @@ begin
     LClassInfo := AClass.ClassInfo;
     if LClassInfo <> nil then // prepend the UnitName
     begin
-      UnitName := @PClassData(PByte(LClassInfo) + 2 + PByte(PByte(LClassInfo) + 1)^).UnitName;
+      {The type data follows the kind and the name: in Delphi 7 PByte is PAnsiChar here, and adding its
+       character would concatenate strings (allocating during the leak scan), so the offset is
+       computed as a number}
+      UnitName := @PClassData(UIntPtr(LClassInfo) + 2 + Byte(PByte(UIntPtr(LClassInfo) + 1)^)).UnitName;
       FirstUnitNameChar := @UnitName^[1];
       if FirstUnitNameChar^ <> '@' then
         Result := AppendStringToBuffer(FirstUnitNameChar, Result, Length(UnitName^))
-      else // Pos does no memory allocations, so it is safe to use
+      else
       begin // Skip the '@', then copy until the ':' - never seen this happen in Delphi, but might be a C++ thing
-        Result := AppendStringToBuffer(@UnitName^[2], Result, Pos(ShortString(':'), UnitName^) - 2)
-        ;
+        {Delphi 7's Pos takes AnsiStrings, made from the ShortStrings by allocating: the ':' is searched
+         here, as nothing may be allocated during the leak scan}
+        LColon := 2;
+        while (LColon <= Length(UnitName^)) and (UnitName^[LColon] <> ':') do
+          Inc(LColon);
+        Result := AppendStringToBuffer(@UnitName^[2], Result, LColon - 2);
       end;
-      // dot between unit name and class name:
-      Result := AppendStringToBuffer('.', Result, Length('.'));
+      {The dot between unit name and class name, written as a character: Delphi 7 passes a Char
+       constant to a PAnsiChar parameter through a temporary AnsiString - an allocation during the
+       leak scan, which fails there (runtime error 203)}
+      Result^ := '.';
+      Inc(Result);
     end;
 {$endif EnableMemoryLeakReportingUsesQualifiedClassName}
     LPClassName := PShortString(PPointer(PByte(AClass) + vmtClassName)^);

@@ -32,6 +32,8 @@ const
   MARGIN_SYMBOLS = 1;
   MARGIN_HISTORY = 2;
   MARGIN_FOLD = 3;
+  MARGIN_HEAT = 4;           // the profile's heat of the lines (ShowHeat): a strip the window paints (PaintHeat)
+  HeatMarginWidth = 5;
   { symbol markers (higher numbers are drawn on top) }
   MK_BOOKMARK0 = 0;          // 0..9
   MK_OVERRIDE = 10;          // a method that overrides an ancestor's or is overridden (TEditorPage.ShowOverrideMarks)
@@ -99,6 +101,8 @@ const
   { the parameter names before a call's arguments (ShowParamNames): texts inside the lines, D7 Studio's own
     messages of the Scintilla.dll it ships (inline hints; a stock one answers SCI_INLINEHINTSUPPORTED with 0) }
   STYLE_PARAM_NAMES = 208;
+  { the profile's share of a line's samples at its end (ShowHeat): the Profiler heat colour }
+  STYLE_PROFILE_HEAT = 209;
   SCI_INLINEHINTADD = 2990;          // wParam: the position the text goes before, lParam: the text
   SCI_INLINEHINTCLEARRANGE = 2991;   // wParam .. lParam (excluded)
   SCI_INLINEHINTCLEARALL = 2992;
@@ -124,6 +128,7 @@ const
   SampleScrollBar = -2;      // TSciSampleClickEvent's Margin of a scroll bar
   SampleLens = -3;           // ... of a lens (its line: the lens's)
   SampleValues = -4;         // ... of the values at a line's end (its line)
+  HeatLevels = 4;            // the profile's heat of a line, 1 .. HeatLevels (ShowHeat)
 
 type
   { a match of a search (TSciEdit.FindMatches): its place in the text as it was, its replacement }
@@ -354,11 +359,21 @@ type
     FValueLines: array of Integer;
     FValueTexts: array of string;
     FValueChanged: array of Boolean;
+    { the profile's heat (ShowHeat): its lines, their notes, their levels 1 .. HeatLevels }
+    FHeatLines: array of Integer;
+    FHeatTexts: array of string;
+    FHeatLevels: array of Integer;
     procedure WriteLineNotes;
+    procedure ApplyHeatMargin;
+    { the heat's strip into DC (0: the window's own) }
+    procedure PaintHeat(DC: HDC);
     function LensEndText(Line: Integer): string;
     function LineValueIndex(Line: Integer): Integer;
     function LineRowAt(X, Y: Integer; out Line, Sub, Wraps: Integer): Boolean;
     function LineNoteLeft(Line: Integer; out Style: Integer): Integer;
+    { where the part of line Line's note after Before (its parts before it, '' none) begins }
+    function NotePartLeft(Line: Integer; const Before: array of string; out Style: Integer): Integer;
+    function LineHeat(Line: Integer): string;
     function AnnotationOf(Msg: Cardinal; Line: Integer): string;
     { the control laid into the text, while it lies in the window that shows the editor: placed again /
       dismissed, as it lies in window W }
@@ -749,6 +764,14 @@ type
       const Changed: array of Boolean; Count: Integer);
     { the text of the values at line Line's end ('' none) }
     function LineValues(Line: Integer): string;
+    { a profile's heat: Texts[K] at the end of line Lines[K] (0-based) in the Profiler heat colour, before the
+      values of a stop and a lens at the same line's end, and a strip in the gutter next to the text in that colour,
+      the stronger the higher Levels[K] (1 .. HeatLevels); in place of the heat there was (Count 0: none) }
+    procedure ShowHeat(const Lines: array of Integer; const Texts: array of string; const Levels: array of Integer;
+      Count: Integer);
+    function HeatShown: Boolean;
+    { the heat's notes as <line>: <text>; (1-based), for the state dump }
+    function HeatDump: string;
     { the values at client X, Y (their text): their line }
     function LineValuesAt(X, Y: Integer; out Line: Integer): Boolean;
     { the margin at client X (MARGIN_NUMBERS ... MARGIN_FOLD; -1: the text) }
@@ -938,6 +961,7 @@ type
     procedure CMWantSpecialKey(var Message: TCMWantSpecialKey); message CM_WANTSPECIALKEY;
     procedure WMEraseBkgnd(var Message: TWMEraseBkgnd); message WM_ERASEBKGND;
     procedure WMPaint(var Message: TWMPaint); message WM_PAINT;
+    procedure WMPrintClient(var Message: TMessage); message WM_PRINTCLIENT;
     procedure WMNCPaint(var Message: TWMNCPaint); message WM_NCPAINT;
     procedure WMChar(var Message: TWMChar); message WM_CHAR;
     procedure WMKeyDown(var Message: TWMKeyDown); message WM_KEYDOWN;
@@ -1955,6 +1979,7 @@ begin
   else if FWindow.FViewKey <> ViewKey then ApplyView
   else SetupLineNumbers(False);
   RestoreView;
+  ApplyHeatMargin;
   UpdateLineMarks(True);
   if FTrimPending and FWindow.HandleAllocated then PostMessage(FWindow.Handle, WM_SCITRIMUNDO, 0, 0);
   if FBlocksStale or FFindStale or FMarksDirty then ScheduleIdle;
@@ -7012,6 +7037,91 @@ begin
   if I >= 0 then Result := FValueTexts[I] else Result := '';
 end;
 
+procedure TSciEdit.ShowHeat(const Lines: array of Integer; const Texts: array of string; const Levels: array of Integer;
+  Count: Integer);
+var
+  I: Integer;
+begin
+  if not Ready or ((Count = 0) and (Length(FHeatLines) = 0)) then Exit;
+  SetLength(FHeatLines, Count);
+  SetLength(FHeatTexts, Count);
+  SetLength(FHeatLevels, Count);
+  for I := 0 to Count - 1 do
+  begin
+    FHeatLines[I] := Lines[I];
+    FHeatTexts[I] := Texts[I];
+    FHeatLevels[I] := Levels[I];
+  end;
+  WriteLineNotes;
+  if FWindow <> nil then
+  begin
+    ApplyHeatMargin;
+    FWindow.Invalidate;
+  end;
+end;
+
+function TSciEdit.HeatShown: Boolean;
+begin
+  Result := Length(FHeatLines) > 0;
+end;
+
+function TSciEdit.HeatDump: string;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to High(FHeatLines) do Result := Result + Format('%d: %s;', [FHeatLines[I] + 1, FHeatTexts[I]]);
+end;
+
+{ the strip of the heat: as wide as HeatMarginWidth while there is heat, else none }
+procedure TSciEdit.ApplyHeatMargin;
+var
+  W: Integer;
+begin
+  if FDiffView or (Length(FHeatLines) = 0) then W := 0 else W := HeatMarginWidth;
+  if Sci(SCI_GETMARGINWIDTHN, MARGIN_HEAT) <> W then Sci(SCI_SETMARGINWIDTHN, MARGIN_HEAT, W);
+end;
+
+{ the heat's strip over the heat margin, after Scintilla painted the window: each line with heat in the Profiler
+  heat colour, the lower its level the nearer the gutter's colour; a folded line's not }
+procedure TSciEdit.PaintHeat(DC: HDC);
+const
+  LevelShare: array[1..HeatLevels] of Integer = (30, 55, 80, 100);
+var
+  Own: Boolean;
+  M, X, W, I, L, Y, H, Bottom: Integer;
+  Heat, Gutter: TColor;
+  Brushes: array[1..HeatLevels] of HBRUSH;
+  R: TRect;
+begin
+  if (FWindow = nil) or (Length(FHeatLines) = 0) then Exit;
+  W := Sci(SCI_GETMARGINWIDTHN, MARGIN_HEAT);
+  if W <= 0 then Exit;
+  X := 0;
+  for M := MARGIN_NUMBERS to MARGIN_FOLD do Inc(X, Sci(SCI_GETMARGINWIDTHN, M));
+  Bottom := FWindow.ClientHeight;
+  Heat := ColorToRGB(ThemeFore(eeProfileHeat));
+  Gutter := ColorToRGB(ThemeBack(eeGutter));
+  for I := 1 to HeatLevels do Brushes[I] := CreateSolidBrush(ColorToRGB(UIBlend(Heat, Gutter, LevelShare[I])));
+  Own := DC = 0;
+  if Own then DC := GetDCEx(FWindow.Handle, 0, DCX_CACHE or DCX_CLIPCHILDREN or DCX_CLIPSIBLINGS);
+  try
+    for I := 0 to High(FHeatLines) do
+    begin
+      L := FHeatLines[I];
+      if (L < 0) or (L >= LineCount) or (Sci(SCI_GETLINEVISIBLE, L) = 0) then Continue;
+      Y := Sci(SCI_POINTYFROMPOSITION, 0, PosFromLine(L));
+      H := Sci(SCI_TEXTHEIGHT, L) * Max(1, Sci(SCI_WRAPCOUNT, L));
+      if (Y + H <= 0) or (Y >= Bottom) then Continue;
+      R := Rect(X, Y, X + W, Y + H);
+      FillRect(DC, R, Brushes[Max(1, Min(HeatLevels, FHeatLevels[I]))]);
+    end;
+  finally
+    if Own then ReleaseDC(FWindow.Handle, DC);
+    for I := 1 to HeatLevels do DeleteObject(Brushes[I]);
+  end;
+end;
+
 function TSciEdit.LineValuesDump: string;
 const
   Mark: array[Boolean] of string = ('', '*');
@@ -7033,29 +7143,49 @@ begin
 end;
 
 const
-  LineNoteGap = '   ';   // between the values and a lens of the same line's note
+  LineNoteGap = '   ';   // between the parts of a line's note: the heat, the values, a lens
 
-{ the notes at the lines' ends: a lens's in the Code lens colour, the values of a line in theirs with its lens after
-  them }
+{ the notes at the lines' ends, one a line: a profile's heat, then the values of a stop, then a lens's - in the colour
+  of the first of them }
 procedure TSciEdit.WriteLineNotes;
 var
-  I, K: Integer;
+  I, K, H: Integer;
+  Text: string;
+
+  procedure Join(const S: string);
+  begin
+    if S = '' then Exit;
+    if Text <> '' then Text := Text + LineNoteGap;
+    Text := Text + S;
+  end;
+
 begin
   Sci(SCI_EOLANNOTATIONCLEARALL);
   for I := 0 to High(FLensEndLines) do
-    if LineValueIndex(FLensEndLines[I]) < 0 then
+    if (LineValueIndex(FLensEndLines[I]) < 0) and (IndexOfLine(FHeatLines, FLensEndLines[I]) < 0) then
     begin
       SciS(SCI_EOLANNOTATIONSETTEXT, FLensEndLines[I], FLensEndTexts[I]);
       Sci(SCI_EOLANNOTATIONSETSTYLE, FLensEndLines[I], STYLE_CODE_LENS);
     end;
   for K := 0 to High(FValueLines) do
   begin
-    if (FValueLines[K] < 0) or (FValueLines[K] >= LineCount) then Continue;
-    if LensEndText(FValueLines[K]) <> '' then
-      SciS(SCI_EOLANNOTATIONSETTEXT, FValueLines[K], FValueTexts[K] + LineNoteGap + LensEndText(FValueLines[K]))
-    else
-      SciS(SCI_EOLANNOTATIONSETTEXT, FValueLines[K], FValueTexts[K]);
+    if (FValueLines[K] < 0) or (FValueLines[K] >= LineCount) or (IndexOfLine(FHeatLines, FValueLines[K]) >= 0) then
+      Continue;
+    Text := '';
+    Join(FValueTexts[K]);
+    Join(LensEndText(FValueLines[K]));
+    SciS(SCI_EOLANNOTATIONSETTEXT, FValueLines[K], Text);
     Sci(SCI_EOLANNOTATIONSETSTYLE, FValueLines[K], LineValuesStyle(K));
+  end;
+  for H := 0 to High(FHeatLines) do
+  begin
+    if (FHeatLines[H] < 0) or (FHeatLines[H] >= LineCount) then Continue;
+    Text := '';
+    Join(FHeatTexts[H]);
+    Join(LineValues(FHeatLines[H]));
+    Join(LensEndText(FHeatLines[H]));
+    SciS(SCI_EOLANNOTATIONSETTEXT, FHeatLines[H], Text);
+    Sci(SCI_EOLANNOTATIONSETSTYLE, FHeatLines[H], STYLE_PROFILE_HEAT);
   end;
 end;
 
@@ -7141,14 +7271,31 @@ begin
   if not LineRowAt(X, Y, Line, Sub, Wraps) or (Sub <> Wraps - 1) then Exit;
   V := LineValues(Line);
   if V = '' then Exit;
-  XA := LineNoteLeft(Line, Style);
+  XA := NotePartLeft(Line, [LineHeat(Line)], Style);
   Result := (X >= XA) and (X < XA + SciS(SCI_TEXTWIDTH, Style, V));
+end;
+
+function TSciEdit.LineHeat(Line: Integer): string;
+var
+  I: Integer;
+begin
+  I := IndexOfLine(FHeatLines, Line);
+  if I >= 0 then Result := FHeatTexts[I] else Result := '';
+end;
+
+function TSciEdit.NotePartLeft(Line: Integer; const Before: array of string; out Style: Integer): Integer;
+var
+  I: Integer;
+begin
+  Result := LineNoteLeft(Line, Style);
+  for I := 0 to High(Before) do
+    if Before[I] <> '' then Inc(Result, SciS(SCI_TEXTWIDTH, Style, Before[I] + LineNoteGap));
 end;
 
 function TSciEdit.LensAt(X, Y: Integer; out Line: Integer; out AtEnd: Boolean): Boolean;
 var
   Sub, Wraps, Lead, XA, XB, P, Style: Integer;
-  T, V: string;
+  T: string;
 begin
   Result := False;
   AtEnd := False;
@@ -7172,9 +7319,7 @@ begin
     T := LensEndText(Line);
     if T = '' then Exit;
     AtEnd := True;
-    V := LineValues(Line);
-    XA := LineNoteLeft(Line, Style);
-    if V <> '' then Inc(XA, SciS(SCI_TEXTWIDTH, Style, V + LineNoteGap));
+    XA := NotePartLeft(Line, [LineHeat(Line), LineValues(Line)], Style);
     XB := XA + SciS(SCI_TEXTWIDTH, Style, T);
   end
   else
@@ -7585,7 +7730,7 @@ end;
 procedure TSciEdit.SetupMargins;
 begin
   if not Assigned(FDirectFn) then Exit;
-  Sci(SCI_SETMARGINS, 4);
+  Sci(SCI_SETMARGINS, MARGIN_HEAT + 1);
   Sci(SCI_SETMARGINLEFT, 0, 2);
   Sci(SCI_SETMARGINRIGHT, 0, 2);
   if FDiffView then
@@ -7626,6 +7771,11 @@ begin
     Sci(SCI_SETMARGINWIDTHN, MARGIN_HISTORY, 4)
   else
     Sci(SCI_SETMARGINWIDTHN, MARGIN_HISTORY, 0);
+  { the profile's heat: a strip of the gutter's colour, PaintHeat draws on it }
+  Sci(SCI_SETMARGINTYPEN, MARGIN_HEAT, SC_MARGIN_COLOUR);
+  Sci(SCI_SETMARGINBACKN, MARGIN_HEAT, SciColor(ThemeBack(eeGutter)));
+  Sci(SCI_SETMARGINMASKN, MARGIN_HEAT, 0);
+  ApplyHeatMargin;
   { folding }
   Sci(SCI_SETMARGINTYPEN, MARGIN_FOLD, SC_MARGIN_COLOUR);
   Sci(SCI_SETMARGINBACKN, MARGIN_FOLD, SciColor(ThemeBack(eeGutter)));
@@ -7821,6 +7971,7 @@ begin
   DiffStyle(STYLE_CODE_LENS, ThemeFore(eeCodeLens), ThemeBack(eePlainText));
   ElementNoteStyle(STYLE_LINE_VALUES, eeInlineValue, ThemeFore(eeInlineValue), False);
   ElementNoteStyle(STYLE_LINE_VALUES_CHANGED, eeInlineValueChanged, ThemeFore(eeInlineValueChanged), False);
+  ElementNoteStyle(STYLE_PROFILE_HEAT, eeProfileHeat, ThemeFore(eeProfileHeat), False);
   for I := 0 to High(LineBandElements) do
   begin
     ElementNoteStyle(STYLE_LINE_VALUES_BAND + 2 * I, eeInlineValue, ThemeFore(LineBandElements[I]), False);
@@ -8862,6 +9013,14 @@ end;
 procedure TSciWindow.WMPaint(var Message: TWMPaint);
 begin
   DefaultHandler(Message);
+  if FEdit <> nil then FEdit.PaintHeat(0);
+end;
+
+{ the window drawn into another DC (PrintWindow): Scintilla's drawing, then the heat's strip }
+procedure TSciWindow.WMPrintClient(var Message: TMessage);
+begin
+  DefaultHandler(Message);
+  if FEdit <> nil then FEdit.PaintHeat(HDC(Message.WParam));
 end;
 
 procedure TSciWindow.WMNCPaint(var Message: TWMNCPaint);

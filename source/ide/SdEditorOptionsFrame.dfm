@@ -1332,9 +1332,8 @@ object EditorOptionsFrame: TEditorOptionsFrame
         AutoSize = False
         Caption = 
           'Smart indent and Block completion work in Pascal files with Auto' +
-          ' indent (Source Options). The commands - Line, Multiple Carets, E' +
-          'xpand Selection, Folding - are in the Edit menu, Zoom in the View' +
-          ' menu.'
+          ' indent (Source Options). The commands - Line, Selection, Foldin' +
+          'g - are in the Edit menu, the zoom on the page bar.'
         WordWrap = True
       end
       object gbTyping: TGroupBox

@@ -100,6 +100,15 @@ function DeleteFileU(const Path: string): Boolean;
 procedure BackupFileU(const Path: string);
 { the folder Path and those above it made where they are missing; False when one cannot be made }
 function ForceDirectoriesU(const Path: string): Boolean;
+{ the folder Sub of D7 Studio's own data, with its backslash: %LOCALAPPDATA%\D7Studio\<Sub>\ - D7S_HOME's
+  <Sub>\ when that names another folder (the test instance), the program's folder's when there is no
+  LOCALAPPDATA }
+function LocalDataDir(const Sub: string): string;
+{ a folder's name for the file FileName in such data (the file's history, a project's profiles):
+  '<file name>~<hash of the full name, any case>' - the name in ASCII, a dot and any other character '_' (no
+  short 8.3 name of the folder looks like a source file's: *.pas finds no Unit1_pas~...), the hash tells
+  the files of one name apart }
+function DataFolderName(const FileName: string): string;
 { Windows' folder for temporary files, with its backslash }
 function TempFolder: string;
 { the folder Dir (with its backslash) and everything in it deleted, as far as it can be }
@@ -135,7 +144,7 @@ function TextWidthUnicode(Canvas: TCanvas; const W: WideString): Integer;
 implementation
 
 uses
-  ActiveX, ShlObj;
+  ActiveX, ShlObj, SdHash;
 
 function GetLongPathNameW(lpszShortPath, lpszLongPath: PWideChar; cchBuffer: DWORD): DWORD; stdcall;
   external kernel32 name 'GetLongPathNameW';
@@ -748,6 +757,43 @@ begin
       FindClose(SR);
     end;
   RemoveDir(Dir);
+end;
+
+function LocalDataDir(const Sub: string): string;
+var
+  W: array[0..MAX_PATH] of WideChar;
+  N: DWORD;
+begin
+  Result := GetEnvironmentVariable('D7S_HOME');
+  if Result <> '' then
+  begin
+    Result := IncludeTrailingPathDelimiter(Result) + Sub + '\';
+    Exit;
+  end;
+  N := GetEnvironmentVariableW(PWideChar(WideString('LOCALAPPDATA')), PWideChar(@W[0]), MAX_PATH);
+  if (N > 0) and (N < MAX_PATH) then
+    Result := IncludeTrailingPathDelimiter(UsablePath(W)) + 'D7Studio\' + Sub + '\'
+  else
+    Result := ExtractFilePath(ParamStr(0)) + Sub + '\';
+end;
+
+function DataFolderName(const FileName: string): string;
+var
+  W, N: WideString;
+  Key: string;
+  I: Integer;
+  Lost: Boolean;
+begin
+  W := DisplayPath(ExpandPathU(FileName));
+  Key := FromWide(WideLowerCase(W), CP_UTF8, Lost);
+  N := WideFileName(W);
+  Result := '';
+  for I := 1 to Length(N) do
+    if (Ord(N[I]) >= 32) and (Ord(N[I]) < 127) and not (Char(Ord(N[I])) in ['\', '/', ':', '*', '?', '"', '<', '>', '|', '.']) then
+      Result := Result + Char(Ord(N[I]))
+    else
+      Result := Result + '_';
+  Result := Result + '~' + IntToHex(TextHash(Key), 8);
 end;
 
 end.

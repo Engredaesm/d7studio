@@ -979,6 +979,8 @@ begin
     { the values of a stop: blue, a changed one red, of today's debuggers }
     eeInlineValue: if Dark then Result := $00F0BE78 else Result := $00AA6400;
     eeInlineValueChanged: if Dark then Result := $006E6EF0 else Result := $001E1EC8;
+    { the profile's heat: orange }
+    eeProfileHeat: if Dark then Result := $0040A0FF else Result := $000064E6;
     eeCompProcedure..eeCompAbstract: Result := LightDark[UIIsDark(ElementBack(C, eeCompletion))][E].Fore;
   else
     Result := Fg;          // the caret, the completion list's text

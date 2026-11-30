@@ -230,7 +230,8 @@ Delphi 7 assumed that the desktop starts at 0,0 and that the primary monitor is 
 - `System` has Delphi 2006's memory manager declarations (`GetMemoryManagerState`,
   `RegisterExpectedMemoryLeak` ...).
 - The `FastMM4` unit is FastMM4 in FullDebugMode; `FastMM_FullDebugMode.dll` gives its stack
-  traces.
+  traces. Its leak report names a leaked object's class with its unit (`Classes.TStringList`); FastMM4 4.993 made
+  that name through temporary strings in Delphi 7 and ended the program with runtime error 203.
 - `borlndmm.dll` is a FastMM4 memory manager for `ShareMem`, with every export of Borland's.
 
 ### Delphi 7 bugs fixed

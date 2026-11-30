@@ -23,7 +23,7 @@ uses
 
 type
   { a row opened: the file and line it names }
-  TSearchOpenEvent = procedure(Sender: TObject; const FileName: string; Line: Integer) of object;
+  TSearchOpenEvent = TSdOpenEvent;
 
   TSearchResultsView = class(TSdView)
     SearchList: TListBox;

@@ -35,8 +35,10 @@ The model backend is abstract (`TAiBackend`). The backends:
    - **Protocol**: the custom endpoint's choice, Chat Completions (default) or Responses. The other
      providers show theirs.
    - **API key**.
+   - **Providers**: which list of providers and models applies, and **Edit the list...** (see
+     "Providers and models" below).
 
-   | Provider | Default model | Base URL | Key | Protocol |
+   | Provider | Default model (of the list) | Base URL | Key | Protocol |
    |---|---|---|---|---|
    | Claude | `claude-opus-5-5` | `https://api.anthropic.com` | `ANTHROPIC_API_KEY` | Messages API |
    | OpenAI | `gpt-6.2-sol` | `https://api.openai.com/v1` | `OPENAI_API_KEY` | Responses |
@@ -60,6 +62,75 @@ The model backend is abstract (`TAiBackend`). The backends:
 
    After the first answer the assistant learns the context the server gave the model, and says
    so in the transcript when it is too small.
+
+## Providers and models
+
+The models each provider offers - its list, its default model, each model's context window and
+prices - are not in the code. They are a list in JSON, the provider catalog: `providers.json` beside
+the sources (`AiCatalog`), which the package links (the resource `AIPROVIDERS` of `AiIcons.rc`).
+
+**You can keep a list of your own.** **Edit the list...** in Settings saves the settings as OK
+does, writes `%LOCALAPPDATA%\D7AiHarness\providers.json` from the list the assistant came with when
+it is not there yet, and opens it in the IDE's editor.
+- While that file is there, it is the list, in place of the one the assistant came with: a provider
+  it does not name has no models.
+- A change applies when the file is saved. The provider box and Settings show it at once, and a
+  chat takes it at its next message.
+- When the file is not valid JSON, a box says where (line and column) and the providers stay as they
+  were. An entry that cannot be used is left out and named in the same box.
+- Delete the file to go back to the list the assistant came with. Settings says which list applies.
+
+An entry with a built-in provider's id (`Claude`, `OpenAI`, `OpenRouter`, `Ollama`, `LMStudio`,
+`OpenAICompatible`) gives that provider its models. It may also change the provider's name, Base
+URL, key variable, whether it needs a key and - for those that speak OpenAI's API - its protocol:
+point Claude at a proxy, or OpenAI at another server. An entry with another id **defines a provider**:
+an OpenAI-compatible service, served by the custom endpoint's backend with its own address, key
+variable, protocol and models. It appears in the provider box before *OpenAI-compatible endpoint*,
+and its settings are kept under its id, like the others'.
+
+An entry is left out when:
+- its id is not a letter followed by letters, digits, `-` or `_` (at most 32 characters);
+- its `baseUrl` is not an `http://` or `https://` address, or a provider it defines has none;
+- its `protocol` is neither `Chat Completions` nor `Responses`;
+- its `keyVariable` is not a plain name.
+
+The format (`"format": 1`; a list of another format is not read):
+
+```json
+{
+  "format": 1,
+  "providers": [
+    {
+      "id": "Claude",
+      "defaultModel": "claude-opus-5-5",
+      "models": [
+        { "id": "claude-opus-5-5", "window": 1000000, "input": 4, "cacheRead": 0.20, "cacheWrite": 5, "output": 20 }
+      ]
+    },
+    {
+      "id": "MyCloud",
+      "name": "My Cloud",
+      "baseUrl": "https://api.mycloud.example/v1",
+      "protocol": "Chat Completions",
+      "keyVariable": "MYCLOUD_API_KEY",
+      "keyRequired": true,
+      "defaultModel": "big-coder",
+      "models": [ { "id": "big-coder", "window": 262144 } ]
+    }
+  ]
+}
+```
+
+- `models` replaces the provider's list.
+- `window` is the context window in tokens.
+- The prices are US dollars per million tokens: `input`, `cacheRead`, `cacheWrite`, `output`. A
+  missing price is unknown, and then the assistant shows no cost unless the provider reports one
+  (OpenRouter).
+- Without `defaultModel`, the first model is the default.
+- A member left out keeps the provider's own value. For a provider of its own: `name` is the id,
+  `protocol` is `Chat Completions`, and `keyRequired` is `true`.
+- Members the list does not know are not read; the file the assistant writes begins with a
+  `_comment`.
 
 ## Using it
 

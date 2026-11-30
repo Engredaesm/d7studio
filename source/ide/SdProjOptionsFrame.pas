@@ -71,6 +71,7 @@ type
     cbAssertions: TCheckBox;
     cbDefinitionsOnly: TCheckBox;
     cbDebugDCU: TCheckBox;
+    cbReportLeaks: TCheckBox;
     cpGroupBox3: TGroupBox;
     cbVarStrCheck: TCheckBox;
     cbFullBoolEval: TCheckBox;
@@ -301,8 +302,9 @@ const
     ('cbAssignConst', 'J'), ('cbDebugInfo', 'D'), ('cbLocalSymbols', 'L'), ('cbAssertions', 'C'));
   { the other check boxes that are an option each (checked: not 0); the D7 Studio section's in the
     order they are first written into a .dof }
-  CheckBoxes: array[0..14] of TOptionCheck = (
+  CheckBoxes: array[0..15] of TOptionCheck = (
     (Name: 'cbDebugDCU'; Section: ThemeSection; Key: 'DebugDCUs'; Default: 0),
+    (Name: 'cbReportLeaks'; Section: ThemeSection; Key: ReportLeaksKey; Default: 1),
     (Name: 'cbShowHints'; Section: 'Compiler'; Key: 'ShowHints'; Default: 1),
     (Name: 'cbShowWarnings'; Section: 'Compiler'; Key: 'ShowWarnings'; Default: 1),
     (Name: 'cbIncludeNamespaces'; Section: ThemeSection; Key: 'ObjNamespaces'; Default: 0),

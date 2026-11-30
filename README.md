@@ -5,20 +5,20 @@ memory of the Delphi 7 IDE, with the look of the running Windows. Its setup also
 installed Delphi 7's RTL and VCL in place: native Unicode, per-monitor DPI awareness and the
 current Windows API.
 
-![D7 Studio: code completion between folded routines, with the Code Explorer, the Object Inspector, the Project Manager and the Components view](screenshots/02-code-editor.png)
+![D7 Studio: code completion between folded routines, with the Code Explorer, the Object Inspector, the Project Manager and the Components view](screenshots/02-code-editor-v2.png)
 
 <table>
 <tr>
-<td align="center"><a href="screenshots/01-form-designer.png"><img src="screenshots/01-form-designer.png" width="200" alt="The form designer at 1:1 with the form positioner open, its snap lines on the monitor the form opens on"></a><br><sub>Form designer</sub></td>
-<td align="center"><a href="screenshots/03-refactorings.png"><img src="screenshots/03-refactorings.png" width="200" alt="A Rename refactoring previewed in the Refactorings view, with its diff, before it is applied"></a><br><sub>Refactorings</sub></td>
-<td align="center"><a href="screenshots/04-file-history.png"><img src="screenshots/04-file-history.png" width="200" alt="The History tab: a file's versions and a side-by-side diff"></a><br><sub>File history</sub></td>
-<td align="center"><a href="screenshots/05-code-metrics.png"><img src="screenshots/05-code-metrics.png" width="200" alt="Code metrics of the whole project, the values outside their limits in red"></a><br><sub>Code metrics</sub></td>
+<td align="center"><a href="screenshots/01-form-designer-v2.png"><img src="screenshots/01-form-designer-v2.png" width="200" alt="The form designer at 1:1 with the form positioner open, its snap lines on the monitor the form opens on"></a><br><sub>Form designer</sub></td>
+<td align="center"><a href="screenshots/03-refactorings-v2.png"><img src="screenshots/03-refactorings-v2.png" width="200" alt="A Rename refactoring previewed in the Refactorings view, with its diff, before it is applied"></a><br><sub>Refactorings</sub></td>
+<td align="center"><a href="screenshots/04-file-history-v2.png"><img src="screenshots/04-file-history-v2.png" width="200" alt="The History tab: a file's versions and a side-by-side diff"></a><br><sub>File history</sub></td>
+<td align="center"><a href="screenshots/05-code-metrics-v2.png"><img src="screenshots/05-code-metrics-v2.png" width="200" alt="Code metrics of the whole project, the values outside their limits in red"></a><br><sub>Code metrics</sub></td>
 </tr>
 <tr>
-<td align="center"><a href="screenshots/06-class-diagram.png"><img src="screenshots/06-class-diagram.png" width="200" alt="The Diagram tab: a unit's classes with their inheritance"></a><br><sub>Class diagram</sub></td>
-<td align="center"><a href="screenshots/07-dock-guides.png"><img src="screenshots/07-dock-guides.png" width="200" alt="Dock guides while a view is dragged, the drop marker on the editor area's left side"></a><br><sub>Docking</sub></td>
-<td align="center"><a href="screenshots/08-designer-zoom-out-new.png"><img src="screenshots/08-designer-zoom-out-new.png" width="200" alt="The form designer zoomed out to fit a large form: the IDE's own main window with its non-visual components"></a><br><sub>Designer zoom</sub></td>
-<td align="center"><a href="screenshots/09-git.png"><img src="screenshots/09-git.png" width="200" alt="The Git expert: the changes and the commit message, the history of the commits and a diff"></a><br><sub>Git</sub></td>
+<td align="center"><a href="screenshots/06-class-diagram-v2.png"><img src="screenshots/06-class-diagram-v2.png" width="200" alt="The Diagram tab: a unit's classes with their inheritance"></a><br><sub>Class diagram</sub></td>
+<td align="center"><a href="screenshots/07-dock-guides-v2.png"><img src="screenshots/07-dock-guides-v2.png" width="200" alt="Dock guides while a view is dragged, the drop marker on the editor area's left side"></a><br><sub>Docking</sub></td>
+<td align="center"><a href="screenshots/08-designer-zoom-out-v2.png"><img src="screenshots/08-designer-zoom-out-v2.png" width="200" alt="The form designer zoomed out to fit a large form: the IDE's own main window with its non-visual components"></a><br><sub>Designer zoom</sub></td>
+<td align="center"><a href="screenshots/09-git-v2.png"><img src="screenshots/09-git-v2.png" width="200" alt="The Git expert: the changes and the commit message, the history of the commits and a diff"></a><br><sub>Git</sub></td>
 </tr>
 </table>
 
@@ -44,7 +44,7 @@ checks its SHA-256 and starts it, and shows the release notes at the new version
   File Explorer of the project's folders; IDE Insight (Ctrl+.), which finds any command, file,
   option page, component or desktop by name; a Markdown preview; a
   Scintilla code editor with code insight (completion that adds the unit to the uses clause), names coloured by kind, Error Insight with code inspections, quick fixes and unused code faded, Code Lens reference counts, a call hierarchy, a type hierarchy with override markers in the gutter, Go to Symbol, Peek Definition, parameter names inside the line, a minimap, sticky scroll, a bookmarks view,
-  refactorings (Rename, Extract Method, Change Parameters ...), code metrics, a unit dependency graph with its circular references and a source formatter; the debugger, with the values of a stop at the lines' ends and visualizers for dates, colours, string lists, Variants and sets; light and dark themes. It loads Delphi 7's experts and design packages.
+  refactorings (Rename, Extract Method, Change Parameters ...), code metrics, a unit dependency graph with its circular references and a source formatter; a sampling profiler with a call tree, a flame graph and the hot lines marked in the editor; the debugger, with the values of a stop at the lines' ends, visualizers for dates, colours, string lists, Variants and sets, and the program's memory leaks in a view, with the stacks that allocated them; light and dark themes. It loads Delphi 7's experts and design packages.
 - **Two experts of its own**: an AI assistant and Git, as docked views of the IDE.
 - **The modernized RTL/VCL**: programs built with it can run with UTF-8 as their code page, scale
   per monitor (per-monitor DPI awareness V2), use the current file and folder dialogs, task

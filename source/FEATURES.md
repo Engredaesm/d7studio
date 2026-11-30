@@ -50,7 +50,7 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   these areas have tabbed groups, splitters and auto hide like the others, and desktops keep them.
 - **Desktops on the tool bar or the title bar.** The Desktops button at the right end of the tool bar row opens
   the Desktops dialog; its arrow lists the saved desktops to switch to, with _Desktops..._, _Save Desktop..._,
-  _Delete..._ and _Set Debug Desktop..._. Turn on _Environment Options ▸ Preferences ▸ Show desktops on the title
+  _Delete..._, _Set Debug Desktop..._ and _Reset Layout_, which View ▸ Desktops has too. Turn on _Environment Options ▸ Preferences ▸ Show desktops on the title
   bar_ to have a box left of the main window's minimize button instead: it shows the current desktop, and a click
   opens the same menu.
 - **The dock's commands in every view's menu** (right-click its caption or its tab): _Docking_ (_Dock Left_,
@@ -112,8 +112,8 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   holds what that view needs: the navigation boxes over Pascal code, the Diagram's buttons, a resource editor's
   commands - after the zoom bar, which comes first.
 - **Zoom everywhere, one way.** The code editor, the form designer, the Diagram tab, the Markdown preview and the image, text and hex editors of resources zoom with the zoom bar - _Zoom Out_, _Zoom In_, _Reset Zoom_,
-  and _Zoom to Fit_ for the form, the diagram and images -, with _View ▸ Zoom_ (Ctrl+Num +, Ctrl+Num -,
-  Ctrl+Num /) and with the mouse wheel
+  and _Zoom to Fit_ for the form, the diagram and images -, with Ctrl+Num +, Ctrl+Num - and
+  Ctrl+Num / and with the mouse wheel
   while you hold the zoom key: Ctrl by default, or Ctrl+Shift, or Alt, or none (_Tools ▸ Environment
   Options ▸ Preferences ▸ Zoom key_). The wheel never zooms while a mouse button is down.
 - **Search results** have a view of their own beside Messages, with the found text in Unicode. _Find in
@@ -204,29 +204,30 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   and blocks (`begin`, `try`, `case`, `for ... do` ...) around the code in view stay at the top of the
   editor, in its colours, with their line numbers; a click on one goes there. Other languages keep their
   folds' first lines (XML elements, C blocks). _Editor Options ▸ Display ▸ Sticky scroll_ (on) with _Max
-  lines_ (5), and _View ▸ Sticky Scroll_.
+  lines_ (5).
 - **Typing aids** (_Editor Options ▸ Typing_): brackets and quotes close themselves; Enter after
   `begin`, `try`, `repeat` or `case` adds the missing `end`, `finally` ... `end` or `until`; the
   next line is indented after `then`, `do`, `else` and section words, and `end` or `until` goes
   back to its block's indentation.
 - **Multiple carets**: _Select Next Occurrence_ (Shift+Alt+.), _Select All Occurrences_
-  (Shift+Alt+;), _Add Caret Above_ / _Below_ (Ctrl+Alt+Up / Down), and Ctrl+Alt+click.
+  (Shift+Alt+;), _Add Caret Above_ / _Below_ (Ctrl+Alt+Up / Down) (_Edit ▸ Selection_), and Ctrl+Alt+click.
 - **Line and selection commands**: _Duplicate_ (Shift+Ctrl+D), _Move Up_ / _Move Down_
   (Shift+Ctrl+Alt+Up / Down) and _Join_ (Shift+Ctrl+J) lines; _Upper Case_, _Lower Case_, _Toggle Case_, _Sort
-  Lines_ and _Surround With_ `begin ... end`, `try ... finally`, `try ... except` (_Edit ▸ Line_); _Toggle Comment_ (Ctrl+/) in every language that has comments; _Expand_ / _Shrink
-  Selection_ (Shift+Alt+= / Shift+Alt+-) by the code's structure.
+  Lines_ and _Surround With_ `begin ... end`, `try ... finally`, `try ... except` (_Edit ▸ Line_, with _Indent_ /
+  _Unindent Block_); _Toggle Comment_ (Ctrl+/) in every language that has comments; _Expand_ / _Shrink
+  Selection_ (Shift+Alt+= / Shift+Alt+-) by the code's structure (_Edit ▸ Selection_).
 - **A macro recorder** (_Edit ▸ Macros_, and the _Macros_ drop-down on the code view's tool bar): record keys
   (Shift+Ctrl+R, again to stop), play them (Shift+Ctrl+P) or play them repeatedly - so many times, or until the end
-  of the file -, undone in one step. Every recording is kept in the _Macro Library_ (_View ▸ Macro Library_), also
+  of the file -, undone in one step. Every recording is kept in the _Macro Library_ (_View ▸ Code Tools ▸ Macro Library_), also
   after a restart: choose the macro that Shift+Ctrl+P plays, rename, delete and reorder them, export them to a
   `.d7macros` file and import them from one. Delphi 7 has one unnamed macro, lost when it closes, and no menu for it.
-- **A Bookmarks view** (_View ▸ Bookmarks_): the bookmarks 0 - 9 of every open file in one list, with the text of
+- **A Bookmarks view** (_View ▸ Code Tools ▸ Bookmarks_): the bookmarks 0 - 9 of every open file in one list, with the text of
   their lines and names you give them (F2); a double click goes to one. Its buttons set a bookmark on the caret's line
   (the first free number), go to the previous or next bookmark across the open files, rename and delete them.
   Delphi 7 shows bookmarks only in the gutter.
 - **A button by the selection** opens a menu of what applies to it: cut, copy, comment, indent, duplicate, move,
   case, sort, surround, format (_Editor Options ▸ Display ▸ Selection button_).
-- **Word wrap** (_Editor Options ▸ Display ▸ Word wrap_) and **zoom** (the zoom bar, _View ▸ Zoom_,
+- **Word wrap** (_Editor Options ▸ Display ▸ Word wrap_) and **zoom** (the zoom bar, its shortcuts,
   the wheel with the zoom key): one zoom for every file, kept.
 - **Back and Forward remember every jump**: also a switch to another file, and a line reached from
   Messages, Search Results, the To-Do List, the Code Explorer or _Go to Line Number_; going back
@@ -415,7 +416,7 @@ Delphi 7 has none of them.
   response for a class, lack of cohesion of methods, units used and used by), Halstead's measures and a
   maintainability index. A class or unit shows the sum, average, maximum or minimum of the values below it, as you
   choose for each metric.
-- The **Metrics** view (_View ▸ Metrics_) lists them as a tree with a column per metric: a value over its upper
+- The **Metrics** view (_View ▸ Code Tools ▸ Metrics_) lists them as a tree with a column per metric: a value over its upper
   limit is red, under its lower one blue, and the row's name bold. Click a column's header to sort by it; _Outside_
   shows only what breaks a limit; a double click opens the code. The pointer on a header tells what the column
   counts. _Unit_ measures only the unit shown, _Export_ writes the results as an HTML or CSV file.
@@ -521,8 +522,31 @@ Delphi 7 has none of them.
 - **A hint about antivirus programs**: when one blocks or removes the program you have just built,
   the message says so and suggests excluding the output folder.
 
+## The profiler
+
+- **Run ▸ Profile** builds the active project and runs it while D7 Studio samples where it spends its processor
+  time, about a thousand times a second, without the debugger and without changing the program. Threads that wait
+  are not counted. _Stop_ ends the sampling and leaves the program running, _Snapshot_ shows what was gathered so
+  far. Delphi 7 has no profiler.
+- The **Profiler** view (_View ▸ Debug Windows ▸ Profiler_) shows a profile four ways: the **routines** with the time they ran
+  themselves (_Self_) and the time they were on the stack (_Total_), as a share and in milliseconds; the **call
+  tree** from the outermost routines in; the **callers** of each routine that ran; and a **flame graph** - a double
+  click on a bar zooms into it, Backspace and Esc zoom out. A double click on a routine opens its code; the routines of
+  the packages and of Windows are named after their exports.
+- **Heat in the editor**: every line the samples met shows its share at its end, with a coloured strip in the gutter
+  that is stronger the hotter the line (_Show Heat in Editor_; the _Profiler heat_ colour of the editor's theme).
+- **Every profile is kept** (in D7 Studio's data folder, per project): _Open..._ shows an earlier one, _Compare..._
+  shows how much each routine's share changed since it, red where it grew, green where it shrank.
+
 ## The debugger
 
+- **Memory leaks in a view.** When a program run under the debugger ends, FastMM4's leak report fills the _Memory
+  Leaks_ view (_View ▸ Debug Windows ▸ Memory Leaks_) instead of a message box: every module that leaked, what it leaked - classes,
+  strings, medium and large blocks - with counts and sizes. With the `FastMM4` unit in FullDebugMode every leaked
+  block also shows the stack that allocated it, its routines and lines; _Go to Code_ opens the line - where there is
+  none, it says what to change -, _Copy_ puts the report on the clipboard. The view's tab is red while it holds
+  leaks. _Project ▸ Options ▸ Compiler ▸ Report memory leaks on exit_ (on by default) asks every
+  program for its report while it runs under the debugger, without a line of code. Delphi 7 reports no leaks.
 - **Values in the code.** While the program is stopped, each line of the routine from its `begin` to the line it
   stopped on shows the values of the variables it names at its end - `I = 3, Limit = 5`, also members, elements and
   dereferences such as `R.X`, `Items[I]` or `P^.Next` -, for the frame the Call Stack shows. A line where a value

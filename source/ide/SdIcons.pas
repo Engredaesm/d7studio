@@ -96,12 +96,12 @@ type
     { File | New | Other's wizards of Delphi 7's own packages: Service, Service Application, Web Server
       Application, XML Data Binding, any other }
     iiService, iiServiceApp, iiWebServerApp, iiXmlBinding, iiWizard,
-    { Edit | Align to Grid, also on the designer's page bar }
+    { Edit | Form Designer | Align to Grid, also on the designer's page bar }
     iiAlignGrid,
-    { Edit | Flip Children | Selected (All is iiFlipHorz) }
+    { Edit | Form Designer | Flip Children | Selected (All is iiFlipHorz) }
     iiFlipSelected,
     { Edit | Line: Upper, Lower and Toggle Case, Sort Lines, Surround With - also on the code view's
-      page bar -; the button by the selection that opens its menu; Edit | Hide Non-Visual Components,
+      page bar -; the button by the selection that opens its menu; Edit | Form Designer | Hide Non-Visual Components,
       also on the designer's page bar }
     iiUpperCase, iiLowerCase, iiToggleCase, iiSortLines, iiSurround, iiSelectionMenu, iiHideNonVisual,
     { the code view's page bar: the minimap shown, the whole text in it, its large cells (its preview is iiPreview) }
@@ -126,11 +126,13 @@ type
     { Search | Type Hierarchy and its view's Class Hierarchy; the gutter's markers of a method that overrides an
       ancestor's and of one that descendants override }
     iiTypeHierarchy, iiOverriding, iiOverridden,
-    { View | Bookmarks and its view's Toggle Bookmark }
+    { View | Code Tools | Bookmarks and its view's Toggle Bookmark }
     iiBookmarks, iiBookmarkToggle,
     { the Components view's tool bar: Most Used First, In Palette Order, Reset Usage Statistics, Letter Bar; its header's
       clear button (All Components), its menu's Add to / Remove from Favourites }
-    iiSortUsage, iiSortPalette, iiResetUsage, iiLetterBar, iiShowAll, iiFavourite);
+    iiSortUsage, iiSortPalette, iiResetUsage, iiLetterBar, iiShowAll, iiFavourite,
+    { Run | Profile and View | Debug Windows | Profiler; the Profiler view's Snapshot, Flame Graph and Show Heat in Editor }
+    iiProfile, iiProfiler, iiProfSnapshot, iiFlameGraph, iiProfHeat);
 
 const
   { the icons that also come at 32 x 32 (ICONS32, in this order): File | New | Other's items.

@@ -13,7 +13,9 @@ unit SdCrashLog;
 
   A vectored exception handler copies the top of the stack whenever a Delphi exception or an
   access violation occurs on the main thread. ExceptionStack turns that copy into a list of
-  return addresses, resolved against the export tables of the loaded packages and, when the
+  return addresses - each checked against its call, as the debugger checks them -, resolved against
+  the export tables of the loaded packages (D7 Studio's process seen as the debugger sees a program,
+  TDbgProcessView) and, when the
   detailed map file (bin\D7Studio.map) exists, against the IDE's own procedures and lines (read
   by the debugger's map reader, TTD32Info.LoadFromMap). LogException appends the result to
   <settings>\error.log.
@@ -25,7 +27,7 @@ unit SdCrashLog;
 interface
 
 uses
-  Windows, SysUtils, SdDbgTD32, SdDbgDisasm;
+  Windows, SysUtils, SdDbgTD32, SdDbgModules;
 
 const
   { the time at the start of an entry of the log }
@@ -143,61 +145,64 @@ begin
   Result := True;
 end;
 
-{ the bytes before a return address are a CALL instruction (the debugger's test, SdDbgDisasm) -
-  a relative call into code of a module }
-function IsReturnAddress(V: Cardinal): Boolean;
-var
-  B: TCallBytes;
-  T, Base: Cardinal;
-begin
-  Result := False;
-  if (V < $10008) or IsBadReadPtr(Pointer(V - 8), 8) then Exit;
-  Move(Pointer(V - 8)^, B, 8);
-  Result := (RelCallBefore(B, V, T) and CodeModule(Pointer(T), Base)) or IndirectCallBefore(B, T);
-end;
-
-function NearestExport(Base, RVA: Cardinal; var Name: string; var Disp: Cardinal): Boolean;
 type
-  PCardArray = ^TCardArray;
-  TCardArray = array[0..$FFFFFF] of Cardinal;
-  PWordArr = ^TWordArr;
-  TWordArr = array[0..$FFFFFF] of Word;
+  { D7 Studio's own process as the debugger sees a program: its memory read in place, a module
+    registered when an address of its code is met (ModuleOf) }
+  TOwnProcess = class(TDbgProcessView)
+  protected
+    function ReadMemRaw(Addr: Cardinal; var Buf; Size: Integer): Boolean; override;
+  public
+    function IsCodeAddr(Addr: Cardinal): Boolean; override;
+    { the module of the code at P, nil when P is no code of a module }
+    function ModuleOf(P: Pointer): TDbgModule;
+  end;
+
 var
-  NT: PImageNtHeaders;
-  Dir: PImageExportDirectory;
-  DirRVA, Best, F: Cardinal;
-  Names, Funcs: PCardArray;
-  Ords: PWordArr;
-  I, BestIdx: Integer;
+  OwnProcess: TOwnProcess;
+
+function TOwnProcess.ReadMemRaw(Addr: Cardinal; var Buf; Size: Integer): Boolean;
 begin
   Result := False;
+  if (Size <= 0) or (Addr < $10000) or IsBadReadPtr(Pointer(Addr), Size) then Exit;
   try
-    if PImageDosHeader(Base)^.e_magic <> IMAGE_DOS_SIGNATURE then Exit;
-    NT := PImageNtHeaders(Base + Cardinal(PImageDosHeader(Base)^._lfanew));
-    DirRVA := NT^.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
-    if DirRVA = 0 then Exit;
-    Dir := PImageExportDirectory(Base + DirRVA);
-    Names := PCardArray(Base + Cardinal(Dir^.AddressOfNames));
-    Funcs := PCardArray(Base + Cardinal(Dir^.AddressOfFunctions));
-    Ords := PWordArr(Base + Cardinal(Dir^.AddressOfNameOrdinals));
-    Best := 0;
-    BestIdx := -1;
-    for I := 0 to Integer(Dir^.NumberOfNames) - 1 do
-    begin
-      F := Funcs^[Ords^[I]];
-      if (F <= RVA) and (F > Best) then
-      begin
-        Best := F;
-        BestIdx := I;
-      end;
-    end;
-    if (BestIdx < 0) or (RVA - Best > $4000) then Exit;
-    Name := CleanProcName(PChar(Base + Names^[BestIdx]));    // the debugger's demangling
-    Disp := RVA - Best;
+    Move(Pointer(Addr)^, Buf, Size);
     Result := True;
   except
     Result := False;
   end;
+end;
+
+function TOwnProcess.IsCodeAddr(Addr: Cardinal): Boolean;
+var
+  Base: Cardinal;
+begin
+  Result := CodeModule(Pointer(Addr), Base);
+end;
+
+function TOwnProcess.ModuleOf(P: Pointer): TDbgModule;
+var
+  Base: Cardinal;
+  Buf: array[0..MAX_PATH] of Char;
+  Path: string;
+begin
+  Result := nil;
+  if not CodeModule(P, Base) then Exit;
+  Path := '?';
+  if GetModuleFileName(Base, Buf, MAX_PATH) > 0 then Path := Buf;
+  Result := ModuleByBase(Base);
+  { a package unloaded since, another one loaded at its address: that one's exports }
+  if (Result <> nil) and not SameText(Result.Path, Path) then
+  begin
+    RemoveModule(Base);
+    Result := nil;
+  end;
+  if Result = nil then Result := AddModule(Base, Path, nil, False);
+end;
+
+function Own: TOwnProcess;
+begin
+  if OwnProcess = nil then OwnProcess := TOwnProcess.Create;
+  Result := OwnProcess;
 end;
 
 { the procedure and the line of an address of the program (RVA), from its detailed map file -
@@ -248,27 +253,26 @@ end;
 
 function Describe(P: Pointer): string;
 var
-  Base, Disp: Cardinal;
-  Buf: array[0..MAX_PATH] of Char;
-  ModName, Sym: string;
+  Disp: Cardinal;
+  M: TDbgModule;
+  Sym: string;
 begin
   Result := '';
-  if not CodeModule(P, Base) then Exit;
-  ModName := '?';
-  if GetModuleFileName(Base, Buf, MAX_PATH) > 0 then ModName := ExtractFileName(Buf);
+  M := Own.ModuleOf(P);
+  if M = nil then Exit;
   Sym := '';
-  if Base = HInstance then
-    Sym := MapLookup(Cardinal(P) - Base)
-  else if NearestExport(Base, Cardinal(P) - Base, Sym, Disp) then
+  if M.Base = HInstance then
+    Sym := MapLookup(Cardinal(P) - M.Base)
+  else if Own.ExportAt(M, Cardinal(P), Sym, Disp) then
     Sym := Format('%s + %x', [Sym, Disp]);
-  Result := FrameText(ModName, Cardinal(P) - Base, Sym);
+  Result := FrameText(M.Name, Cardinal(P) - M.Base, Sym);
 end;
 
 function ExceptionStack(E: TObject): string;
 var
   I, K, Idx, Found, N: Integer;
   C: ^TCapture;
-  Base: Cardinal;
+  Base, Target: Cardinal;
   S: string;
 begin
   Result := '';
@@ -303,7 +307,7 @@ begin
   begin
     if (C^.Raw[I] < $10000) or (Pointer(C^.Raw[I]) = C^.Addr) then Continue;
     if not CodeModule(Pointer(C^.Raw[I]), Base) then Continue;
-    if not IsReturnAddress(C^.Raw[I]) then Continue;
+    if not Own.IsReturnAddr(C^.Raw[I], Target) then Continue;
     S := Describe(Pointer(C^.Raw[I]));
     if S = '' then Continue;
     Result := Result + '  ' + S + #13#10;
@@ -370,5 +374,6 @@ initialization
 
 finalization
   FreeAndNil(MapInfo);
+  FreeAndNil(OwnProcess);
 
 end.

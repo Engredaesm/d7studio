@@ -9,7 +9,7 @@
 
 unit SdSizeDlg;
 
-{ D7 Studio - Delphi 7's Size dialog, Edit | Size: the width and
+{ D7 Studio - Delphi 7's Size dialog, Edit | Form Designer | Size: the width and
   the height of the selected controls - unchanged, the smallest, the largest or a value. }
 
 interface

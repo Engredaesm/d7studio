@@ -19,7 +19,7 @@ uses
   Windows, Messages, SysUtils, Classes, Controls, Forms, ExtCtrls, SdTabStrip,
   TypInfo, SdSciDefs, SdSciEdit, SdEncoding, SdCodeInsight, SdDocComment, SdUnused, SdInspect, SdCodeLens, SdSciPeek, SdFormSrc, SdCompletion, SdDesignHost, SdKeymaps,
   SdFormDesigner, SdDesignUndo, SdDiagram, SdFileNames, SdHints, SdDbgEval, SdPageBar, SdZoom, SdHistory,
-  SdHistoryFrame, SdRichView, SdUnitGraph;
+  SdHistoryFrame, SdRichView, SdUnitGraph, SdProfile;
 
 const
   CM_SD_DESIGNSTEP = WM_APP + 120;    // a change of the designer is over: one undo step
@@ -690,6 +690,9 @@ type
     procedure ShowDebugValues(StopLine, MaxLen: Integer; Before, Current: TStrings);
     procedure ClearDebugValues;
     property DebugValuesShown: Boolean read FValuesShown;
+    { a profile's heat of this file's lines in the code editor (Profiler heat colour): each sampled line's share at
+      its end, a strip in the gutter by its level (P nil: none). It goes when the text changes }
+    procedure ShowProfileHeat(P: TSdProfile);
     { the override markers as <line>: <what it stands for>; (1-based), for the state dump }
     function OverrideMarksDump: string;
     { the quick fixes' light bulb (MK_QUICKFIX) on the caret's line while it has an error that may have
@@ -4350,6 +4353,27 @@ begin
   FValuesShown := True;
 end;
 
+procedure TEditorPage.ShowProfileHeat(P: TSdProfile);
+var
+  L: TProfLineArray;
+  Lines, Levels: array of Integer;
+  Texts: array of string;
+  I: Integer;
+begin
+  L := nil;
+  if P <> nil then L := P.FileLines(FFileName);
+  SetLength(Lines, Length(L));
+  SetLength(Texts, Length(L));
+  SetLength(Levels, Length(L));
+  for I := 0 to High(L) do
+  begin
+    Lines[I] := L[I].Line - 1;
+    Texts[I] := P.LineText(L[I]);
+    Levels[I] := ProfileHeatLevel(P.Percent(L[I].Total));
+  end;
+  FEditor.ShowHeat(Lines, Texts, Levels, Length(L));
+end;
+
 procedure TEditorPage.ClearDebugValues;
 var
   NoLines: array of Integer;
@@ -4493,8 +4517,9 @@ end;
 procedure TEditorPage.EditorModified(Sender: TObject; ModType, Position, Len, LinesAdded: Integer);
 begin
   Inc(FTextVersion);
-  { the values of a stop were read for the text as it was }
+  { the values of a stop and a profile's heat were for the text as it was }
   if FValuesShown then ClearDebugValues;
+  if FEditor.HeatShown then ShowProfileHeat(nil);
   Inc(ErrorInsightGen);
   NamesChanged;
   ErrorsChanged;

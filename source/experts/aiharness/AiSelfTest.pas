@@ -17,7 +17,9 @@ unit AiSelfTest;
   PASS or FAIL to the log, the last line is DONE. It starts from a timer, so that the menu
   command returns at once. A tool that raises is reported with the exception's class, message
   and code address (module and offset: the package's map, built with -Map, names the routine),
-  and the test goes on. }
+  and the test goes on. With AIHARNESS_SELFTEST_DIALOGS set it then opens the assistant's window
+  and shows the dialogs - a change to approve, Settings - in turn (TKitSelfTest: the test that
+  starts it takes the pictures and closes the dialogs). }
 
 interface
 
@@ -28,7 +30,7 @@ implementation
 
 uses
   Windows, Messages, SysUtils, Classes, Forms, ExtCtrls, ToolsAPI, AiJson, AiText, AiCore, AiAgent, AiClaude,
-  AiOpenAI, AiIde, AiHost, AiPrompt;
+  AiOpenAI, AiIde, AiHost, AiPrompt, AiApproveDlg, AiSettingsDlg, AiChatWin;
 
 type
   TSelfTest = class(TKitSelfTest)
@@ -47,6 +49,8 @@ type
     procedure TestSession;
   protected
     procedure Run; override;
+    procedure PrepareForPictures; override;
+    procedure ShowDialogs; override;
   public
     destructor Destroy; override;
   end;
@@ -81,7 +85,7 @@ var
 procedure StartSelfTest;
 begin
   if Test <> nil then Exit;
-  Test := TSelfTest.Create('AIHARNESS_SELFTEST_LOG', 'AIHARNESS_SELFTEST_DIR');
+  Test := TSelfTest.Create('AIHARNESS_SELFTEST');
 end;
 
 procedure StopSelfTest;
@@ -262,6 +266,34 @@ begin
   FTools := NewTools;
   TestTools;
   TestSession;
+end;
+
+{ the assistant's window, whose picture the test takes with the dialogs' }
+procedure TSelfTest.PrepareForPictures;
+begin
+  ShowChatWindow;
+end;
+
+{ the change approval, with a change of the scratch project's unit, and Settings }
+procedure TSelfTest.ShowDialogs;
+var
+  Change: TAiChangePreview;
+  Reason: string;
+  EditList: Boolean;
+begin
+  Change := TAiChangePreview.Create;
+  try
+    Change.Title := 'Edit Unit1.pas, lines 27-29';
+    Change.FileName := FDir + 'Unit1.pas';
+    Change.Before := 'procedure TForm1.FormCreate(Sender: TObject);'#13#10'begin'#13#10'end;';
+    Change.After := 'procedure TForm1.FormCreate(Sender: TObject);'#13#10'begin'#13#10 +
+      '  Caption := ''Hello'';'#13#10'end;';
+    if FTools = nil then FTools := NewTools;
+    TAiApproveDialog.Execute(FTools.Find('edit_file'), Change, Reason);
+  finally
+    Change.Free;
+  end;
+  TAiSettingsDialog.Execute(HarnessSettings, EditList);
 end;
 
 procedure TSelfTest.TestTools;

@@ -331,7 +331,8 @@ IDE, area by area: what is new and what works better.
   and compiles the code and changes forms through the IDE. It asks you before every change. Its
   backends: Claude (Anthropic's API), OpenAI, OpenRouter, Ollama, LM Studio and any
   OpenAI-compatible endpoint, with your API key where the service needs one (Settings in its
-  window).
+  window). Its list of providers and models - with their context windows and prices - is a file
+  you can edit (Settings, *Edit the list...*), to add models or OpenAI-compatible services.
 - **Git** (View ▸ Git, View ▸ Git History): the changes of the active project's repository in a
   dockable view - stage, commit, discard, branches, fetch, pull, push, stashes -, the history,
   diffs and blame, and Git in the code editor's local menu (the editor's unsaved text included). It

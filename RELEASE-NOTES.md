@@ -11,6 +11,56 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.1.1.0] - 2026-11-30
+
+### Added
+
+- **Profiler**: _Run ▸ Profile_ runs the active project and samples where it spends its processor time, without the
+  debugger. The _Profiler_ view (_View ▸ Debug Windows ▸ Profiler_) shows the routines with their own and total time, the call tree,
+  each routine's callers and a flame graph; _Stop_ and _Snapshot_ show the profile while the program runs on. The
+  code editor shows each sampled line's share at its end and a coloured strip in the gutter. Every profile is kept per
+  project: _Open..._ shows an earlier one, _Compare..._ how each routine's share changed since then.
+- **Debugger**: a _Memory Leaks_ view (_View ▸ Debug Windows ▸ Memory Leaks_). When a program run under the debugger ends, FastMM4's
+  leak report appears there instead of its message box: each module that leaked, what it leaked - classes, strings,
+  medium and large blocks - with their counts and sizes; its tab is red while it holds leaks. A program that uses the
+  `FastMM4` unit in FullDebugMode also gets every leaked block with the stack that allocated it, and _Go to Code_ opens
+  the line, or says what to change where there is none. _Project ▸ Options ▸
+  Compiler ▸ Report memory leaks on exit_ (on by default) makes every program report its leaks under the debugger,
+  without `ReportMemoryLeaksOnShutdown` in its code.
+- **IDE**: *Reset Layout* in View ▸ Desktops and at the end of the desktops' menu (the Desktops button's
+  arrow, the title bar's box) puts D7 Studio's default layout back on screen after a question, as the Desktops
+  dialog's *Reset Layout* does.
+- **Experts**: the AI assistant's providers and models are a list you can edit: *Edit the list...* in its Settings
+  (now wider, with a *Providers* section) opens a copy of the list it came with in the editor - the models, default
+  models, context windows and prices, each provider's name, Base URL and key variable -, and every save applies
+  at once. The list can also add OpenAI-compatible services as providers of their own. A mistake in the file is
+  reported with its line, and the providers stay as they were; deleting the file goes back to the list the
+  assistant came with.
+
+### Changed
+
+- **IDE**: the Edit and View menus are grouped. _Edit ▸ Form Designer_ holds the designer's commands (Align to Grid
+  ... Hide Non-Visual Components), _Edit ▸ Line_ also _Indent_ / _Unindent Block_, and _Edit ▸ Selection_ _Expand_ /
+  _Shrink Selection_ with the multiple carets' commands. The View menu's views are grouped by role with separators;
+  _View ▸ Code Tools_ holds Refactorings, Macro Library, Metrics and Bookmarks, and _View ▸ Debug Windows_ also the
+  Profiler and Memory Leaks. The code editor's menu has a _Go To_ submenu: Find Declaration, Peek Definition, Call
+  Hierarchy and Type Hierarchy. The commands and their shortcuts are unchanged.
+
+### Fixed
+
+- **RTL/VCL**: the `FastMM4` unit's FullDebugMode leak report no longer ends the program with runtime error 203 when
+  a leaked object's class has type information (`TStringList`, `TComponent` ...): it named the class's unit through
+  temporary strings while the memory manager could not allocate.
+- **Experts**: the AI assistant's Settings shows its error messages over the dialog, no longer where the dialog can
+  hide them.
+
+### Removed
+
+- **IDE**: *View ▸ Zoom*, *View ▸ Sticky Scroll* and *View ▸ Toolbars*. *Customize...* is on the tool bar's right-click
+  menu. The zoom bar on top of every page, its shortcuts (Ctrl+Num +,
+  Ctrl+Num -, Ctrl+Num /) and the mouse wheel with the zoom key still zoom; *Editor Options ▸ Display ▸ Sticky
+  scroll* turns sticky scroll on or off.
+
 ## [1.1.0.5] - 2026-11-30
 
 ### Added
@@ -880,7 +930,8 @@ The first release.
   its settings. It also installs Microsoft's WinHelp viewer, which shows Delphi 7's help on
   Windows 10 and 11.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.5...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.1.1.0...HEAD
+[1.1.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.5...v1.1.1.0
 [1.1.0.5]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.4...v1.1.0.5
 [1.1.0.4]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.3...v1.1.0.4
 [1.1.0.3]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.2...v1.1.0.3

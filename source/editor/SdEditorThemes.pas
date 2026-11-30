@@ -45,7 +45,7 @@ type
     eeRainbow1, eeRainbow2, eeRainbow3, eeUnused, eeCodeLens, eeWarning,
     { Debugger }
     eeExecutionPoint, eeEnabledBreak, eeDisabledBreak, eeInvalidBreak, eeErrorLine, eeInlineValue,
-    eeInlineValueChanged,
+    eeInlineValueChanged, eeProfileHeat,
     { Code Insight: the completion list }
     eeCompletion, eeCompProcedure, eeCompFunction, eeCompProperty, eeCompVariable,
     eeCompConstant, eeCompType, eeCompUnit, eeCompLabel, eeCompAbstract);
@@ -95,7 +95,7 @@ const
     egHighlighting, egHighlighting, egHighlighting, egHighlighting, egHighlighting,
     egHighlighting, egHighlighting, egHighlighting, egHighlighting, egHighlighting, egHighlighting,
     egHighlighting,
-    egDebugger, egDebugger, egDebugger, egDebugger, egDebugger, egDebugger, egDebugger,
+    egDebugger, egDebugger, egDebugger, egDebugger, egDebugger, egDebugger, egDebugger, egDebugger,
     egCodeInsight, egCodeInsight, egCodeInsight, egCodeInsight, egCodeInsight, egCodeInsight,
     egCodeInsight, egCodeInsight, egCodeInsight, egCodeInsight);
   GroupCaptions: array[TEditorGroup] of string = ('Pascal', 'Editor', 'Highlighting', 'Debugger',
@@ -112,7 +112,7 @@ const
     'Identifier declarations', 'Word occurrences', 'Rainbow brackets 1',
     'Rainbow brackets 2', 'Rainbow brackets 3', 'Unused code', 'Code lens', 'Warnings',
     'Execution point', 'Breakpoint', 'Disabled breakpoint', 'Invalid breakpoint', 'Error line',
-    'Inline values', 'Changed inline values',
+    'Inline values', 'Changed inline values', 'Profiler heat',
     'Completion list', 'Procedure', 'Function', 'Property', 'Variable', 'Constant', 'Type',
     'Unit', 'Label', 'Abstract method');
   { the keys of a theme's section }
@@ -126,7 +126,7 @@ const
     'BracketMatch', 'BracketUnmatched', 'WordMatch', 'Identifiers', 'Declarations',
     'Occurrences', 'Rainbow1', 'Rainbow2', 'Rainbow3', 'UnusedCode', 'CodeLens', 'Warnings',
     'ExecutionPoint', 'Breakpoint', 'DisabledBreakpoint', 'InvalidBreakpoint', 'ErrorLine',
-    'InlineValues', 'InlineValuesChanged',
+    'InlineValues', 'InlineValuesChanged', 'ProfilerHeat',
     'CompletionList', 'CompletionProcedure', 'CompletionFunction', 'CompletionProperty',
     'CompletionVariable', 'CompletionConstant', 'CompletionType', 'CompletionUnit',
     'CompletionLabel', 'CompletionAbstract');
@@ -146,7 +146,7 @@ const
     [epFore], [epFore], [epFore], [epBack], [epFore], [epBack], [epFore], [epFore], [epFore], [epFore], [epFore],
     [epFore],
     [epFore, epBack], [epFore, epBack], [epFore, epBack], [epFore, epBack], [epFore, epBack],
-    [epFore, epStyle], [epFore, epStyle],
+    [epFore, epStyle], [epFore, epStyle], [epFore, epStyle],
     [epFore, epBack], [epFore, epStyle], [epFore, epStyle], [epFore, epStyle], [epFore, epStyle],
     [epFore, epStyle], [epFore, epStyle], [epFore, epStyle], [epFore, epStyle], [epFore, epStyle]);
 

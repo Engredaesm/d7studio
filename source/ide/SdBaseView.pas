@@ -32,6 +32,9 @@ uses
   Windows, Messages, Classes, Controls, Forms, Menus, ActnList, ComCtrls;
 
 type
+  { a view asks the IDE to open FileName at Line (the code of a row) }
+  TSdOpenEvent = procedure(Sender: TObject; const FileName: string; Line: Integer) of object;
+
   TSdView = class(TForm)
     procedure ActionsUpdate(Action: TBasicAction; var Handled: Boolean);
     procedure MenuPopup(Sender: TObject);

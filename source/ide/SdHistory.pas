@@ -246,43 +246,13 @@ begin
 end;
 
 function HistoryRoot: string;
-var
-  W: array[0..MAX_PATH] of WideChar;
-  N: DWORD;
 begin
-  Result := GetEnvironmentVariable('D7S_HOME');
-  if Result <> '' then
-  begin
-    Result := IncludeTrailingPathDelimiter(Result) + 'History\';
-    Exit;
-  end;
-  N := GetEnvironmentVariableW(PWideChar(WideString('LOCALAPPDATA')), PWideChar(@W[0]), MAX_PATH);
-  if (N > 0) and (N < MAX_PATH) then
-    Result := IncludeTrailingPathDelimiter(UsablePath(W)) + 'D7Studio\History\'
-  else
-    Result := ExtractFilePath(ParamStr(0)) + 'History\';
+  Result := LocalDataDir('History');
 end;
 
-{ <file name>~<hash of the full name, any case>: the name in ASCII, a dot and any other character '_' - no
-  short 8.3 name of the folder looks like a source file's (*.pas finds no Unit1_pas~...) -, the hash
-  tells the files of one name apart }
 function HistoryFolder(const FileName: string): string;
-var
-  W, N: WideString;
-  Key, Name: string;
-  I: Integer;
-  Lost: Boolean;
 begin
-  W := DisplayPath(ExpandPathU(FileName));
-  Key := FromWide(WideLowerCase(W), CP_UTF8, Lost);
-  N := WideFileName(W);
-  Name := '';
-  for I := 1 to Length(N) do
-    if (Ord(N[I]) >= 32) and (Ord(N[I]) < 127) and not (Char(Ord(N[I])) in ['\', '/', ':', '*', '?', '"', '<', '>', '|', '.']) then
-      Name := Name + Char(Ord(N[I]))
-    else
-      Name := Name + '_';
-  Result := HistoryRoot + Name + '~' + IntToHex(TextHash(Key), 8) + '\';
+  Result := HistoryRoot + DataFolderName(FileName) + '\';
 end;
 
 function IsPascalSourceName(const FileName: string): Boolean;

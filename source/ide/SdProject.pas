@@ -165,6 +165,9 @@ type
     { Project | Options | Linker: the program's PE header as for Windows Vista and later - version
       6.0, DEP, ASLR, terminal-server aware (SdPEHeader); on by default; a Win32 program only }
     function ModernHeader: Boolean;
+    { Project | Options | Compiler | Debugging: the debugger sets System.ReportMemoryLeaksOnShutdown in
+      every module of the program, and FastMM4's leak report goes to the Memory Leaks view; on by default }
+    function ReportMemoryLeaks: Boolean;
     { Project | Options | Application: Target Windows is Windows XP or later - the modern header
       gets version 5.1 instead of 6.0; a Win32 program only }
     function WindowsXP: Boolean;
@@ -472,6 +475,7 @@ const
   Utf8Default = 1;
   WindowsXPKey = 'WindowsXP';
   ModernHeaderKey = 'ModernHeader';
+  ReportLeaksKey = 'ReportMemoryLeaks';
   DpiKey = 'DpiAwareness';
   PlatformKey = 'Platform';
   { the DPI awareness as the .dof keeps it, and as Messages names it }
@@ -2369,6 +2373,11 @@ function TSdProject.ModernHeader: Boolean;
 begin
   Result := (OptInt(ThemeSection, ModernHeaderKey, 1) <> 0) and (Platform = spWin32) and
     not IsLibrary and not IsPackage;
+end;
+
+function TSdProject.ReportMemoryLeaks: Boolean;
+begin
+  Result := OptInt(ThemeSection, ReportLeaksKey, 1) <> 0;
 end;
 
 function TSdProject.WindowsXP: Boolean;

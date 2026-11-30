@@ -12,7 +12,7 @@ unit GitChanges;
 { The Git view: the changes of the active project's repository and the commands on them - a
   dockable tool window of the IDE (DockForm.TDockableForm, registered with designide's desktop),
   laid out as a view of D7 Studio (GitUI): on the view's ground a tool bar - Refresh, Commit, Fetch,
-  Pull, Push, Branch, Stash, History - in IntelliJ's images, the branch on its right (ahead and
+  Pull, Push, Branch, Stash, History, Settings - in IntelliJ's images, the branch on its right (ahead and
   behind its upstream); the commit message with Commit and Amend, then the changes in groups -
   Merge Conflicts, Staged Changes, Changes, Untracked Files -, each in a flat frame; the status line
   at the foot of D7 Studio's view (KitViewStatus), else the window's own.
@@ -73,6 +73,8 @@ type
     StashButton: TToolButton;
     Sep4: TToolButton;
     HistoryButton: TToolButton;
+    Sep5: TToolButton;
+    SettingsButton: TToolButton;
     BranchLabel: TLabel;
     MessagePanel: TPanel;
     MessageMemo: TMemo;

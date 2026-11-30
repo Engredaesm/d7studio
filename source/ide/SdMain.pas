@@ -28,7 +28,7 @@ uses
   SdCustomizeDlg, SdKeymaps, SdCpuView, SdDebugInspector, SdWatchViewFrame, SdTodo, SdAddTodoDlg, SdNewCompDlg, SdPackageViewFrame,
   SdPackageAddDlg, SdNavHistory, SdOptionsDlg, SdOtaCore, SdMessageView, SdResourceViewFrame, SdResources,
   SdResImage, SdResPage, SdOtaPalette, SdOtaViews, SdOtaToDo, SdNavBar, SdPageBar, SdZoom, SdHistory,
-  SdHistoryFrame, SdUpdate, SdRefactor, SdRefactorGen, SdRefactorClean, SdRefactorMove, SdRefactorView, SdMetrics, SdMetricsView, SdCallHierarchyFrame, SdTypeHierarchyFrame, SdTypeHierarchy,
+  SdHistoryFrame, SdUpdate, SdRefactor, SdRefactorGen, SdRefactorClean, SdRefactorMove, SdRefactorView, SdMetrics, SdMetricsView, SdProfile, SdProfSampler, SdProfilerView, SdDbgLeaks, SdLeaksView, SdCallHierarchyFrame, SdTypeHierarchyFrame, SdTypeHierarchy,
   SdRefactorDlg, SdRefactorListDlg, SdChangeParamsDlg, SdMacros, SdMacrosView, SdBookmarksView, SdMacroPlayDlg, SdFileExplorer, SdRichView, SdInsight, SdCodeLens, SdUnitIndex, SdQuickFix,
   SdUnitGraph, SdDiagram, SdCaptionBox;
 
@@ -266,7 +266,6 @@ type
     aFoldRegions: TAction;
     aCodeFolding: TAction;
     aStickyScroll: TAction;
-    miViewStickyScroll: TMenuItem;
     aMinimapMenu: TAction;
     aMinimapShow: TAction;
     aMinimapPreview: TAction;
@@ -349,6 +348,7 @@ type
     ProjectOptionsCommand: TAction;
     RunRunCommand: TAction;
     RunRunNoDebugCommand: TAction;
+    aRunProfile: TAction;
     RunParametersCommand: TAction;
     RunStepOverCommand: TAction;
     RunTraceIntoCommand: TAction;
@@ -436,6 +436,7 @@ type
     ViewSaveDesktopCommand: TAction;
     ViewDeleteDesktopCommand: TAction;
     ViewRuntimeDesktopCommand: TAction;
+    aResetLayout: TAction;
     ViewTypeLibraryCommand: TAction;
     ViewCustomizeCommand: TAction;
     aTbReset: TAction;
@@ -539,6 +540,7 @@ type
     EditDeleteItem: TMenuItem;
     EditSelectAll: TMenuItem;
     N8: TMenuItem;
+    miDesignerMenu: TMenuItem;
     EditAlignGridItem: TMenuItem;
     EditFrontItem: TMenuItem;
     EditBackItem: TMenuItem;
@@ -554,8 +556,6 @@ type
     miHideNonVisual: TMenuItem;
     N9: TMenuItem;
     miToggleComment: TMenuItem;
-    miIndent: TMenuItem;
-    miUnindent: TMenuItem;
     miFormatSource: TMenuItem;
     miEditLineSep: TMenuItem;
     miLineMenu: TMenuItem;
@@ -563,6 +563,9 @@ type
     miMoveLinesUp: TMenuItem;
     miMoveLinesDown: TMenuItem;
     miJoinLines: TMenuItem;
+    miLineIndentSep: TMenuItem;
+    miIndent: TMenuItem;
+    miUnindent: TMenuItem;
     miLineCaseSep: TMenuItem;
     miUpperCase: TMenuItem;
     miLowerCase: TMenuItem;
@@ -573,13 +576,14 @@ type
     miSurroundBegin: TMenuItem;
     miSurroundFinally: TMenuItem;
     miSurroundExcept: TMenuItem;
-    miCaretsMenu: TMenuItem;
+    miSelectionMenu: TMenuItem;
+    miExpandSelection: TMenuItem;
+    miShrinkSelection: TMenuItem;
+    miSelectionSep: TMenuItem;
     miSelectNextOccurrence: TMenuItem;
     miSelectAllOccurrences: TMenuItem;
     miAddCaretAbove: TMenuItem;
     miAddCaretBelow: TMenuItem;
-    miExpandSelection: TMenuItem;
-    miShrinkSelection: TMenuItem;
     miFoldMenu: TMenuItem;
     miFoldAll: TMenuItem;
     miUnfoldAll: TMenuItem;
@@ -619,11 +623,15 @@ type
     ViewPrjMgrItem: TMenuItem;
     miViewPackage: TMenuItem;
     miViewResources: TMenuItem;
+    miViewProjectSep: TMenuItem;
     ViewObjInspItem: TMenuItem;
     ViewObjTreeViewItem: TMenuItem;
+    miViewDesignSep: TMenuItem;
     ViewToDoListItem: TMenuItem;
     ViewBrowserItem: TMenuItem;
     CodeExplorer: TMenuItem;
+    miCodeToolsMenu: TMenuItem;
+    miViewCodeSep: TMenuItem;
     ViewCompListItem: TMenuItem;
     miViewInsight: TMenuItem;
     miViewComponents: TMenuItem;
@@ -631,6 +639,7 @@ type
     ViewAddlMsgInfoItem: TMenuItem;
     miViewMessages: TMenuItem;
     miViewErrorList: TMenuItem;
+    miViewMessagesSep: TMenuItem;
     ViewDebugItem: TMenuItem;
     ViewBreakpointsItem: TMenuItem;
     ViewCallStackItem: TMenuItem;
@@ -642,25 +651,20 @@ type
     N14: TMenuItem;
     ViewCPUItem: TMenuItem;
     ViewFPUItem: TMenuItem;
+    miDebugAnalysisSep: TMenuItem;
     ViewDesktopsMenu: TMenuItem;
     miDesktops: TMenuItem;
     miDesktopsSep: TMenuItem;
     SaveDesktop1: TMenuItem;
     DeleteDesktop: TMenuItem;
     SetDebugDesktop1: TMenuItem;
+    miResetLayoutSep: TMenuItem;
+    miResetLayout: TMenuItem;
     N15: TMenuItem;
     ViewToggleFormItem: TMenuItem;
     ViewUnitItem: TMenuItem;
     ViewFormItem: TMenuItem;
     ViewTypeLibraryItem: TMenuItem;
-    N16: TMenuItem;
-    ViewToolbarsItem: TMenuItem;
-    miTbCustomize: TMenuItem;
-    miZoomMenu: TMenuItem;
-    miZoomIn: TMenuItem;
-    miZoomOut: TMenuItem;
-    miZoomReset: TMenuItem;
-    miZoomFit: TMenuItem;
     ProjectMenu: TMenuItem;
     ProjectAddItem: TMenuItem;
     ProjectRemoveItem: TMenuItem;
@@ -687,6 +691,7 @@ type
     RunMenu: TMenuItem;
     RunRunItem: TMenuItem;
     RunRunNoDebugItem: TMenuItem;
+    miRunProfile: TMenuItem;
     RunAttachtoProcessItem: TMenuItem;
     RunParametersItem: TMenuItem;
     RunRegisterComItem: TMenuItem;
@@ -837,6 +842,8 @@ type
     miViewMacros: TMenuItem;
     miViewFileExplorer: TMenuItem;
     miViewMetrics: TMenuItem;
+    miViewProfiler: TMenuItem;
+    miViewLeaks: TMenuItem;
     miViewBookmarks: TMenuItem;
     miProjectMetrics: TMenuItem;
     miUnitDependencies: TMenuItem;
@@ -877,6 +884,8 @@ type
     aViewMacros: TAction;
     aViewFileExplorer: TAction;
     aViewMetrics: TAction;
+    aViewProfiler: TAction;
+    aViewLeaks: TAction;
     aViewBookmarks: TAction;
     aProjectMetrics: TAction;
     aUnitDependencies: TAction;
@@ -955,6 +964,7 @@ type
     pmEdDbgAddWatch: TMenuItem;
     pmEdDbgViewCPU: TMenuItem;
     pmEdDbgSep: TMenuItem;
+    pmEdGoTo: TMenuItem;
     pmEdFindDecl: TMenuItem;
     pmEdPeekDecl: TMenuItem;
     pmEdCallHierarchy: TMenuItem;
@@ -1340,7 +1350,7 @@ type
     FInPageChanged: Boolean;
     FInheritRenames: TStringList;    // renames the forms built from a form or frame follow: 'class|old|new' (WMInheritRename)
     FDock: TSdDock;                  // the docked tool views (SdDock)
-    FCustomize: TCustomizeDlg;       // View | Toolbars | Customize while it is open
+    FCustomize: TCustomizeDlg;       // the Customize dialog while it is open
     FCpuView: TSdCpuView;            // View | Debug Windows | CPU (SdCpuView)
     FCpuStepping: Boolean;           // the last run command came from the CPU view's disassembly
     FMachinePanels: array[0..4] of TSdDockPanel;   // Thread Status, Modules, CPU, FPU, Debug Inspector
@@ -1382,10 +1392,18 @@ type
     FFileExpPanel: TSdDockPanel;     // ... its view of the dock
     FMetricsView: TMetricsView;      // Project | Metrics: the results (SdMetricsView)
     FMetricsPanel: TSdDockPanel;     // ... its view of the dock
-    FBookmarkView: TBookmarksView;   // View | Bookmarks: the open files' bookmarks (SdBookmarksView)
+    FBookmarkView: TBookmarksView;   // View | Code Tools | Bookmarks: the open files' bookmarks (SdBookmarksView)
     FBookmarkPanel: TSdDockPanel;    // ... its view of the dock
     FBookmarkHost: TBookmarkHost;    // ... what it asks of the IDE
     FMetricsCancel: Boolean;         // ... Esc pressed while they are computed
+    FProfView: TProfilerView;        // Run | Profile: the profiles (SdProfilerView)
+    FProfPanel: TSdDockPanel;        // ... its view of the dock
+    FLeaksView: TLeaksView;          // FastMM4's leak reports of the programs debugged (SdLeaksView)
+    FLeaksPanel: TSdDockPanel;       // ... its view of the dock
+    FSampler: TSdSampler;            // ... the run being profiled (nil: none)
+    FProfProcess: THandle;           // ... its program
+    FProfProject: string;            // ... its project
+    FProfDirProject: string;         // the project the view's ProfileDir is of
     FRefFiles: TStringList;          // while a refactoring is planned: the files it reaches (RefactorFiles) ...
     FRefSources: TStringList;        // ... the texts of those that are not open, as the editor reads them (CIGetSource)
     FBrowserFresh: Boolean;          // just built (Browse Symbol): showing it builds nothing
@@ -1677,6 +1695,15 @@ type
     procedure MetricsRun(Sender: TObject; UnitOnly: Boolean);
     procedure MetricsProgress(Done, Total: Integer; const UnitName: string; var Cancel: Boolean);
     procedure MetricsOptions(Sender: TObject);
+    function StartProgram(const Exe: string; out Process: THandle): Boolean;
+    procedure ProfileRun(Sender: TObject);
+    procedure ProfileStop(Sender: TObject);
+    procedure ProfileSnapshot(Sender: TObject);
+    procedure ProfileTick(Sender: TObject);
+    procedure ProfileHeatChanged(Sender: TObject);
+    procedure ProfileFinish;
+    procedure ProfileShow(P: TSdProfile);
+    procedure ApplyProfileHeat(Page: TEditorPage);
     procedure BrowserGoto(Sender: TObject; const FileName: string; Line, Col: Integer);
     function AlignActionKind(A: TObject; out Kind: TAlignKind; out Need: Integer): Boolean;
     procedure OpenFileAtCursor;
@@ -1785,7 +1812,7 @@ type
     procedure FitTabRow;
     procedure TabsResized(Sender: TObject);
     procedure ApplyMultiLineTabs;
-    { Edit | Hide Non-Visual Components: Environment Options' Show non-visual components the other way
+    { Edit | Form Designer | Hide Non-Visual Components: Environment Options' Show non-visual components the other way
       round, for every form at once }
     procedure ToggleNonVisual;
     procedure ForgetDesigner(Page: TEditorPage);
@@ -1968,6 +1995,8 @@ type
     procedure DebugLocation(const FileName: string; Line: Integer);
     procedure DebugDeclaredTypes(const FileName: string; Line: Integer; Exprs, Types: TStrings);
     procedure DebugRunning(Sender: TObject);
+    procedure DebugLeaks(Sender: TObject; Report: TDbgLeakNode);
+    procedure LeaksChanged(Sender: TObject);
     procedure DebugStateChange(Sender: TObject);
     procedure StopDebugNow;
     procedure RunStateChanged(Running, Active: Boolean);
@@ -2111,7 +2140,7 @@ var
 implementation
 
 uses
-  ShlObj, SdDbgTD32, SdCompInfoDlg, SdNewItemsDlg, SdNewThreadDlg,
+  ShlObj, WindowsEx, SdDbgTD32, SdCompInfoDlg, SdNewItemsDlg, SdNewThreadDlg,
   SdPrintDlg, SdPasLex, SdWatchEditDlg, TypInfo, FileCtrl, CommCtrl, PropertyCategories,
   SdFormatter, SdFormatterOptions, SdPEHeader, ToolsAPI, SdOtaModules, SdOtaServices,
   SdOtaDesktop, SdOtaCodeInsight, SdOtaEditWindow, SdDesignMenus, SdHints, Dialogs, SdUpdateDlg,
@@ -3542,6 +3571,7 @@ begin
   FDebug.OnBreakpointsChanged := DebugBreakpointsChanged;
   FDebug.AddressFunc := ParseAddress;
   FDebug.OnRunning := DebugRunning;
+  FDebug.Debugger.OnLeaks := DebugLeaks;
   FValuesBefore := THashedStringList.Create;
   FValuesNow := THashedStringList.Create;
   CompletionPopup := TCompletionPopup.Create(Self);
@@ -3657,9 +3687,10 @@ var
 
 begin
   { the dock: the editor in the centre, areas at the left, the right and under the editor (the
-    bottom area docks with the editor only). Without a saved arrangement: the Components view at
-    the left, Project Manager / Structure above the Object Inspector at
-    the right, Messages and the debugger's views under the editor }
+    bottom area docks with the editor only). Without a saved arrangement RAD Studio's Default
+    Layout: Code Explorer / Object TreeView above the Object Inspector at the left, Project
+    Manager / File Explorer above the Components view at the right, Messages and the debugger's
+    views under the editor }
   { each view's bar with or without its captions as kept for its view (Show Captions), from the
     first bar on - the package editors' too, made later }
   UIViewBarCaptionsWanted := ViewBarCaptions;
@@ -3775,15 +3806,22 @@ begin
   FProjView.pmProjG2.Action := ProjectAddExistingProjectCommand;
   FProjView.pmProjG10.Action := ProjectCompileAllCommand;
   FProjView.pmProjG11.Action := ProjectBuildAllCommand;
+  { the left area as RAD Studio's Structure view: the Code Explorer and the Object TreeView, tabs
+    of one group above the Object Inspector }
+  FCodeExpPanel := FDock.AddPanel(FCodeExp, 'CodeExplorer', 'Code Explorer', FLeftArea, 200);
+  FCodeExpPanel.FocusControl := FCodeExp.Tree;
+  FCodeExpPanel.TabText := 'Code Explorer';
+  FObjTreePanel := FDock.AddTab(FObjTree, 'ObjectTreeView', 'Object TreeView', FCodeExpPanel);
+  FObjTreePanel.FocusControl := FObjTree.Tree;
+  { an arrangement saved with the Structure view of before: the Object TreeView in its place }
+  FObjTreePanel.FormerName := 'Structure';
+  FInspPanel := FDock.AddPanel(FInspector, 'ObjectInspector', 'Object Inspector', FLeftArea);
+  { the right area as RAD Studio's: Project Manager's group above the Components view }
   FProjPanel := FDock.AddPanel(FProjView, 'ProjectManager', 'Project Manager', FRightArea, 200);
   FProjPanel.ToolBar := FProjView.Bar;
   FProjPanel.TabText := 'Project';
   FProjPanel.FocusControl := FProjView.Tree;
   FProjView.Panel := FProjPanel;
-  FObjTreePanel := FDock.AddTab(FObjTree, 'ObjectTreeView', 'Object TreeView', FProjPanel);
-  FObjTreePanel.FocusControl := FObjTree.Tree;
-  { an arrangement saved with the Structure view of before: the Object TreeView in its place }
-  FObjTreePanel.FormerName := 'Structure';
   { View | File Explorer: the files of the project's folder and the pinned ones, a tab of the
     Project Manager's group }
   FFileExpHost := TFileExpMainHost.Create;
@@ -3801,7 +3839,6 @@ begin
   FFileExp.ProjectChanged;
   { files dropped on the Project Manager: into the active project }
   AcceptFileDrops(FProjView.Tree, ProjFilesDropped);
-  FInspPanel := FDock.AddPanel(FInspector, 'ObjectInspector', 'Object Inspector', FRightArea);
   { the Components view (after Component Bar) in place of Delphi's component palette }
   FCompBar := TSdComponentBar.Create(Self);
   WireViewMenu(FCompBar.CompPopup, FCompBar.MenuActions, ActViewMenu);
@@ -3823,11 +3860,7 @@ begin
   ExpertFormHook := FExpertViews.Adopt;
   ExpertDropHook := FExpertViews.DropModule;
   PaletteToolHook := PaletteToolClick;
-  { the Code Explorer above the Components view: left of the editor, where Delphi 7 docks it }
-  FCodeExpPanel := FDock.AddPanel(FCodeExp, 'CodeExplorer', 'Code Explorer', FLeftArea);
-  FCodeExpPanel.FocusControl := FCodeExp.Tree;
-  FCodeExpPanel.TabText := 'Code Explorer';
-  FCompPanel := FDock.AddPanel(FCompBar, 'Components', 'Components', FLeftArea);
+  FCompPanel := FDock.AddPanel(FCompBar, 'Components', 'Components', FRightArea);
   { a click on their captions focuses the grid and the list (not the first box of the view) }
   FInspPanel.FocusControl := FInspector.Grid;
   FCompPanel.FocusControl := FCompBar.List;
@@ -4012,7 +4045,7 @@ begin
   FMacroPanel.FocusControl := FMacroView.MacroList;
   FMacroPanel.PopupMenu := FMacroView.MacroPopup;
   FDock.HidePanel(FMacroPanel);
-  { View | Bookmarks: the open files' bookmarks, a tab of the bottom group hidden until shown }
+  { View | Code Tools | Bookmarks: the open files' bookmarks, a tab of the bottom group hidden until shown }
   FBookmarkHost := TBookmarkMainHost.Create;
   TBookmarkMainHost(FBookmarkHost).FMain := Self;
   FBookmarkView := TBookmarksView.Create(Self);
@@ -4035,6 +4068,32 @@ begin
   FMetricsPanel.PopupMenu := FMetricsView.MetricsPopup;
   FMetricsPanel.ShowStatus := True;
   FDock.HidePanel(FMetricsPanel);
+  { Run | Profile: the profiles of the runs, saved ones, their heat in the editor }
+  FProfView := TProfilerView.Create(Self);
+  FProfView.OnMenuPopup := PaneMenuPopup;
+  FProfView.OnRun := ProfileRun;
+  FProfView.OnStop := ProfileStop;
+  FProfView.OnSnapshot := ProfileSnapshot;
+  FProfView.OnTick := ProfileTick;
+  FProfView.OnHeatChanged := ProfileHeatChanged;
+  FProfView.OnOpen := SearchOpen;
+  FProfPanel := FDock.AddTab(FProfView, 'Profiler', 'Profiler', FBottomPanels[BT_MESSAGES]);
+  FProfPanel.ToolBar := FProfView.Bar;
+  FProfPanel.FocusControl := FProfView.ProfList;
+  FProfPanel.PopupMenu := FProfView.ProfPopup;
+  FProfPanel.ShowStatus := True;
+  FDock.HidePanel(FProfPanel);
+  { FastMM4's leak reports of the programs run under the debugger }
+  FLeaksView := TLeaksView.Create(Self);
+  FLeaksView.OnMenuPopup := PaneMenuPopup;
+  FLeaksView.OnOpen := SearchOpen;
+  FLeaksView.OnChanged := LeaksChanged;
+  FLeaksPanel := FDock.AddTab(FLeaksView, 'MemoryLeaks', 'Memory Leaks', FBottomPanels[BT_MESSAGES]);
+  FLeaksPanel.ToolBar := FLeaksView.Bar;
+  FLeaksPanel.FocusControl := FLeaksView.LeakList;
+  FLeaksPanel.PopupMenu := FLeaksView.LeakPopup;
+  FLeaksPanel.ShowStatus := True;
+  FDock.HidePanel(FLeaksPanel);
   { Delphi's package editors: one view for each open package (NewPackageView), the first made now
     for the arrangement to place }
   FPkgViews := TList.Create;
@@ -4090,7 +4149,7 @@ begin
   FBottomPanels[BT_TODO].PopupMenu := FTodoView.TodoPopup;
   AddDockItems([FProjView.ProjPopup, FCodeExp.ExpPopup, FObjTree.ObjTreePopup, FInspector.InspPopup, FCompBar.CompPopup, FWatchView.WatchPopup, FDebugInsp.DebugInspPopup,
     MsgHintsPopup, FBrowser.BrowserPopup, FCallView.CallPopup, FTypeView.TypePopup, FTypeLibView.TypeLibPopup, FResView.ResPopup, MsgPopup, FBreakView.BreakPopup,
-    FBreakView.BreakItemPopup, StackPopup, LocalsPopup, LogPopup, FTodoView.TodoPopup, FCpuView.CpuPopup, FRefView.RefPopup, FMacroView.MacroPopup, FMetricsView.MetricsPopup, FBookmarkView.BookmarkPopup, FFileExp.FxPopup, DockPopup]);
+    FBreakView.BreakItemPopup, StackPopup, LocalsPopup, LogPopup, FTodoView.TodoPopup, FCpuView.CpuPopup, FRefView.RefPopup, FMacroView.MacroPopup, FMetricsView.MetricsPopup, FProfView.ProfPopup, FLeaksView.LeakPopup, FBookmarkView.BookmarkPopup, FFileExp.FxPopup, DockPopup]);
   { a view without a menu of its own - an expert's, made later too - has the dock's commands alone
     on its caption, its tab and its auto-hide tab (TSdDock.CaptionMenu) }
   FDock.CaptionMenu := DockPopup;
@@ -4411,7 +4470,7 @@ begin
   end;
 end;
 
-{ --- View | Toolbars | Customize --- }
+{ --- Customize (the tool bars' menu) --- }
 
 { the buttons of a bar from left to right (separators too; not other controls on it). From
   Controls: Buttons lists every control, and as Buttons[I] is declared a TToolButton, the
@@ -5231,6 +5290,9 @@ var
 begin
   FClosing := True;
   SdHistory.OnHistoryChanged := nil;
+  { a run being profiled: the sampling ends, the program runs on }
+  FreeAndNil(FSampler);
+  if FProfProcess <> 0 then CloseHandle(FProfProcess);
   { the experts first, while everything they hold on to is there: their wizards are told
     Destroyed, the DLL experts terminated }
   OtaShutdown;
@@ -6219,6 +6281,9 @@ begin
     if Pv <> nil then L.Add('pkgview=' + Pv.DebugText) else L.Add('pkgview=|');
     L.Add('resview=' + FResView.DebugText);
     L.Add('metrics=' + FMetricsView.DebugText);
+    L.Add('profiler=' + FProfView.DebugText);
+    L.Add('leaks=' + FLeaksView.DebugText);
+    if ActivePage <> nil then L.Add('heat=' + ActivePage.Editor.HeatDump);
     { the resource page shown: kind of editor|title|modified|key, and its editor's state }
     RP := ActiveResPage;
     S := '';
@@ -6866,6 +6931,16 @@ begin
   { paused: also a program attached to without a project (Run | Attach to Process) }
   RunRunCommand.Enabled := (Paused or (HasProj and not Dbg)) and not FCompiler.Running;
   RunRunNoDebugCommand.Enabled := HasProj and not Dbg and not FCompiler.Running;
+  aRunProfile.Enabled := HasProj and not Dbg and not FCompiler.Running and (FSampler = nil);
+  if FProfView <> nil then
+  begin
+    FProfView.SetState(aRunProfile.Enabled, FSampler <> nil);
+    if HasProj and (FProfDirProject <> FProject.FileName) then
+    begin
+      FProfDirProject := FProject.FileName;
+      FProfView.ProfileDir := ProfileFolder(LocalDataDir('Profiles'), FProject.FileName);
+    end;
+  end;
   RunParametersCommand.Enabled := HasProj;
   { the debugger is 32-bit: a Win64 program can be run, not stepped }
   RunStepOverCommand.Enabled := RunRunCommand.Enabled and not (HasProj and (FProject.Platform = spWin64) and not Dbg);
@@ -10360,6 +10435,8 @@ begin
   NewActionItem(DesktopsMenu.Items, ViewSaveDesktopCommand);
   NewActionItem(DesktopsMenu.Items, ViewDeleteDesktopCommand);
   NewActionItem(DesktopsMenu.Items, ViewRuntimeDesktopCommand);
+  DesktopsMenu.Items.Add(NewLine);
+  NewActionItem(DesktopsMenu.Items, aResetLayout);
 end;
 
 { the desktops in one place: the title bar's box while Preferences' Show desktops on the title bar
@@ -10414,7 +10491,7 @@ begin
   end;
 end;
 
-{ View | Toolbars | Customize, and the tool bar's menu: Customize, Reset }
+{ the tool bar's menu: Customize, Reset }
 procedure TMainForm.ActToolbar(Sender: TObject);
 begin
   if Sender = ViewCustomizeCommand then ShowCustomize
@@ -11174,6 +11251,7 @@ begin
   if not Activate then Page.Visible := False;
   OtaFileNotification(ofnFileOpened, FileName);
   OtaModules.PageOpened(Page);
+  ApplyProfileHeat(Page);
 end;
 
 { a file opened in the view it is to show: a new page goes to its design view while it is still
@@ -14629,6 +14707,31 @@ begin
   SyncAllBreakpoints;
   DebugSourceDirs(Dirs);
   ShowBottom(BT_LOG);
+  { the leaks of the run before go; the active project's option asks for this run's }
+  FLeaksView.Clear;
+  FDebug.Debugger.ReportLeaks := (FProject <> nil) and FProject.ReportMemoryLeaks;
+end;
+
+{ FastMM4's leak report of a module of the program debugged (the debugger caught its box) }
+procedure TMainForm.DebugLeaks(Sender: TObject; Report: TDbgLeakNode);
+begin
+  if FClosing then
+  begin
+    Report.Free;
+    Exit;
+  end;
+  FLeaksView.AddReport(Report);
+  ShowDockPanel(FLeaksPanel);
+end;
+
+{ the Memory Leaks view's tab is red while it holds leaks, as the Error List's while it holds errors; its
+  status line counts them }
+procedure TMainForm.LeaksChanged(Sender: TObject);
+begin
+  if (FLeaksPanel = nil) or FClosing then Exit;
+  if FLeaksView.Root.ChildCount > 0 then FLeaksPanel.TabTextColor := UIErrorTabText
+  else FLeaksPanel.TabTextColor := clNone;
+  FLeaksPanel.StatusText := FLeaksView.Summary;
 end;
 
 { the debugger attached to process Pid (Run | Attach to Process, an expert's AttachProcess) }
@@ -15765,6 +15868,117 @@ begin
   ShowOptions(osEnvironment, EnvOptionsMetricsPage);
 end;
 
+{ Run | Profile: the active project built with Run's debug information (its routines and lines) and started without
+  the debugger, its processor time sampled (SdProfSampler) until it ends or the Profiler view's Stop; Snapshot shows
+  what was gathered so far. Each profile is saved in D7 Studio's data folder (Profiles, a folder per project:
+  ProfileFolder) and shown in the Profiler view, its heat in the code editor }
+procedure TMainForm.ProfileRun(Sender: TObject);
+var
+  Exe: string;
+  Dirs: TStringList;
+  Process: THandle;
+  P: TSdProject;
+begin
+  if (FProject = nil) or (FSampler <> nil) or FDebug.Active then Exit;
+  if FProject.Platform = spWin64 then
+  begin
+    MessageBox(Handle, 'The profiler samples 32-bit programs; the target platform is Win64 (Project | Options | ' +
+      'Application | Target platform).', AppTitle, MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
+  if not RunTarget(Exe) then Exit;
+  P := FProject;
+  if not DoCompile(False, True, False, True) or (FProject <> P) then Exit;
+  if not StartProgram(Exe, Process) then Exit;
+  if Process = 0 then Exit;
+  Dirs := TStringList.Create;
+  try
+    DebugSourceDirs(Dirs);
+    FSampler := TSdSampler.Create(Process, GetProcessId(Process), Exe, Dirs);
+  finally
+    Dirs.Free;
+  end;
+  FProfProcess := Process;
+  FProfProject := P.FileName;
+  FSampler.Start;
+  ViewDockPanel(FProfPanel);
+  FProfPanel.StatusText := 'Profiling ' + ExtractFileName(Exe) + '...';
+  UpdateActionStates;
+end;
+
+procedure TMainForm.ProfileTick(Sender: TObject);
+begin
+  if FSampler = nil then Exit;
+  if not FSampler.Sampling then
+    ProfileFinish
+  else
+    FProfPanel.StatusText := Format('Profiling: %d samples, %.1f s - Stop or Snapshot shows them',
+      [FSampler.SampleCount, FSampler.Seconds]);
+end;
+
+procedure TMainForm.ProfileStop(Sender: TObject);
+begin
+  if FSampler <> nil then ProfileFinish;
+end;
+
+procedure TMainForm.ProfileSnapshot(Sender: TObject);
+begin
+  if FSampler <> nil then ProfileShow(FSampler.TakeProfile);
+end;
+
+{ the sampling ends (the program ended, or Stop - it runs on): its profile saved and shown }
+procedure TMainForm.ProfileFinish;
+var
+  P: TSdProfile;
+begin
+  FSampler.Stop;
+  P := FSampler.TakeProfile;
+  FreeAndNil(FSampler);
+  CloseHandle(FProfProcess);
+  FProfProcess := 0;
+  ProfileShow(P);
+  UpdateActionStates;
+end;
+
+{ P saved as a new profile of its project and shown (the view owns it) }
+procedure TMainForm.ProfileShow(P: TSdProfile);
+var
+  F: string;
+begin
+  P.Project := FProfProject;
+  F := NewProfileFile(LocalDataDir('Profiles'), FProfProject, P.Started);
+  try
+    P.SaveToFile(F);
+  except
+    on E: Exception do
+    begin
+      AddMessage('[Warning] The profile could not be saved: ' + E.Message, nil);
+      F := '';
+    end;
+  end;
+  FProfView.ShowProfile(P, F);
+  ViewDockPanel(FProfPanel);
+  if P.Samples = 0 then
+    FProfPanel.StatusText := 'No samples: the program used no processor time, or it runs with rights the IDE lacks'
+  else
+    FProfPanel.StatusText := FProfView.Summary;
+end;
+
+procedure TMainForm.ProfileHeatChanged(Sender: TObject);
+var
+  I: Integer;
+begin
+  for I := 0 to FPages.Count - 1 do ApplyProfileHeat(Pages[I]);
+end;
+
+{ the heat of the profile shown in Page's code (none while Show Heat in Editor is off) }
+procedure TMainForm.ApplyProfileHeat(Page: TEditorPage);
+begin
+  if (FProfView = nil) or (Page = nil) then Exit;
+  if FProfView.aProfHeat.Checked then Page.ShowProfileHeat(FProfView.Profile)
+  else Page.ShowProfileHeat(nil);
+end;
+
 
 { a character of a word for Whole word (Find in Files): a letter or digit of any script, '_' }
 function IsWordCharW(C: WideChar): Boolean;
@@ -16886,8 +17100,8 @@ begin
 end;
 
 { an editor option a command turns on or off, kept in the settings and applied to every editor: Edit |
-  Folding | Code Folding - Editor Options' Code folding (off: everything folded is shown) -, View |
-  Sticky Scroll - its Sticky scroll }
+  Folding | Code Folding - Editor Options' Code folding (off: everything folded is shown) -,
+  aStickyScroll - its Sticky scroll (an action of no menu) }
 procedure TMainForm.ActEditorSwitch(Sender: TObject);
 begin
   if Sender = aCodeFolding then EditorOptions.ShowFolding := not EditorOptions.ShowFolding
@@ -17098,7 +17312,7 @@ begin
     if (D.Selections[I] is TControl) and (D.Selections[I] <> D.Root) then L.Add(D.Selections[I]);
 end;
 
-{ Edit | Size: the width and height of the selected controls }
+{ Edit | Form Designer | Size: the width and height of the selected controls }
 procedure TMainForm.SizeSelection(D: TFormDesigner);
 var
   L: TList;
@@ -17145,7 +17359,7 @@ begin
   D.UpdateHelpers;
 end;
 
-{ Edit | Scale: the form and everything on it, in percent }
+{ Edit | Form Designer | Scale: the form and everything on it, in percent }
 procedure TMainForm.ScaleRoot(D: TFormDesigner);
 var
   N: Integer;
@@ -17158,7 +17372,7 @@ begin
   D.UpdateHelpers;
 end;
 
-{ Edit | Tab Order: the windowed controls of the parent of the selection (of the form when the
+{ Edit | Form Designer | Tab Order: the windowed controls of the parent of the selection (of the form when the
   form is selected), in tab order - a placed frame's own as well (a change of TabOrder) }
 procedure TMainForm.EditTabOrder(D: TFormDesigner);
 var
@@ -17191,7 +17405,7 @@ begin
   D.Modified;
 end;
 
-{ Edit | Creation Order: the non-visual components of the form in the order they are created;
+{ Edit | Form Designer | Creation Order: the non-visual components of the form in the order they are created;
   they are moved to the end of the form's components in the new order (a form writes its
   non-visual components before its controls, so nothing else changes) }
 procedure TMainForm.EditCreationOrder(D: TFormDesigner);
@@ -18140,7 +18354,7 @@ begin
   CompileInfoDialog(Self, 'Information for ' + FProject.Name, Info);
 end;
 
-{ Edit | Flip Children: the controls mirrored right to left, as TControl.FlipChildren does it -
+{ Edit | Form Designer | Flip Children: the controls mirrored right to left, as TControl.FlipChildren does it -
   All: every control of the form, Selected: the selected controls and what they contain }
 procedure TMainForm.FlipDesignChildren(D: TFormDesigner; All: Boolean);
 var
@@ -18428,6 +18642,10 @@ begin
     if FDocs.Count > 1 then ActivatePage(TWinControl(FDocs[(FDocs.IndexOf(ActiveDoc) + I) mod FDocs.Count]));
   end
   else if Sender = aDesktops then ShowDesktops
+  else if Sender = aResetLayout then
+  begin
+    if ConfirmResetLayout(Handle) then ResetDesktop;
+  end
   else if (Sender = ViewSaveDesktopCommand) or (Sender = ViewDeleteDesktopCommand) or (Sender = ViewRuntimeDesktopCommand) then
   begin
     { Delphi's Save Desktop, Delete Saved Desktop and Select debug desktop }
@@ -18466,6 +18684,8 @@ begin
   else if Sender = aViewMacros then ViewDockPanel(FMacroPanel)
   else if Sender = aViewFileExplorer then ViewDockPanel(FFileExpPanel)
   else if Sender = aViewMetrics then ViewDockPanel(FMetricsPanel)
+  else if Sender = aViewProfiler then ViewDockPanel(FProfPanel)
+  else if Sender = aViewLeaks then ViewDockPanel(FLeaksPanel)
   else if Sender = aViewBookmarks then ViewDockPanel(FBookmarkPanel)
   else if Sender = aViewErrorList then ViewDockPanel(FBottomPanels[BT_ERRORS])
   else if Sender = DebugBreakPointsCommand then ViewDockPanel(FBottomPanels[BT_BREAKS])
@@ -19877,15 +20097,18 @@ begin
     Exe := FProject.ExeName;
 end;
 
-{ Run | Run Without Debugging: compiles, then starts the program (or the host application) }
-function TMainForm.RunWithoutDebugging: Boolean;
+{ the program Exe (the project's or its host application) started as Run | Parameters say - its parameters, its
+  folder, the project's environment -, without the debugger; Process: its handle (the caller closes it). A program
+  that asks for administrator rights in its manifest gets Windows' question (ShellExecuteEx); one with an environment
+  of its own is made by CreateProcess. Says why when it cannot start }
+function TMainForm.StartProgram(const Exe: string; out Process: THandle): Boolean;
 var
-  Exe, Params, Path, WorkDir, Env, Cmd: string;
+  Params, Path, WorkDir, Env, Cmd: string;
   SI: TStartupInfo;
   PI: TProcessInformation;
+  SEI: TShellExecuteInfo;
 begin
-  Result := False;
-  if (FProject = nil) or not RunTarget(Exe) or not DoCompile(False, False, False, True) then Exit;
+  Process := 0;
   Params := FProject.OptStr('Parameters', 'RunParams', '');
   { a Win64 program built with run-time packages finds them in RAD Studio's bin64 (the
     program inherits the PATH of the IDE) }
@@ -19900,7 +20123,19 @@ begin
   if WorkDir = '' then WorkDir := ExtractFilePath(Exe);
   Env := ProjectEnvironment(FProject);
   if Env = '' then
-    Result := ShellExecute(Handle, 'open', PChar(Exe), PChar(Params), PChar(WorkDir), SW_SHOWNORMAL) > 32
+  begin
+    FillChar(SEI, SizeOf(SEI), 0);
+    SEI.cbSize := SizeOf(SEI);
+    SEI.fMask := SEE_MASK_NOCLOSEPROCESS or SEE_MASK_FLAG_NO_UI;
+    SEI.Wnd := Handle;
+    SEI.lpVerb := 'open';
+    SEI.lpFile := PChar(Exe);
+    SEI.lpParameters := PChar(Params);
+    SEI.lpDirectory := PChar(WorkDir);
+    SEI.nShow := SW_SHOWNORMAL;
+    Result := ShellExecuteEx(@SEI);
+    if Result then Process := SEI.hProcess;
+  end
   else
   begin
     { an environment of its own: CreateProcess (ShellExecute passes the IDE's) }
@@ -19912,12 +20147,24 @@ begin
     if Result then
     begin
       CloseHandle(PI.hThread);
-      CloseHandle(PI.hProcess);
+      Process := PI.hProcess;
     end;
   end;
   if not Result then
     MessageBox(Handle, PChar('Cannot run ' + Exe + BlockedExeHint(Exe, SysErrorMessage(GetLastError))),
       AppTitle, MB_OK or MB_ICONERROR);
+end;
+
+{ Run | Run Without Debugging: compiles, then starts the program (or the host application) }
+function TMainForm.RunWithoutDebugging: Boolean;
+var
+  Exe: string;
+  Process: THandle;
+begin
+  Result := False;
+  if (FProject = nil) or not RunTarget(Exe) or not DoCompile(False, False, False, True) then Exit;
+  Result := StartProgram(Exe, Process);
+  if Process <> 0 then CloseHandle(Process);
 end;
 
 procedure TMainForm.ActRun(Sender: TObject);
@@ -19944,6 +20191,7 @@ begin
   end
   else if Sender = RunRunNoDebugCommand then
     RunWithoutDebugging
+  else if Sender = aRunProfile then ProfileRun(Self)
   else if Sender = RunAttachCommand then AttachToProcess
   else if Sender = RunDetachCommand then FDebug.Detach
   else if Sender = RunParametersCommand then

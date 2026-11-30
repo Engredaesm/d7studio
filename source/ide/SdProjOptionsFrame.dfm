@@ -326,7 +326,7 @@ object ProjOptionsFrame: TProjOptionsFrame
         Left = 326
         Top = 98
         Width = 303
-        Height = 145
+        Height = 165
         Caption = ' Debugging '
         TabOrder = 3
         object cbDebugInfo: TCheckBox
@@ -381,6 +381,15 @@ object ProjOptionsFrame: TProjOptionsFrame
           TabStop = False
           Caption = '&Use Debug DCUs'
           TabOrder = 5
+        end
+        object cbReportLeaks: TCheckBox
+          Left = 9
+          Top = 138
+          Width = 285
+          Height = 19
+          TabStop = False
+          Caption = 'Report memory leaks o&n exit'
+          TabOrder = 6
         end
       end
       object cpGroupBox3: TGroupBox

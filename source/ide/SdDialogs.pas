@@ -23,7 +23,7 @@ unit SdDialogs;
         SdProjOptionsFrame                         Project | Options: the same dialog with this section
       SdCodeTemplatesDlg, SdAddCodeTemplateDlg     ... Source Options | Edit Code Templates
       SdExceptRangeDlg                             ... OS Exceptions | Add
-      SdCustomizeDlg                               View | Toolbars | Customize (modeless: SdMain shows it)
+      SdCustomizeDlg                               Customize of the tool bars' menu (modeless: SdMain shows it)
       SdAddTodoDlg                                 the editor's Add To-Do Item (also the To-Do List's Add / Edit)
       SdTodoFilterDlg                              the To-Do List's Filter | Categories, Owners, Item Types
       SdTableOptionsDlg                            the To-Do List's Table Properties (Copy As | HTML Table)
@@ -219,6 +219,8 @@ procedure DesktopsDialog(AOwner: TComponent; const Handlers: TDesktopHandlers);
 { what is wrong with a desktop's name ('': nothing): empty, a leading period (D7 Studio's own), a
   character the settings file cannot keep in a key or a section's name }
 function DesktopNameError(const Name: string): string;
+{ the question before D7 Studio's default layout replaces the one on screen (True: OK) }
+function ConfirmResetLayout(Wnd: HWND): Boolean;
 procedure ConfigureToolsDialog(AOwner: TComponent);
 function FindErrorDialog(AOwner: TComponent; var Address: string): Boolean;
 function BrowseSymbolDialog(AOwner: TComponent; var Symbol: string): Boolean;
@@ -451,6 +453,12 @@ end;
 procedure DesktopsDialog(AOwner: TComponent; const Handlers: TDesktopHandlers);
 begin
   TDesktopsDlg.Execute(AOwner, Handlers);
+end;
+
+function ConfirmResetLayout(Wnd: HWND): Boolean;
+begin
+  Result := MessageBox(Wnd, 'Replace the layout on screen with D7 Studio''s default layout?', 'Confirm',
+    MB_OKCANCEL or MB_ICONQUESTION) = IDOK;
 end;
 
 function DesktopNameError(const Name: string): string;

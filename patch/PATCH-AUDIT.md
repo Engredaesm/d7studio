@@ -176,7 +176,7 @@ addresses or counts.
 
 ---
 
-# Audit Report: D7 Studio 1.0.9.2
+# Audit Report
 
 The patch is not malicious as far as the code shows, and I am highly confident of that for the
 runtime files I audited, though less so for the compiled units in Lib, which I checked only by their

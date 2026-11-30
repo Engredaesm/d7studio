@@ -39,7 +39,7 @@ project).
 
 ### The Git view
 
-- **The tool bar**: Refresh, Commit, Fetch, Pull, Push, Branch, Stash and History. The current branch
+- **The tool bar**: Refresh, Commit, Fetch, Pull, Push, Branch, Stash, History and Settings. The current branch
   is on the right, with its distance to its upstream (`main  ↑2  ↓1`). Its hint names the upstream.
 - **The message** for the commit. **Commit** (or **Ctrl+Enter**) commits the staged changes. With
   nothing staged, it asks first whether to commit every change of the tracked files; during a merge

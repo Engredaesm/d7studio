@@ -27,7 +27,7 @@ uses
 
 type
   { a change opened: its file and line }
-  TRefOpenEvent = procedure(Sender: TObject; const FileName: string; Line: Integer) of object;
+  TRefOpenEvent = TSdOpenEvent;
   { the encoding of a file's text as the refactoring read it }
   TRefEncodingEvent = function(const FileName: string): TSdEncoding of object;
 

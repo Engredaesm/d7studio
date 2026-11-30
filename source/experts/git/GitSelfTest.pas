@@ -18,7 +18,7 @@ unit GitSelfTest;
   repository and the first one again (the views follow), a change of the form alone discarded (the
   IDE reads the form again). With GITEXPERT_SELFTEST_DIALOGS set it then
   makes changes of every kind, shows a diff, and shows the dialogs New Branch, Stash Changes and
-  Settings in turn (the test that starts it takes the pictures and closes the dialogs). The questions the
+  Settings in turn (TKitSelfTest: the test that starts it takes the pictures and closes the dialogs). The questions the
   views ask are answered
   yes (GitHost.GitAsk) and failures are logged (GitHost.GitError): no message box stops it. Between
   the steps it waits, the IDE's messages going on, until no git command runs. Each check writes PASS
@@ -49,12 +49,11 @@ type
     function IdeAction(const Name: string): TContainedAction;
     function FindChange(const Path: string; out C: TGitChange): Boolean;
     procedure RunChecks;
-    procedure ShowForPictures;
   protected
     { the checks, the host's questions and messages answered by the test (TestAsk, TestError) }
     procedure Run; override;
-    { for screenshots: ShowForPictures when GITEXPERT_SELFTEST_DIALOGS is set }
-    procedure Finished; override;
+    procedure PrepareForPictures; override;
+    procedure ShowDialogs; override;
   public
     destructor Destroy; override;
   end;
@@ -82,7 +81,7 @@ end;
 procedure StartGitSelfTest;
 begin
   if Test <> nil then Exit;
-  Test := TGitSelfTest.Create('GITEXPERT_SELFTEST_LOG', 'GITEXPERT_SELFTEST_DIR');
+  Test := TGitSelfTest.Create('GITEXPERT_SELFTEST');
 end;
 
 procedure StopGitSelfTest;
@@ -109,23 +108,10 @@ begin
   end;
 end;
 
-{ the test that starts it closes each dialog }
-procedure TGitSelfTest.Finished;
-begin
-  if GetEnvironmentVariable('GITEXPERT_SELFTEST_DIALOGS') = '' then Exit;
-  try
-    ShowForPictures;
-  except
-    on E: Exception do Say('FAIL pictures: ' + E.ClassName + ': ' + E.Message);
-  end;
-end;
-
 { changes of every kind - a file changed on disk, one staged, one untracked -, a second branch and
-  the diff of the changed file in the views; PICTURES in the log; then the dialogs in turn }
-procedure TGitSelfTest.ShowForPictures;
+  the diff of the changed file in the views }
+procedure TGitSelfTest.PrepareForPictures;
 var
-  Name, Start, Msg: string;
-  SwitchTo, Untracked: Boolean;
   L: TStringList;
 begin
   GitAsk := TestAsk;
@@ -147,11 +133,16 @@ begin
   WaitIdle;
   GitAsk := nil;
   GitError := nil;
-  Say('PICTURES');
+end;
+
+procedure TGitSelfTest.ShowDialogs;
+var
+  Name, Start, Msg: string;
+  SwitchTo, Untracked: Boolean;
+begin
   TGitBranchDialog.Execute('', Name, Start, SwitchTo);
   TGitStashDialog.Execute(Msg, Untracked);
   TGitSettingsDialog.Execute;
-  Say('DIALOGS');
 end;
 
 

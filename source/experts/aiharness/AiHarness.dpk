@@ -12,7 +12,8 @@ package AiHarness;
 { The AI harness for the Delphi 7 IDE: an Open Tools API expert with an AI assistant that works
   with the code - reads, searches, edits, compiles and designs forms - through the IDE. The
   model backend is abstract (AiCore.TAiBackend): Claude (AiClaude), OpenAI and the servers that
-  speak its API (AiOpenAI: OpenAI; AiCompat: OpenRouter, Ollama, LM Studio, a custom endpoint).
+  speak its API (AiOpenAI: OpenAI; AiCompat: OpenRouter, Ollama, LM Studio, a custom endpoint);
+  their models come from the provider catalog, providers.json, linked and fetched (AiCatalog).
   README.md tells how to install and use it. }
 
 {$R 'AiIcons.res' 'AiIcons.rc'}
@@ -37,7 +38,7 @@ package AiHarness;
 {$WRITEABLECONST OFF}
 {$MINENUMSIZE 1}
 {$IMAGEBASE $400000}
-{$DESCRIPTION 'AI Harness'}
+{$DESCRIPTION 'AI Harness for the Delphi 7 IDE'}
 {$DESIGNONLY}
 {$IMPLICITBUILD OFF}
 
@@ -56,6 +57,7 @@ contains
   AiClaude in 'AiClaude.pas',
   AiOpenAI in 'AiOpenAI.pas',
   AiCompat in 'AiCompat.pas',
+  AiCatalog in 'AiCatalog.pas',
   AiProcess in 'AiProcess.pas',
   AiCompileCore in 'AiCompileCore.pas',
   AiIde in 'AiIde.pas',
