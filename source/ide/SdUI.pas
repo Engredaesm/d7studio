@@ -4636,15 +4636,38 @@ begin
   end;
 end;
 
+{ DrawMenuItem in a bitmap, then copied: the screen never shows the ground without the rest }
+procedure DrawMenuItemBuffered(Item: TMenuItem; DC: HDC; const R: TRect; State: UINT);
+var
+  W, H: Integer;
+  MemDC: HDC;
+  Bmp: HBITMAP;
+  OldBmp: HGDIOBJ;
+begin
+  W := R.Right - R.Left;
+  H := R.Bottom - R.Top;
+  if (W <= 0) or (H <= 0) then Exit;
+  MemDC := CreateCompatibleDC(DC);
+  Bmp := CreateCompatibleBitmap(DC, W, H);
+  OldBmp := SelectObject(MemDC, Bmp);
+  try
+    SetWindowOrgEx(MemDC, R.Left, R.Top, nil);
+    DrawMenuItem(Item, MemDC, R, State);
+    SetWindowOrgEx(MemDC, 0, 0, nil);
+    BitBlt(DC, R.Left, R.Top, W, H, MemDC, 0, 0, SRCCOPY);
+  finally
+    SelectObject(MemDC, OldBmp);
+    DeleteObject(Bmp);
+    DeleteDC(MemDC);
+  end;
+end;
+
 { the menu messages of an owner window: True when an item of Menu (or of the popup menus) was
   measured or drawn. A popup about to open gets the light ground beside its items. }
 function HandleMenuMessage(var Message: TMessage; Menu: TMenu; Popups: Boolean): Boolean;
 var
   Item: TMenuItem;
   W, H: Integer;
-  MemDC: HDC;
-  Bmp: HBITMAP;
-  OldBmp: HGDIOBJ;
   MI: TMenuInfo;
 
   function Find(ID: UINT): TMenuItem;
@@ -4693,22 +4716,7 @@ begin
         begin
           Item := Find(itemID);
           if Item = nil then Exit;
-          { drawn in a bitmap, then copied: the screen never shows the ground without the rest }
-          W := rcItem.Right - rcItem.Left;
-          H := rcItem.Bottom - rcItem.Top;
-          MemDC := CreateCompatibleDC(hDC);
-          Bmp := CreateCompatibleBitmap(hDC, W, H);
-          OldBmp := SelectObject(MemDC, Bmp);
-          try
-            SetWindowOrgEx(MemDC, rcItem.Left, rcItem.Top, nil);
-            DrawMenuItem(Item, MemDC, rcItem, itemState);
-            SetWindowOrgEx(MemDC, 0, 0, nil);
-            BitBlt(hDC, rcItem.Left, rcItem.Top, W, H, MemDC, 0, 0, SRCCOPY);
-          finally
-            SelectObject(MemDC, OldBmp);
-            DeleteObject(Bmp);
-            DeleteDC(MemDC);
-          end;
+          DrawMenuItemBuffered(Item, hDC, rcItem, itemState);
           Message.Result := 1;
           Result := True;
         end;
@@ -4750,12 +4758,14 @@ type
   end;
 
 procedure TMenuLook.Hook(var Message: TMessage);
+var
+  Bar: HMENU;
+  Index: Integer;
 
-  { M is a menu of the menu bar (not a submenu, not the window menu): True, and its item's
-    place on the screen }
+  { M is a menu of the menu bar (not a submenu, not the window menu): True, the bar and its
+    item's index and place on the screen }
   function OfBar(M: HMENU; var R: TRect): Boolean;
   var
-    Bar: HMENU;
     I: Integer;
   begin
     Result := False;
@@ -4764,9 +4774,44 @@ procedure TMenuLook.Hook(var Message: TMessage);
     for I := 0 to GetMenuItemCount(Bar) - 1 do
       if GetSubMenu(Bar, I) = M then
       begin
+        Index := I;
         Result := GetMenuItemRect(FControl.Handle, Bar, I, R);
         Exit;
       end;
+  end;
+
+  { the bar's item of the menu M drawn again in its present state, at R (screen coordinates) -
+    only that item: DrawMenuBar would paint the whole bar, its ground first and then each item,
+    twice for every item the pointer slides over while a menu is open (flicker) }
+  procedure RepaintBarItem(M: HMENU; R: TRect);
+  var
+    Item: TMenuItem;
+    W: TRect;
+    MS, State: UINT;
+    DC: HDC;
+  begin
+    if TForm(FControl).Menu = nil then Exit;
+    Item := TForm(FControl).Menu.FindItem(Integer(M), fkHandle);
+    if Item = nil then Exit;
+    MS := GetMenuState(Bar, Index, MF_BYPOSITION);
+    if MS = $FFFFFFFF then Exit;
+    State := 0;
+    if MS and MF_HILITE <> 0 then State := State or ODS_SELECTED;
+    if MS and MF_GRAYED <> 0 then State := State or ODS_GRAYED;
+    if MS and MF_DISABLED <> 0 then State := State or ODS_DISABLED;
+    if SendMessage(FControl.Handle, WM_QUERYUISTATE, 0, 0) and UISF_HIDEACCEL <> 0 then
+      State := State or ODS_NOACCEL;
+    if GetActiveWindow <> FControl.Handle then State := State or ODS_INACTIVE;
+    { the bar lies in the window's non-client area: window coordinates }
+    GetWindowRect(FControl.Handle, W);
+    OffsetRect(R, -W.Left, -W.Top);
+    DC := GetWindowDC(FControl.Handle);
+    if DC = 0 then Exit;
+    try
+      DrawMenuItemBuffered(Item, DC, R, State);
+    finally
+      ReleaseDC(FControl.Handle, DC);
+    end;
   end;
 
 var
@@ -4782,7 +4827,7 @@ begin
     begin
       MenuBarOpen := Message.Msg = WM_INITMENUPOPUP;
       OpenBarItem := R;
-      DrawMenuBar(FControl.Handle);
+      RepaintBarItem(HMENU(Message.WParam), R);
     end;
   if not HandleMenuMessage(Message, TForm(FControl).Menu, False) then FOldProc(Message);
   { the form has set its menu again, perhaps a new one }

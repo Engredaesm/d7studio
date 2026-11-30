@@ -35,35 +35,40 @@ inherited LeaksView: TLeaksView
       Top = 0
       Action = aLeakGoto
     end
-    object tbSep1: TToolButton
+    object tbStacks: TToolButton
       Left = 23
+      Top = 0
+      Action = aLeakStacks
+    end
+    object tbSep1: TToolButton
+      Left = 46
       Top = 0
       Width = 8
       Style = tbsSeparator
     end
     object tbExpand: TToolButton
-      Left = 31
+      Left = 54
       Top = 0
       Action = aLeakExpand
     end
     object tbCollapse: TToolButton
-      Left = 54
+      Left = 77
       Top = 0
       Action = aLeakCollapse
     end
     object tbSep2: TToolButton
-      Left = 77
+      Left = 100
       Top = 0
       Width = 8
       Style = tbsSeparator
     end
     object tbCopy: TToolButton
-      Left = 85
+      Left = 108
       Top = 0
       Action = aLeakCopy
     end
     object tbClear: TToolButton
-      Left = 108
+      Left = 131
       Top = 0
       Action = aLeakClear
     end
@@ -99,6 +104,13 @@ inherited LeaksView: TLeaksView
       Caption = '&Go to Code'
       Hint = 'Open the line that allocated the block'
       ImageIndex = 122
+      OnExecute = Command
+    end
+    object aLeakStacks: TAction
+      Category = 'Memory Leaks'
+      Caption = '&Record Stacks'
+      Hint = 'Record where each block was allocated: FastMM4 in FullDebugMode, then run the program again'
+      ImageIndex = 109
       OnExecute = Command
     end
     object aLeakExpand: TAction
@@ -137,6 +149,9 @@ inherited LeaksView: TLeaksView
     object pmGoto: TMenuItem
       Action = aLeakGoto
       Default = True
+    end
+    object pmStacks: TMenuItem
+      Action = aLeakStacks
     end
     object pmCopy: TMenuItem
       Action = aLeakCopy

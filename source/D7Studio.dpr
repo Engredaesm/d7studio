@@ -86,6 +86,7 @@ uses
   SdDbgModules in 'debugger\SdDbgModules.pas',
   SdProfile in 'debugger\SdProfile.pas',
   SdProfSampler in 'debugger\SdProfSampler.pas',
+  SdCoverage in 'debugger\SdCoverage.pas',
   SdDbgTD32 in 'debugger\SdDbgTD32.pas',
   SdDesignEnv in 'designer\SdDesignEnv.pas',
   SdObjInsp in 'designer\SdObjInsp.pas' {ObjectInspector},
@@ -241,6 +242,9 @@ uses
   SdTreeList in 'ide\SdTreeList.pas',
   SdFlameGraph in 'ide\SdFlameGraph.pas',
   SdProfilerView in 'ide\SdProfilerView.pas' {ProfilerView},
+  SdTests in 'ide\SdTests.pas',
+  SdTestView in 'ide\SdTestView.pas' {TestExplorerView},
+  SdNewTestDlg in 'ide\SdNewTestDlg.pas' {NewTestDlg},
   SdLeaksView in 'ide\SdLeaksView.pas' {LeaksView},
   SdMessageView in 'ide\SdMessageView.pas',
   SdOtaCore in 'ide\SdOtaCore.pas',
@@ -263,6 +267,7 @@ uses
   SdHttp in 'ide\SdHttp.pas',
   SdUpdate in 'ide\SdUpdate.pas',
   SdSysInfo in 'ide\SdSysInfo.pas',
+  SdHelp in 'ide\SdHelp.pas',
   SdUpdateDlg in 'ide\SdUpdateDlg.pas' {UpdateDlg};
 
 { The end of the process, without finalization (the design packages are never unloaded) and

@@ -132,14 +132,20 @@ type
       clear button (All Components), its menu's Add to / Remove from Favourites }
     iiSortUsage, iiSortPalette, iiResetUsage, iiLetterBar, iiShowAll, iiFavourite,
     { Run | Profile and View | Debug Windows | Profiler; the Profiler view's Snapshot, Flame Graph and Show Heat in Editor }
-    iiProfile, iiProfiler, iiProfSnapshot, iiFlameGraph, iiProfHeat);
+    iiProfile, iiProfiler, iiProfSnapshot, iiFlameGraph, iiProfHeat,
+    { the Test Explorer: a test's states in its view, View | Test Explorer, Run | Run Tests ... - Run Failed Tests, Run Tests
+      with Coverage, the Coverage page, Show Coverage in Editor -, File | New's Test Project and Test Case, the gutter's
+      marks of a test - run it, its last run passed, failed, ended in an error -, Debug Tests }
+    iiTestPassed, iiTestFailed, iiTestError, iiTestNotRun, iiTestMissing, iiTestQueued, iiTestRunning, iiTestExplorer,
+    iiTestRunFailed, iiTestCoverage, iiTestCoverageView, iiTestCoverageShow, iiTestProject, iiTestCase, iiGutterRun,
+    iiGutterPassed, iiGutterFailed, iiGutterError, iiTestDebug);
 
 const
   { the icons that also come at 32 x 32 (ICONS32, in this order): File | New | Other's items.
     The generator of ICONS32 reads this list. }
-  LargeIcons: array[0..16] of TSdIcon = (iiProject, iiBatchFile, iiNonVisual, iiConsole,
+  LargeIcons: array[0..18] of TSdIcon = (iiProject, iiBatchFile, iiNonVisual, iiConsole,
     iiDataModule, iiLibrary, iiForm, iiFrameTool, iiPmPackage, iiTextFile, iiThread, iiUnit,
-    iiService, iiServiceApp, iiWebServerApp, iiXmlBinding, iiWizard);
+    iiService, iiServiceApp, iiWebServerApp, iiXmlBinding, iiWizard, iiTestProject, iiTestCase);
 
 var
   IconList: TImageList;                       // every icon, 16 x 16, 32 bits

@@ -538,13 +538,37 @@ Delphi 7 has none of them.
 - **Every profile is kept** (in D7 Studio's data folder, per project): _Open..._ shows an earlier one, _Compare..._
   shows how much each routine's share changed since it, red where it grew, green where it shrank.
 
+## Testing
+
+- **A Test Explorer** (_View ▸ Test Explorer_, a tab beside the Project Manager) lists the DUnit tests of the project
+  group - found in the sources: the classes that descend from `TTestCase` and their published methods, inherited ones
+  too - and runs them. Each test shows its last result, its time and why it failed; a double click opens the line that
+  failed. _Run All_, _Run Failed_, _Run_ (the tests, classes or units chosen) and _Failed Only_. It uses the DUnit on
+  Delphi 7's library path, which D7 Studio shares. Delphi 7 has no test runner in the IDE.
+- **Run ▸ Run Tests** (Ctrl+Alt+F9) builds a test host from the test project - its own units and a main block that
+  reports to the IDE; the program itself is not changed - and runs it without a window. The failures also go to a
+  _Tests_ tab of Messages with their lines.
+- **Run ▸ Debug Tests** runs them under the debugger: breakpoints stop in the tests and the code they test, an
+  exception of that code stops, a failed check does not.
+- **Code coverage**: _Run ▸ Run Tests with Coverage_ shows which lines of the group's units the tests ran - per file
+  and routine on the Test Explorer's _Coverage_ page, and as a green and red strip beside the code. Each line costs one
+  stop the first time it runs and nothing after, so the tests run at nearly full speed.
+- **Tests in the gutter**: each test class and test method has a mark with its last result; a click runs, debugs or
+  covers it, and so do _Run Test_, _Debug Test_ and _Run Test with Coverage_ in the editor's menu.
+- **Run tests after a save** (Environment Options ▸ Preferences): saving a unit of a test project runs its tests.
+- _File ▸ New ▸ Other_ has **Test Project** (a DUnit program) and **Test Case**: a test unit for a class or the routines
+  of a unit, a test for each public method you choose, `SetUp` and `TearDown` making and freeing the object.
+
 ## The debugger
 
 - **Memory leaks in a view.** When a program run under the debugger ends, FastMM4's leak report fills the _Memory
   Leaks_ view (_View ▸ Debug Windows ▸ Memory Leaks_) instead of a message box: every module that leaked, what it leaked - classes,
   strings, medium and large blocks - with counts and sizes. With the `FastMM4` unit in FullDebugMode every leaked
   block also shows the stack that allocated it, its routines and lines; _Go to Code_ opens the line - where there is
-  none, it says what to change -, _Copy_ puts the report on the clipboard. The view's tab is red while it holds
+  none, it says what to change -, _Copy_ puts the report on the clipboard. **_Record Stacks_** gets those stacks for
+  you: it puts `FastMM4` first in the program's uses clause under the define `FULLDEBUG`, adds the define to the
+  project's options and runs the program again (also from _Go to Code_ on a report without stacks and from the
+  view's status line). The view's tab is red while it holds
   leaks. _Project ▸ Options ▸ Compiler ▸ Report memory leaks on exit_ (on by default) asks every
   program for its report while it runs under the debugger, without a line of code. Delphi 7 reports no leaks.
 - **Values in the code.** While the program is stopped, each line of the routine from its `begin` to the line it
@@ -596,6 +620,10 @@ Delphi 7 has none of them.
   starts the setup, which updates D7 Studio in place with its settings kept. At the first start of the new
   version the release notes open in a tab at what changed (_Show release notes after an update_, on the same
   page).
+- **Its own help, in the style of Delphi 7's**: _Help ▸ D7 Studio Help_ opens a WinHelp file about the whole IDE, and F1
+  in every dialog, Options page and view opens its topic. Delphi 7's own help stays for the language: the Help menu
+  opens its language reference, compiler messages and directives, VCL and object references and developer's guides,
+  and F1 in the code editor finds the word at the cursor in them.
 
 ## Experts
 

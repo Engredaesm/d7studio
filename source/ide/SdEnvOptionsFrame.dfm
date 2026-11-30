@@ -148,7 +148,7 @@ object EnvOptionsFrame: TEnvOptionsFrame
         Left = 243
         Top = 9
         Width = 386
-        Height = 114
+        Height = 136
         Caption = ' Compiling and running '
         TabOrder = 4
         object cbShowProgress: TCheckBox
@@ -187,12 +187,22 @@ object EnvOptionsFrame: TEnvOptionsFrame
           Caption = '&Minimize on run'
           TabOrder = 3
         end
+        object cbRunTestsOnSave: TCheckBox
+          Left = 9
+          Top = 106
+          Width = 274
+          Height = 22
+          Hint = 'After a unit of a test project is saved, its tests run (the Test Explorer)'
+          TabStop = False
+          Caption = 'Run t&ests after a save'
+          TabOrder = 4
+        end
       end
       object gbUserInterface: TGroupBox
         Left = 243
-        Top = 133
+        Top = 155
         Width = 386
-        Height = 193
+        Height = 171
         Caption = ' User interface '
         TabOrder = 5
         object lblUIFont: TLabel

@@ -101,10 +101,13 @@ Setup changes Delphi 7's own folder:
   RTL/VCL and the files it had replaced already: run Setup again to finish it, or uninstall D7
   Studio.
 
-**Help.** D7 Studio shows Delphi 7's own WinHelp files, in its `Help` folder: Help | Delphi Help
-and F1 open `d7.hlp`, whose contents and index take in all of Delphi 7's help files, Help | VCL
-Reference `d7vcl.hlp`, and Help | Windows SDK `win32.hlp` of `Borland Shared\MSHelp` when
-Delphi 7 has it. Windows 10 and later have only a stub of the WinHelp viewer, which says that
+**Help.** Setup installs D7 Studio's own help, `D7Studio.hlp` with its contents file, into Delphi 7's
+`Help` folder: it describes the IDE, Help | D7 Studio Help opens it, and F1 in a dialog, an Options
+page or a view opens its topic. For the language D7 Studio opens Delphi 7's own WinHelp files, from
+the installed Delphi 7: the Help menu has the Delphi Language Reference, the compiler's messages and
+its options and directives, the VCL and object references and the developer's guides, and F1 in the
+code editor looks the word at the cursor up in them. Help | Windows SDK opens `win32.hlp` of
+`Borland Shared\MSHelp` when Delphi 7 has it. Windows 10 and later have only a stub of the WinHelp viewer, which says that
 the feature is missing, so Setup puts **Microsoft's WinHelp viewer** in its place, system-wide: it
 works for Delphi 7 and every other program too. The viewer is Microsoft's, from its package
 KB917607 for Windows 8.1: `winhlp32.exe` in the Windows folder with its texts (English, and the

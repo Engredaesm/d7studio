@@ -981,6 +981,9 @@ begin
     eeInlineValueChanged: if Dark then Result := $006E6EF0 else Result := $001E1EC8;
     { the profile's heat: orange }
     eeProfileHeat: if Dark then Result := $0040A0FF else Result := $000064E6;
+    { a test run's coverage: green the lines run, red the lines not run }
+    eeCoverageHit: if Dark then Result := $0064C864 else Result := $00309630;
+    eeCoverageMiss: if Dark then Result := $006464F0 else Result := $002828D2;
     eeCompProcedure..eeCompAbstract: Result := LightDark[UIIsDark(ElementBack(C, eeCompletion))][E].Fore;
   else
     Result := Fg;          // the caret, the completion list's text

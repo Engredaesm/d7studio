@@ -55,6 +55,7 @@ type
   private
     FOwner: TForm;
     FDbg: TDebugger;
+    FSessionIgnored: TStringList;    // the next session's exception classes to ignore besides the options'
     FCallStack: TListBox;
     FLocals: TTreeView;
     FWatchView: TSdWatchView;       // the Watch List: its rows are FWatches
@@ -162,6 +163,9 @@ type
     { the thread inspected from now on, its place shown (a double click in Thread Status) }
     function ShowThread(ThreadId: Cardinal): Boolean;
     { session }
+    { the exception classes the next session (Run, Attach) ignores besides Debugger Options' - a test host's failed
+      checks -; emptied as it starts }
+    function SessionIgnored: TStrings;
     { Env: the program's environment block ('' = the IDE's; Run | Parameters | Environment Block) }
     function Run(const Exe, Params, WorkDir: string; SourceDirs: TStrings; StopAtEntry: Boolean;
       const Env: string = ''): Boolean;
@@ -403,6 +407,7 @@ constructor TDebugController.Create(AOwner: TForm);
 begin
   inherited Create;
   FOwner := AOwner;
+  FSessionIgnored := TStringList.Create;
   FGroups := TStringList.Create;
   ClearWatchGroups;
   FLocalTexts := TNodeTexts.Create;
@@ -426,6 +431,7 @@ end;
 
 destructor TDebugController.Destroy;
 begin
+  FSessionIgnored.Free;
   FClearTimer.Free;
   FDbg.OnStateChange := nil;
   FDbg.OnStop := nil;
@@ -592,6 +598,8 @@ begin
   { Debugger Options: Language Exceptions, OS Exceptions }
   FDbg.StopOnDelphiExceptions := DebuggerOptions.StopOnDelphi;
   IgnoredExceptionNames(FDbg.IgnoredExceptions);
+  FDbg.IgnoredExceptions.AddStrings(FSessionIgnored);
+  FSessionIgnored.Clear;
   SetLength(Rules, Length(DebuggerOptions.OSExceptions));
   for I := 0 to High(Rules) do
   begin
@@ -601,6 +609,11 @@ begin
     Rules[I].RunHandled := DebuggerOptions.OSExceptions[I].RunHandled;
   end;
   FDbg.SetOSRules(Rules);
+end;
+
+function TDebugController.SessionIgnored: TStrings;
+begin
+  Result := FSessionIgnored;
 end;
 
 function TDebugController.Run(const Exe, Params, WorkDir: string; SourceDirs: TStrings; StopAtEntry: Boolean;

@@ -100,6 +100,8 @@ function LeakCaption(N: TDbgLeakNode): string;
 function LeakTypeHint(N: TDbgLeakNode): string;
 { why the row N has no line of code to go to, and what gives it one }
 function LeakNoCodeText(N: TDbgLeakNode): string;
+{ the row N or a row below it is a frame of an allocation's stack: FastMM4 ran in FullDebugMode }
+function LeakHasStacks(N: TDbgLeakNode): Boolean;
 
 implementation
 
@@ -113,9 +115,8 @@ const
   LargeName = 'Medium and large blocks';
   UnknownName = 'Unknown';                         // FastMM4's UnknownClassNameMsg
   OtherCaption = 'Other memory (GetMem, records, arrays)';
-  NoStackText = 'FastMM4 records where a block was allocated only in FullDebugMode: put FastMM4 first in ' +
-    'the uses clause of the project''s source (FastMM_FullDebugMode.dll is in Delphi 7''s Bin) and run the ' +
-    'program again.';
+  NoStackText = 'FastMM4 records where a block was allocated only in FullDebugMode: Record Stacks puts the ' +
+    'FastMM4 unit first in the project''s uses clause, under the define FULLDEBUG, and runs the program again.';
   NoLineText = 'The stack that allocated this block has no line of the program''s code: its routines have no ' +
     'debug information. Project | Options | Compiler | Debug information gives the program''s units lines, ' +
     'Use Debug DCUs Delphi''s.';
@@ -547,19 +548,18 @@ begin
     Result := 'Strings whose last reference was never released';
 end;
 
-function LeakNoCodeText(N: TDbgLeakNode): string;
-
-  function HasFrames(X: TDbgLeakNode): Boolean;
-  var
-    I: Integer;
-  begin
-    Result := X.Kind = lnFrame;
-    for I := 0 to X.ChildCount - 1 do
-      if not Result then Result := HasFrames(X[I]);
-  end;
-
+function LeakHasStacks(N: TDbgLeakNode): Boolean;
+var
+  I: Integer;
 begin
-  if HasFrames(N) then Result := NoLineText else Result := NoStackText;
+  Result := N.Kind = lnFrame;
+  for I := 0 to N.ChildCount - 1 do
+    if not Result then Result := LeakHasStacks(N[I]);
+end;
+
+function LeakNoCodeText(N: TDbgLeakNode): string;
+begin
+  if LeakHasStacks(N) then Result := NoLineText else Result := NoStackText;
 end;
 
 function LeakText(Node: TDbgLeakNode): string;

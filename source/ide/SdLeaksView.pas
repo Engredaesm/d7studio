@@ -15,8 +15,9 @@ unit SdLeaksView;
   stack that allocated it. A tree in the first column of a list (SdTreeList), a column each for the
   count, the size and where it was allocated. A double click or Enter opens the code of a row (OnOpen): a
   frame's line, else the first line of the program's code below the row; a row without one says why and
-  what gives it one (FullDebugMode, debug information). Copy puts the rows as text on the clipboard, Clear
-  empties the view. A view made once (TSdView), docked by the IDE: its tool bar goes to its panel of
+  what gives it one (FullDebugMode, debug information); Record Stacks (OnRecordStacks) has the IDE give a report
+  without stacks its FullDebugMode, also from Go to Code on such a row and from the status line. Copy puts the rows
+  as text on the clipboard, Clear empties the view. A view made once (TSdView), docked by the IDE: its tool bar goes to its panel of
   the dock, the dock's commands to the end of its menu. }
 
 interface
@@ -29,6 +30,7 @@ type
   TLeaksView = class(TSdView)
     Bar: TToolBar;
     tbGoto: TToolButton;
+    tbStacks: TToolButton;
     tbSep1: TToolButton;
     tbExpand: TToolButton;
     tbCollapse: TToolButton;
@@ -38,12 +40,14 @@ type
     LeakList: TListView;
     Actions: TActionList;
     aLeakGoto: TAction;
+    aLeakStacks: TAction;
     aLeakExpand: TAction;
     aLeakCollapse: TAction;
     aLeakCopy: TAction;
     aLeakClear: TAction;
     LeakPopup: TPopupMenu;
     pmGoto: TMenuItem;
+    pmStacks: TMenuItem;
     pmCopy: TMenuItem;
     pmSep1: TMenuItem;
     pmExpand: TMenuItem;
@@ -61,6 +65,7 @@ type
     FTree: TSdTreeList;
     FOnOpen: TSdOpenEvent;
     FOnChanged: TNotifyEvent;
+    FOnRecordStacks: TNotifyEvent;
     function SelectedNode: TDbgLeakNode;
     procedure Changed;
   public
@@ -72,6 +77,8 @@ type
     procedure Clear;
     { the counts for the status line: blocks and modules ('' none) }
     function Summary: string;
+    { a report is shown, and none of them has the stacks of FullDebugMode }
+    function NeedsStacks: Boolean;
     { the rows shown for the test instance's state dump: each its name after a '>' per level, '=' and
       its count, size and place, '*' when chosen, then ';' }
     function DebugText: string;
@@ -79,6 +86,8 @@ type
     property OnOpen: TSdOpenEvent read FOnOpen write FOnOpen;
     { a report came or the reports went (AddReport, Clear - also its command): the IDE marks the view's tab }
     property OnChanged: TNotifyEvent read FOnChanged write FOnChanged;
+    { Record Stacks: the IDE gives the project FullDebugMode and runs it again (it asks first) }
+    property OnRecordStacks: TNotifyEvent read FOnRecordStacks write FOnRecordStacks;
   end;
 
 implementation
@@ -237,6 +246,11 @@ begin
   else Result := Result + Format(' leaked by %d modules', [FRoot.ChildCount]);
 end;
 
+function TLeaksView.NeedsStacks: Boolean;
+begin
+  Result := (FRoot.ChildCount > 0) and not LeakHasStacks(FRoot);
+end;
+
 function TLeaksView.DebugText: string;
 var
   I: Integer;
@@ -286,6 +300,7 @@ begin
   aLeakCollapse.Enabled := Any;
   aLeakCopy.Enabled := Any;
   aLeakClear.Enabled := Any;
+  aLeakStacks.Enabled := NeedsStacks and Assigned(FOnRecordStacks);
 end;
 
 procedure TLeaksView.Command(Sender: TObject);
@@ -300,7 +315,9 @@ begin
     N := SelectedNode;
     if N = nil then N := FRoot;
     F := N.FirstSourceFrame;
-    if F = nil then
+    if (F = nil) and not LeakHasStacks(N) and aLeakStacks.Enabled then
+      RunCommand(aLeakStacks)
+    else if F = nil then
       MessageBox(Handle, PChar(LeakNoCodeText(N)), 'Memory Leaks', MB_OK or MB_ICONERROR)
     else if Assigned(FOnOpen) then
       FOnOpen(Self, F.FileName, F.Line);
@@ -317,6 +334,10 @@ begin
       for I := 0 to FRoot.ChildCount - 1 do S := S + LeakText(FRoot[I]);
     end;
     Clipboard.AsText := S;
+  end
+  else if Sender = aLeakStacks then
+  begin
+    if Assigned(FOnRecordStacks) then FOnRecordStacks(Self);
   end
   else if Sender = aLeakClear then
     Clear;

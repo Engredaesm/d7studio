@@ -11,6 +11,40 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.2.0.0] - 2026-12-01
+
+### Added
+
+- **Help**: D7 Studio's own help, a WinHelp file in the style of Delphi 7's help. _Help ▸ D7 Studio Help_ opens it,
+  and F1 in a dialog, an Options page or a view opens its topic. Setup installs it into Delphi 7's Help folder.
+- **Test Explorer**: DUnit's tests in the IDE. The _Test Explorer_ view (_View ▸ Test Explorer_) lists the tests of the
+  project group as the sources declare them and runs them - all, the failed ones or those chosen -, with each test's
+  result, time and message and the line that failed; failures also go to a _Tests_ tab of Messages. _Run ▸ Run Tests_
+  (Ctrl+Alt+F9) runs them without changing the test program, _Run ▸ Debug Tests_ under the debugger, _Run ▸ Run Tests
+  with Coverage_ shows which lines of the code they ran, per file and routine and beside the code. The code editor
+  marks each test class and method with its last result; a click, or the editor's menu, runs, debugs or covers it.
+  _Run tests after a save_ (Environment Options ▸ Preferences) runs a test project's tests when one of its units is
+  saved. _File ▸ New ▸ Other_ has _Test Project_ and _Test Case_, a test unit for a class or a unit's routines. It uses
+  the DUnit on Delphi 7's library path.
+- **Debugger**: _Record Stacks_ in the Memory Leaks view. When a leak report has no allocation stacks, it puts the
+  `FastMM4` unit first in the program's uses clause under the define `FULLDEBUG`, adds the define to the project's
+  options and runs the program again - after asking. _Go to Code_ on such a report and a click on the view's status
+  line offer it too. A release build leaves FastMM4 out by dropping the define.
+
+### Changed
+
+- **Help**: the Help menu opens Delphi 7's own help for the language and what relates to it, each file on its own:
+  the Delphi Language Reference, Compiler Messages and Warnings, Compiler Options and Directives, the VCL Reference,
+  the Object and Component Reference and, under _Developer's Guide_, its five guides. _Delphi Help_ and _Delphi
+  Tools_ are gone: the IDE is described in D7 Studio's own help. F1 in the code editor looks the word at the cursor
+  up in those files and opens the first that has it. The help commands show no icon.
+
+### Fixed
+
+- **IDE**: the main menu bar no longer flickers when the mouse moves quickly across it with a menu open.
+- **Code editor**: adding a unit to a program's or a library's uses clause (_Find Unit_, the quick fix of an
+  undeclared name) puts it into the existing clause instead of adding a second `uses` that does not compile.
+
 ## [1.1.1.0] - 2026-11-30
 
 ### Added
@@ -930,7 +964,8 @@ The first release.
   its settings. It also installs Microsoft's WinHelp viewer, which shows Delphi 7's help on
   Windows 10 and 11.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.1.1.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.2.0.0...HEAD
+[1.2.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.1.1.0...v1.2.0.0
 [1.1.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.5...v1.1.1.0
 [1.1.0.5]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.4...v1.1.0.5
 [1.1.0.4]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.3...v1.1.0.4

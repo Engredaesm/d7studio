@@ -25,7 +25,7 @@ uses
 type
   TNewItemKind = (nkApplication, nkBatchFile, nkComponent, nkConsole, nkDataModule, nkDll, nkForm,
     nkFrame, nkPackage, nkText, nkThread, nkUnit, nkFormTemplate, nkProjectTemplate, nkProjectForm,
-    nkWizard);
+    nkWizard, nkTestProject, nkTestCase);
   { a form of the repository is copied into the project, inherited from, or used as it is }
   TNewItemMode = (nmCopy, nmInherit, nmUse);
 
@@ -88,7 +88,7 @@ uses
 const
   NewPage = 'New';
   WizardsPage = 'Wizards';
-  NewItems: array[0..11] of record N: string; K: TNewItemKind; I: TSdIcon end = (
+  NewItems: array[0..13] of record N: string; K: TNewItemKind; I: TSdIcon end = (
     (N: 'Application'; K: nkApplication; I: iiProject),
     (N: 'Batch File'; K: nkBatchFile; I: iiBatchFile),
     (N: 'Component'; K: nkComponent; I: iiNonVisual),
@@ -98,6 +98,8 @@ const
     (N: 'Form'; K: nkForm; I: iiForm),
     (N: 'Frame'; K: nkFrame; I: iiFrameTool),
     (N: 'Package'; K: nkPackage; I: iiPmPackage),
+    (N: 'Test Case'; K: nkTestCase; I: iiTestCase),
+    (N: 'Test Project'; K: nkTestProject; I: iiTestProject),
     (N: 'Text'; K: nkText; I: iiTextFile),
     (N: 'Thread Object'; K: nkThread; I: iiThread),
     (N: 'Unit'; K: nkUnit; I: iiUnit));

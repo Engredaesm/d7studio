@@ -939,19 +939,14 @@ function TSdBrowser.FindSym(const FileName: string; Line: Integer): TCIBrowseSym
   end;
 
 var
-  I: Integer;
   BU: TCIBrowseUnit;
 begin
   Result := nil;
   if FModel = nil then Exit;
-  for I := 0 to FModel.Units.Count - 1 do
-  begin
-    BU := TCIBrowseUnit(FModel.Units[I]);
-    if not SameText(BU.FileName, FileName) then Continue;
-    Result := Search(BU.Syms);
-    if (Result = nil) and (Line <= 1) then Result := BU.Sym;
-    Exit;
-  end;
+  BU := FModel.UnitOfFile(FileName);
+  if BU = nil then Exit;
+  Result := Search(BU.Syms);
+  if (Result = nil) and (Line <= 1) then Result := BU.Sym;
 end;
 
 function TSdBrowser.ShowSymbol(Sym: TCIBrowseSym): Boolean;

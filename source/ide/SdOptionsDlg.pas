@@ -27,13 +27,13 @@ interface
 
 uses
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, StdCtrls, ComCtrls, ExtCtrls,
-  SdProject;
+  SdProject, SdHelp;
 
 type
   { the sections of Tools | Options, and Project | Options }
   TOptionsSection = (osEnvironment, osEditor, osDebugger, osFormatter, osProject);
 
-  TOptionsDlg = class(TForm)
+  TOptionsDlg = class(TForm, ISdHelpKey)
     pnlTree: TPanel;
     PageTree: TTreeView;
     lnTree: TShape;
@@ -64,6 +64,8 @@ type
     procedure Choose(S: TOptionsSection; Page: Integer);
     procedure FocusSetting(S: TOptionsSection);
     procedure SaveSections;
+    { F1 (SdHelp): the page shown - its frame's class and its sheet's name }
+    function HelpKey: string;
   public
     { Section, Page: the page shown first - an index of the section's pages (SdDialogs'
       EnvOptionsPalettePage ...) }
@@ -617,6 +619,16 @@ begin
   finally
     if Other then UIFreezeRedraw(Self, False);
   end;
+end;
+
+function TOptionsDlg.HelpKey: string;
+var
+  P: TTabSheet;
+begin
+  Result := '';
+  if not FAnyShown or (FFrames[FShown] = nil) then Exit;
+  P := PagesOf(FFrames[FShown]).ActivePage;
+  if P <> nil then Result := FFrames[FShown].ClassName + '.' + P.Name;
 end;
 
 { the section of a node: a section's node, or a page's (Data: its sheet, owned by the frame) }

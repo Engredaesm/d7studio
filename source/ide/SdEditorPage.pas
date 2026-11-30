@@ -19,7 +19,7 @@ uses
   Windows, Messages, SysUtils, Classes, Controls, Forms, ExtCtrls, SdTabStrip,
   TypInfo, SdSciDefs, SdSciEdit, SdEncoding, SdCodeInsight, SdDocComment, SdUnused, SdInspect, SdCodeLens, SdSciPeek, SdFormSrc, SdCompletion, SdDesignHost, SdKeymaps,
   SdFormDesigner, SdDesignUndo, SdDiagram, SdFileNames, SdHints, SdDbgEval, SdPageBar, SdZoom, SdHistory,
-  SdHistoryFrame, SdRichView, SdUnitGraph, SdProfile;
+  SdHistoryFrame, SdRichView, SdUnitGraph, SdProfile, SdCoverage;
 
 const
   CM_SD_DESIGNSTEP = WM_APP + 120;    // a change of the designer is over: one undo step
@@ -140,6 +140,14 @@ type
     procedure UnitNames(Page: TEditorPage; const Prefix: string; List: TCIItemList); virtual;
     procedure UnitUsed(Page: TEditorPage; const UnitName: string; Pos: Integer); virtual;
     procedure ShowPlaces(Page: TEditorPage; Places: TList; const ScreenPt: TPoint; Routine: Integer); virtual;
+    { the Test Explorer's marks of the tests in the gutter (TEditorPage.ShowTestMarks): the menu of Page's mark at Line
+      (1-based) at ScreenPt, what that mark stands for as a tip ('' none), and the marks found again after the lines
+      moved (the defaults do nothing) }
+    procedure TestMarkMenu(Page: TEditorPage; Line: Integer; const ScreenPt: TPoint); virtual;
+    function TestMarkNote(Page: TEditorPage; Line: Integer): string; virtual;
+    procedure TestMarksWanted; virtual;
+    { Page was saved (the default does nothing) }
+    procedure PageSaved(Page: TEditorPage); virtual;
   end;
 
   TPageBridge = class(TSdSourceBridge)
@@ -308,6 +316,8 @@ type
     FOverrideVersion: Integer;         // the override markers: the text they were found in (-1: none) ...
     FOverrideGen: Integer;             // ... the texts of every page then (ErrorInsightGen)
     FOverridesShown: Boolean;          // ... some are shown
+    FCoverageGen: Integer;             // the Test Explorer's coverage shown: its run (ShowCoverage)
+    FStaleCoverage: Integer;           // ... the run whose coverage went with an edit (0: none)
     FPeek: TSciPeek;                   // Peek Definition: the definition shown under a line of the code (nil: none)
     FPeekPage: TEditorPage;            // ... the page of its file when that is another one (nil: this file's)
     FPeekOpened: Boolean;              // ... that page was opened for it, not shown since
@@ -693,6 +703,14 @@ type
     { a profile's heat of this file's lines in the code editor (Profiler heat colour): each sampled line's share at
       its end, a strip in the gutter by its level (P nil: none). It goes when the text changes }
     procedure ShowProfileHeat(P: TSdProfile);
+    { the Test Explorer's: the marks of the tests in the gutter - Images[K] (indexes of the IDE's icons) at line
+      Lines[K] (1-based); they go when lines are added or removed, and the IDE is asked for them again -, and the
+      coverage of this file of the run Gen (C nil: none), which goes when the text changes and does not come back:
+      only a later run's (another Gen) is shown }
+    procedure ShowTestMarks(const Lines, Images: array of Integer; Count: Integer);
+    procedure ShowCoverage(C: TSdFileCoverage; Gen: Integer);
+    { the tests' marks as <line>:<image index>; (1-based), for the state dump }
+    function TestMarksDump: string;
     { the override markers as <line>: <what it stands for>; (1-based), for the state dump }
     function OverrideMarksDump: string;
     { the quick fixes' light bulb (MK_QUICKFIX) on the caret's line while it has an error that may have
@@ -1120,6 +1138,23 @@ begin
 end;
 
 procedure TIDEServices.OverrideMenu(Page: TEditorPage; Line: Integer; const ScreenPt: TPoint);
+begin
+end;
+
+procedure TIDEServices.TestMarkMenu(Page: TEditorPage; Line: Integer; const ScreenPt: TPoint);
+begin
+end;
+
+function TIDEServices.TestMarkNote(Page: TEditorPage; Line: Integer): string;
+begin
+  Result := '';
+end;
+
+procedure TIDEServices.TestMarksWanted;
+begin
+end;
+
+procedure TIDEServices.PageSaved(Page: TEditorPage);
 begin
 end;
 
@@ -2619,6 +2654,7 @@ begin
   end;
   HistoryEndMoment;
   if IDE <> nil then IDE.PageChanged(Self);
+  if Result and (IDE <> nil) then IDE.PageSaved(Self);
 end;
 
 { The page under another name, nothing written (Delphi 7's IOTAModule.FileName): the unit's name in
@@ -3891,6 +3927,8 @@ var
   None: array of Integer;
   NoText: array of string;
 begin
+  None := nil;
+  NoText := nil;
   FEditor.ShowParamNames(-1, 0, None, NoText, 0);
 end;
 
@@ -4022,6 +4060,7 @@ var
   None, Starts, Lens: array of Integer;
   I: Integer;
 begin
+  None := nil;
   if FUnused <> nil then
     FEditor.ShowUnused(FUnused.FadeStarts, FUnused.FadeLens, FUnused.FadeHints, FUnused.FadeCount)
   else
@@ -4374,6 +4413,39 @@ begin
   FEditor.ShowHeat(Lines, Texts, Levels, Length(L));
 end;
 
+procedure TEditorPage.ShowTestMarks(const Lines, Images: array of Integer; Count: Integer);
+var
+  L: array of Integer;
+  I: Integer;
+begin
+  SetLength(L, Count);
+  for I := 0 to Count - 1 do L[I] := Lines[I] - 1;
+  FEditor.ShowLineIcons(L, Images, Count);
+end;
+
+function TEditorPage.TestMarksDump: string;
+var
+  L: Integer;
+begin
+  Result := '';
+  for L := 0 to FEditor.LineCount - 1 do
+    if FEditor.LineIconAt(L) >= 0 then Result := Result + Format('%d:%d;', [L + 1, FEditor.LineIconAt(L)]);
+end;
+
+procedure TEditorPage.ShowCoverage(C: TSdFileCoverage; Gen: Integer);
+var
+  Lines: array of Integer;
+  I, N: Integer;
+begin
+  if (C <> nil) and (Gen = FStaleCoverage) then C := nil;
+  if C <> nil then FCoverageGen := Gen;
+  if C = nil then N := 0 else N := Length(C.LineNos);
+  SetLength(Lines, N);
+  for I := 0 to N - 1 do Lines[I] := C.LineNos[I] - 1;
+  if C = nil then FEditor.ShowCoverage(Lines, [False], 0)
+  else FEditor.ShowCoverage(Lines, C.LineRun, N);
+end;
+
 procedure TEditorPage.ClearDebugValues;
 var
   NoLines: array of Integer;
@@ -4382,6 +4454,9 @@ var
 begin
   if not FValuesShown then Exit;
   FValuesShown := False;
+  NoLines := nil;
+  NoTexts := nil;
+  NoChanges := nil;
   FEditor.ShowLineValues(NoLines, NoTexts, NoChanges, 0);
 end;
 
@@ -4520,6 +4595,17 @@ begin
   { the values of a stop and a profile's heat were for the text as it was }
   if FValuesShown then ClearDebugValues;
   if FEditor.HeatShown then ShowProfileHeat(nil);
+  if FEditor.CoverageShown then
+  begin
+    FStaleCoverage := FCoverageGen;
+    ShowCoverage(nil, 0);
+  end;
+  { the tests' marks were for the lines as they were: found again }
+  if (LinesAdded <> 0) and FEditor.LineIconsShown then
+  begin
+    ShowTestMarks([0], [0], 0);
+    if IDE <> nil then IDE.TestMarksWanted;
+  end;
   Inc(ErrorInsightGen);
   NamesChanged;
   ErrorsChanged;
@@ -4851,6 +4937,9 @@ begin
     IDE.QuickFixMenu(Self, FEditor.ScreenPointBelow(FEditor.PosFromLine(Line)))
   else if (Margin = MARGIN_SYMBOLS) and (FEditor.MarkerGet(Line) and (1 shl MK_OVERRIDE) <> 0) then
     IDE.OverrideMenu(Self, Line + 1, FEditor.ScreenPointBelow(FEditor.PosFromLine(Line)))
+  else if (Margin = MARGIN_SYMBOLS) and (FEditor.LineIconAt(Line) >= 0) and
+    (FEditor.MarkerGet(Line) and MK_SYMBOL_MASK = 0) then
+    IDE.TestMarkMenu(Self, Line + 1, FEditor.ScreenPointBelow(FEditor.PosFromLine(Line)))
   else if Margin in [MARGIN_NUMBERS, MARGIN_SYMBOLS] then
     IDE.ToggleBreakpoint(Self, Line + 1);
 end;
@@ -4959,11 +5048,12 @@ begin
     CodeTip.ShowLines(Lines, R, FEditor, Ground);
     Exit;
   end;
-  { the gutter's override marker: what it stands for, beside it }
+  { the gutter's override marker or a test's mark: what it stands for, beside it }
   if (Position < 0) and (CodeTip <> nil) and (FEditor.MarginAt(X) = MARGIN_SYMBOLS) then
   begin
     K := FEditor.LineFromPos(FEditor.Sci(SCI_POSITIONFROMPOINT, X, Y));
     Hint := OverrideNoteAt(K);
+    if (Hint = '') and (FEditor.LineIconAt(K) >= 0) and (IDE <> nil) then Hint := IDE.TestMarkNote(Self, K + 1);
     if Hint <> '' then
     begin
       HideTips(False);

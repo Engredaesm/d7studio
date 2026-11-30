@@ -85,6 +85,9 @@ function DprAddCreateForm(var Source: string; const FormClassName, FormVarName: 
 function DprRemoveCreateForm(var Source: string; const FormVarName: string): Boolean;
 function DprRenameCreateForm(var Source: string; const OldClass, OldVar, NewClass, NewVar: string): Boolean;
 function DprSetProgramName(var Source: string; const NewName: string): Boolean;
+{ the statements of a program's main block replaced by Statements (one line, indented as Delphi writes them);
+  False when the source has no main block }
+function DprSetMainBlock(var Source: string; const Statements: string): Boolean;
 { "Application.<Prop> := '...';" of the main block (Project Options | Application: Title,
   HelpFile): its value, '' when there is none; setting '' removes the statement, a new one goes
   after "Application.Initialize;" }
@@ -2350,6 +2353,22 @@ begin
       end;
     end;
     I := RT.NextCode(I);
+  end;
+end;
+
+function DprSetMainBlock(var Source: string; const Statements: string): Boolean;
+var
+  U: TUnitInfo;
+begin
+  Result := False;
+  try
+    U := ParsedView(Source);
+    if not U.IsProgram or (U.MainBegin <= 0) or (U.FinalEndOfs <= U.MainBegin) then Exit;
+    Source := Copy(Source, 1, U.MainBegin) + 'begin'#13#10'  ' + Statements + #13#10 +
+      Copy(Source, U.FinalEndOfs + 1, MaxInt);
+    Result := True;
+  except
+    Result := False;
   end;
 end;
 

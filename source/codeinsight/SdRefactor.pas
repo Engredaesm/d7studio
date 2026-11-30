@@ -150,6 +150,11 @@ function FindUnitTarget(CI: TCodeInsight; const FileName, Source: string; Pos: I
 { UnitName into the uses clause of the interface, or of the implementation (InImpl) }
 function PlanAddUses(R: TRefactoring; CI: TCodeInsight; const FileName, Source, UnitName: string;
   InImpl: Boolean; out Error: string): Boolean;
+{ UnitName first in the uses clause of a program or a library, compiled only while Define is defined (an IFDEF
+  around it; a clause of its own, all of it under the define, when there is none): True with no change when the
+  uses clause has it already; False with Error when the source is no program, or ShareMem must stay first }
+function PlanFirstUses(R: TRefactoring; CI: TCodeInsight; const FileName, Source, UnitName, Define: string;
+  out Error: string): Boolean;
 
 { Extract Resource String: the string at Pos (its literal as written, a name for it) }
 function ResStringTarget(CI: TCodeInsight; const FileName, Source: string; Pos: Integer;
@@ -2015,6 +2020,92 @@ begin
   end;
 end;
 
+{ the offset just after a program's heading - its first ";" -, 0 when it has none }
+function HeadingEnd(RT: TRawToks): Integer;
+var
+  K: Integer;
+begin
+  K := 0;
+  while (K < RT.N) and not RT.IsSy(K, sySemicolon) do Inc(K);
+  if K < RT.N then Result := RT.T[K].Start + 1 else Result := 0;
+end;
+
+{ a uses clause of the text names Name - its raw tokens: a clause under a directive that is not active too }
+function UsesNamed(RT: TRawToks; const Name: string): Boolean;
+var
+  K: Integer;
+  InUses: Boolean;
+begin
+  Result := False;
+  InUses := False;
+  for K := 0 to RT.N - 1 do
+    if RT.IsKw(K, kwUses) then InUses := True
+    else if InUses and RT.IsSy(K, sySemicolon) then InUses := False
+    else if InUses and RT.IsId(K, Name) then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+function PlanFirstUses(R: TRefactoring; CI: TCodeInsight; const FileName, Source, UnitName, Define: string;
+  out Error: string): Boolean;
+var
+  U: TUnitInfo;
+  RT: TRawToks;
+  P: Integer;
+  EOL, Cond: string;
+begin
+  Result := False;
+  Error := '';
+  R.SetSource(FileName, Source);
+  U := ParseText(CI, FileName, Source);
+  RT := TRawToks.Create(Source, False);
+  try
+    { the parser takes a package for a program too }
+    if not U.IsProgram or RT.IsId(0, 'package') then
+    begin
+      Error := Format('%s is no program or library', [ExtractFileName(FileName)]);
+      Exit;
+    end;
+    { named already, an IFDEF that is not active (not in the parsed uses) included }
+    Result := True;
+    if UsesNamed(RT, UnitName) then Exit;
+    Result := False;
+    { a program's uses clause is kept as its implementation's }
+    if (U.ImplUses.Count > 0) and SameText(U.ImplUses[0], 'ShareMem') then
+    begin
+      Error := Format('ShareMem comes first in the uses clause of %s, and %s would have to come before it: the ' +
+        'program shares its memory manager through borlndmm.dll, which %s would replace', [ExtractFileName(FileName),
+        UnitName, UnitName]);
+      Exit;
+    end;
+    R.Title := Format('Add %s to the uses clause under %s', [UnitName, Define]);
+    EOL := DetectEOL(Source);
+    Cond := '{$IFDEF ' + Define + '}';
+    if U.ImplUsesStart > 0 then
+    begin
+      { after "uses": on a line of its own when the clause goes on below it }
+      P := U.ImplUsesStart + Length('uses');
+      if (P < Length(Source)) and (Source[P + 1] in [#13, #10]) then
+        Result := R.AddEdit(FileName, P, 0, EOL + '  ' + Cond + ' ' + UnitName + ', {$ENDIF}') <> nil
+      else
+        Result := R.AddEdit(FileName, P, 0, ' ' + Cond + ' ' + UnitName + ', {$ENDIF}') <> nil;
+    end
+    else
+    begin
+      P := HeadingEnd(RT);
+      if P > 0 then
+        Result := R.AddEdit(FileName, P, 0, EOL + EOL + Cond + EOL + 'uses' + EOL + '  ' + UnitName + ';' + EOL +
+          '{$ENDIF}') <> nil;
+    end;
+    if not Result then Error := 'Could not find where to add the uses clause';
+  finally
+    RT.Free;
+    U.Free;
+  end;
+end;
+
 function AddUsesNames(R: TRefactoring; const FileName, Src: string; RT: TRawToks; U: TUnitInfo; Names: TStrings;
   InImpl: Boolean): Boolean;
 var
@@ -2050,7 +2141,8 @@ begin
   Result := False;
   if Names.Count = 0 then Exit;
   EOL := DetectEOL(Src);
-  if U.IsProgram then InImpl := False;
+  { a program's one uses clause is kept as its implementation's (it has no interface) }
+  if U.IsProgram then InImpl := True;
   if InImpl then P := U.ImplUsesEnd else P := U.IntfUsesEnd;
   if P > 0 then
   begin
@@ -2061,10 +2153,8 @@ begin
   { a clause of its own: after the section's word, or after a program's heading }
   if U.IsProgram then
   begin
-    K := 0;
-    while (K < RT.N) and not RT.IsSy(K, sySemicolon) do Inc(K);
-    if K >= RT.N then Exit;
-    P := RT.T[K].Start + 1;
+    P := HeadingEnd(RT);
+    if P = 0 then Exit;
   end
   else
   begin

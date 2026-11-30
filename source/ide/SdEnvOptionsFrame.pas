@@ -45,6 +45,7 @@ type
     cbAutoCloseProgress: TCheckBox;
     cbWarnPackageRebuild: TCheckBox;
     cbMinimizeOnRun: TCheckBox;
+    cbRunTestsOnSave: TCheckBox;
     gbUserInterface: TGroupBox;
     lblUIFont: TLabel;
     cbUIFont: TComboBox;
@@ -421,6 +422,7 @@ begin
   ShowProgressClick(nil);
   cbWarnPackageRebuild.Checked := E.WarnPackageRebuild;
   cbMinimizeOnRun.Checked := E.MinimizeOnRun;
+  cbRunTestsOnSave.Checked := E.RunTestsOnSave;
   LoadFontChoice(cbUIFont, cbUIFontSize, 'FontName', 'FontSize');
   LoadFontChoice(cbFixedFont, cbFixedFontSize, UIFixedFontNameKey, UIFixedFontSizeKey);
   cbZoomKey.ItemIndex := Ord(WheelZoomKeyOf(Settings.ReadString('UI', 'ZoomKey', '')));
@@ -548,6 +550,7 @@ begin
   E.AutoCloseCompilerProgress := cbAutoCloseProgress.Checked;
   E.WarnPackageRebuild := cbWarnPackageRebuild.Checked;
   E.MinimizeOnRun := cbMinimizeOnRun.Checked;
+  E.RunTestsOnSave := cbRunTestsOnSave.Checked;
   SaveFontChoice(cbUIFont, cbUIFontSize, 'FontName', 'FontSize');
   SaveFontChoice(cbFixedFont, cbFixedFontSize, UIFixedFontNameKey, UIFixedFontSizeKey);
   if cbZoomKey.ItemIndex >= 0 then

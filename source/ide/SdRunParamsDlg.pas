@@ -92,11 +92,13 @@ var
 
 { the environment block of the project's program ('' = the IDE's own environment) }
 function ProjectEnvironment(Project: TSdProject): string;
+{ ... with the variable Name = Value: always a block - the IDE's own variables when the project has none of its own }
+function ProjectEnvironmentWith(Project: TSdProject; const Name, Value: string): string;
 
 implementation
 
 uses
-  SdUI, SdEnvOptions, SdDialogs;
+  Windows, SdUI, SdEnvOptions, SdDialogs;
 
 {$R *.dfm}
 
@@ -155,20 +157,34 @@ const
     (Name: 'cbIncludeSystem'; Section: ThemeSection; Key: 'IncludeSystemVars'; Default: 1)
   );
 
-function ProjectEnvironment(Project: TSdProject): string;
+{ the variables of the project's program into L, Name=Value each; False when it has no environment of its own - L is
+  then the IDE's process environment, which a program started without one gets }
+function ProjectVariables(Project: TSdProject; L: TStrings): Boolean;
 var
-  L, Over: TStringList;
+  Over: TStringList;
   I, K: Integer;
+  P, Block: PChar;
 begin
-  Result := '';
-  if (Project = nil) or (Project.Dof = nil) then
-    Exit;
   Over := TStringList.Create;
-  L := TStringList.Create;
   try
-    Project.Dof.ReadSectionValues(EnvSection, Over);
-    if (Over.Count = 0) and (Project.OptInt(ThemeSection, 'IncludeSystemVars', 1) <> 0) then
+    if (Project <> nil) and (Project.Dof <> nil) then Project.Dof.ReadSectionValues(EnvSection, Over);
+    Result := (Project <> nil) and (Project.Dof <> nil) and
+      ((Over.Count > 0) or (Project.OptInt(ThemeSection, 'IncludeSystemVars', 1) = 0));
+    if not Result then
+    begin
+      Block := GetEnvironmentStrings;
+      try
+        P := Block;
+        while P^ <> #0 do
+        begin
+          L.Add(P);
+          Inc(P, StrLen(P) + 1);
+        end;
+      finally
+        FreeEnvironmentStrings(Block);
+      end;
       Exit;
+    end;
     { the IDE's variables (with its own overrides), unless they are left out }
     if Project.OptInt(ThemeSection, 'IncludeSystemVars', 1) <> 0 then
       GetSystemVariables(L);
@@ -189,12 +205,44 @@ begin
       else
         L.Add(Over[I]);
     end;
-    for I := 0 to L.Count - 1 do
-      Result := Result + L[I] + #0;
-    Result := Result + #0;
+  finally
+    Over.Free;
+  end;
+end;
+
+{ L as an environment block }
+function EnvironmentBlock(L: TStrings): string;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to L.Count - 1 do Result := Result + L[I] + #0;
+  Result := Result + #0;
+end;
+
+function ProjectEnvironment(Project: TSdProject): string;
+var
+  L: TStringList;
+begin
+  L := TStringList.Create;
+  try
+    if ProjectVariables(Project, L) then Result := EnvironmentBlock(L) else Result := '';
   finally
     L.Free;
-    Over.Free;
+  end;
+end;
+
+function ProjectEnvironmentWith(Project: TSdProject; const Name, Value: string): string;
+var
+  L: TStringList;
+begin
+  L := TStringList.Create;
+  try
+    ProjectVariables(Project, L);
+    L.Values[Name] := Value;
+    Result := EnvironmentBlock(L);
+  finally
+    L.Free;
   end;
 end;
 

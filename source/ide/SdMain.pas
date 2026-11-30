@@ -28,7 +28,7 @@ uses
   SdCustomizeDlg, SdKeymaps, SdCpuView, SdDebugInspector, SdWatchViewFrame, SdTodo, SdAddTodoDlg, SdNewCompDlg, SdPackageViewFrame,
   SdPackageAddDlg, SdNavHistory, SdOptionsDlg, SdOtaCore, SdMessageView, SdResourceViewFrame, SdResources,
   SdResImage, SdResPage, SdOtaPalette, SdOtaViews, SdOtaToDo, SdNavBar, SdPageBar, SdZoom, SdHistory,
-  SdHistoryFrame, SdUpdate, SdRefactor, SdRefactorGen, SdRefactorClean, SdRefactorMove, SdRefactorView, SdMetrics, SdMetricsView, SdProfile, SdProfSampler, SdProfilerView, SdDbgLeaks, SdLeaksView, SdCallHierarchyFrame, SdTypeHierarchyFrame, SdTypeHierarchy,
+  SdHistoryFrame, SdUpdate, SdRefactor, SdRefactorGen, SdRefactorClean, SdRefactorMove, SdRefactorView, SdMetrics, SdMetricsView, SdProfile, SdProfSampler, SdProfilerView, SdTests, SdTestView, SdNewTestDlg, SdCoverage, SdDbgLeaks, SdLeaksView, SdCallHierarchyFrame, SdTypeHierarchyFrame, SdTypeHierarchy,
   SdRefactorDlg, SdRefactorListDlg, SdChangeParamsDlg, SdMacros, SdMacrosView, SdBookmarksView, SdMacroPlayDlg, SdFileExplorer, SdRichView, SdInsight, SdCodeLens, SdUnitIndex, SdQuickFix,
   SdUnitGraph, SdDiagram, SdCaptionBox;
 
@@ -41,13 +41,14 @@ const
   WM_SDCLOSEBESIDE = WM_APP + 90;      // the editor of a package open beside the group was closed: the package closes (WMCloseBeside)
   WM_SDSWAPFORM = WM_APP + 91;         // an expert's View as Text / View as Form of a page, posted (WMSwapForm)
   WM_SDBROWSERREBUILD = WM_APP + 92;   // a unit of the active project was saved: the Browser made again (WMBrowserRebuild)
+  WM_SDTESTNEXT = WM_APP + 97;        // a test host's run ended: it is freed, the next run waiting starts (WMTestNext)
   WM_SDSHOWUPDATE = WM_APP + 93;       // a check for updates found a newer release: its dialog, out of the idle handler (WMShowUpdate)
 
 type
   TMainForm = class;
 
   { the projects of one file that New makes (TMainForm.NewProjectOfKind) }
-  TNewProjectKind = (npConsole, npPackage, npDll);
+  TNewProjectKind = (npConsole, npPackage, npDll, npTests);
 
   { how a project opens (TMainForm.OpenProject): a group of its own - the group before is closed
     (an expert's OpenProject with NewProjGroup True) -, into the open group, which keeps its
@@ -129,6 +130,10 @@ type
     function UnitGraph(const FileName: string; out Focus: TUnitNode): TUnitGraph; override;
     function DiagramForeignUnits: Boolean; override;
     procedure OverrideMenu(Page: TEditorPage; Line: Integer; const ScreenPt: TPoint); override;
+    procedure TestMarkMenu(Page: TEditorPage; Line: Integer; const ScreenPt: TPoint); override;
+    function TestMarkNote(Page: TEditorPage; Line: Integer): string; override;
+    procedure TestMarksWanted; override;
+    procedure PageSaved(Page: TEditorPage); override;
     function PeekPage(const FileName: string; out Opened: Boolean): TEditorPage; override;
     procedure ClosePeeked(Page: TEditorPage); override;
     procedure UnitNames(Page: TEditorPage; const Prefix: string; List: TCIItemList); override;
@@ -476,6 +481,16 @@ type
     HelpVclRefCommand: TAction;
     HelpDelphiToolsCommand: TAction;
     HelpWinSDKCommand: TAction;
+    aStudioHelp: TAction;
+    aHelpLanguage: TAction;
+    aHelpCompilerMsgs: TAction;
+    aHelpCompilerOpts: TAction;
+    aHelpObjectRef: TAction;
+    aHelpProgramming: TAction;
+    aHelpDatabase: TAction;
+    aHelpInternet: TAction;
+    aHelpComponents: TAction;
+    aHelpCOM: TAction;
     aProcess: TAction;
     AppEvents: TApplicationEvents;
     ReopenActions: TActionList;
@@ -737,8 +752,23 @@ type
     miPreviousTab: TMenuItem;
     miTabsLine: TMenuItem;
     HelpMenu: TMenuItem;
+    miStudioHelp: TMenuItem;
+    miStudioHelpSeparator: TMenuItem;
     HelpContentsItem: TMenuItem;
     HelpDelphiToolsItem: TMenuItem;
+    miHelpLanguage: TMenuItem;
+    miHelpCompilerMsgs: TMenuItem;
+    miHelpCompilerOpts: TMenuItem;
+    miHelpRefSeparator: TMenuItem;
+    HelpVclRefItem: TMenuItem;
+    miHelpObjectRef: TMenuItem;
+    miHelpGuides: TMenuItem;
+    miHelpProgramming: TMenuItem;
+    miHelpDatabase: TMenuItem;
+    miHelpInternet: TMenuItem;
+    miHelpComponents: TMenuItem;
+    miHelpCOM: TMenuItem;
+    miWinSDKSeparator: TMenuItem;
     HelpWinSDKItem: TMenuItem;
     HelpProgGuideSeparater: TMenuItem;
     HelpAboutSeparator: TMenuItem;
@@ -1150,8 +1180,33 @@ type
     pmLog5: TMenuItem;
     StructTimer: TTimer;
     UnitIndexTimer: TTimer;
+    TestTimer: TTimer;
+    aViewTestExplorer: TAction;
+    aRunTests: TAction;
+    aDebugTests: TAction;
+    aRunTestsCoverage: TAction;
+    aRunTest: TAction;
+    aDebugTest: TAction;
+    aCoverTest: TAction;
+    miViewTestExplorer: TMenuItem;
+    miRunTests: TMenuItem;
+    miDebugTests: TMenuItem;
+    miRunTestsCoverage: TMenuItem;
+    miRunTestsSep: TMenuItem;
+    pmEdRunTest: TMenuItem;
+    pmEdDebugTest: TMenuItem;
+    pmEdCoverTest: TMenuItem;
+    pmEdTestSep: TMenuItem;
+    TestMarkPopup: TPopupMenu;
+    pmTmRun: TMenuItem;
+    pmTmDebug: TMenuItem;
+    pmTmCover: TMenuItem;
     procedure FormCreate(Sender: TObject);
     procedure UnitIndexTimerTick(Sender: TObject);
+    procedure TestTimerTick(Sender: TObject);
+    { Run | Run Tests, Debug Tests, Run Tests with Coverage; the code editor's Run Test, Debug Test, Run Test with
+      Coverage; View | Test Explorer }
+    procedure ActTests(Sender: TObject);
     procedure TabsChange(Sender: TObject);
     procedure TabsMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure TabsClose(Sender: TObject; Index: Integer);
@@ -1403,6 +1458,21 @@ type
     FSampler: TSdSampler;            // ... the run being profiled (nil: none)
     FProfProcess: THandle;           // ... its program
     FProfProject: string;            // ... its project
+    FTestModel: TSdTestModel;        // the Test Explorer: the group's DUnit tests (SdTests)
+    FTestView: TTestExplorerView;    // ... its view (SdTestView)
+    FTestPanel: TSdDockPanel;        // ... the view's of the dock
+    FTestRun: TSdTestRun;            // ... the run of a test host (nil: none)
+    FTestJobs: TList;                // ... the runs waiting for it (TTestJob)
+    FTestProcess: THandle;           // ... its program run without the debugger (0: none)
+    FTestCover: TSdCoverage;         // ... its program run with coverage (nil: none)
+    FTestHostDir: string;            // ... while its test host is compiled: the host's folder (CompileNow)
+    FTestMsgGroup: Integer;          // ... the Tests group of Messages (-1: none yet)
+    FTestMessages: TList;            // ... its lines' places (TCompilerMessage, owned)
+    FTestsStale: Boolean;            // ... the sources changed: the tests are found again when no run goes on
+    FTestKnown: TStringList;         // ... the group's units: where a failure's source is looked for
+    FTestsOnSave: TStringList;       // ... the test projects whose tests run after the tests are found again (a save)
+    FTestStarting: Boolean;          // ... a run's test host compiles: its nodes must stay (no discovery)
+    FTestAsked: TStringList;         // ... the files of pages that asked for a discovery (once until they are saved)
     FProfDirProject: string;         // the project the view's ProfileDir is of
     FRefFiles: TStringList;          // while a refactoring is planned: the files it reaches (RefactorFiles) ...
     FRefSources: TStringList;        // ... the texts of those that are not open, as the editor reads them (CIGetSource)
@@ -1484,6 +1554,12 @@ type
     function AskProjectFile(Groups: Boolean; out FileName: string): Boolean;
     procedure NewApplication(const FileName: string);
     procedure NewProjectOfKind(Kind: TNewProjectKind);
+    procedure NewTestCase;
+    procedure TestMembers(const FileName: string; Classes: TStrings);
+    procedure TestedUnits(Files: TStrings);
+    procedure TestPageSaved(Page: TEditorPage);
+    procedure TestClearMessages;
+    function TestHostExe(P: TSdProject): string;
     function RunTarget(var Exe: string): Boolean;
     function InstalledPackage(P: TSdProject): TPackageEntry;
     function InstallPackageProject(P: TSdProject): Boolean;
@@ -1695,7 +1771,8 @@ type
     procedure MetricsRun(Sender: TObject; UnitOnly: Boolean);
     procedure MetricsProgress(Done, Total: Integer; const UnitName: string; var Cancel: Boolean);
     procedure MetricsOptions(Sender: TObject);
-    function StartProgram(const Exe: string; out Process: THandle): Boolean;
+    function StartProgram(P: TSdProject; const Exe: string; out Process: THandle; const Env: string = '';
+      Hidden: Boolean = False; const Dir: string = ''): Boolean;
     procedure ProfileRun(Sender: TObject);
     procedure ProfileStop(Sender: TObject);
     procedure ProfileSnapshot(Sender: TObject);
@@ -1704,6 +1781,27 @@ type
     procedure ProfileFinish;
     procedure ProfileShow(P: TSdProfile);
     procedure ApplyProfileHeat(Page: TEditorPage);
+    { the Test Explorer (SdTests, SdTestView, SdCoverage) }
+    procedure TestsWanted;
+    function RefreshTests: Boolean;
+    procedure TestRefresh(Sender: TObject);
+    procedure TestViewRun(Sender: TObject; Kind: TSdTestRunKind; Nodes: TList);
+    procedure TestQueue(Kind: TSdTestRunKind; Nodes: TList; const ProjectFile: string);
+    procedure TestStartNext;
+    function TestStart(Prj: TSdProject; Kind: TSdTestRunKind; Nodes: TList): Boolean;
+    procedure TestStop(Sender: TObject);
+    procedure TestChanged(Sender: TObject);
+    procedure TestFinished(Sender: TObject);
+    procedure TestCoverEnded(Sender: TObject);
+    procedure TestCoverageChanged(Sender: TObject);
+    procedure TestGoto(Sender: TObject; Node: TSdTestNode; Failure: Boolean);
+    procedure TestMessagesDblClick(Sender: TObject);
+    procedure TestsAtCaret(Nodes: TList);
+    procedure ApplyTestMarks(Page: TEditorPage);
+    procedure TestMarkClick(Page: TEditorPage; Line: Integer; const P: TPoint);
+    function TestMarkNote(Page: TEditorPage; Line: Integer): string;
+    procedure MakeTestHost(var Src: string);
+    procedure WMTestNext(var Message: TMessage); message WM_SDTESTNEXT;
     procedure BrowserGoto(Sender: TObject; const FileName: string; Line, Col: Integer);
     function AlignActionKind(A: TObject; out Kind: TAlignKind; out Need: Integer): Boolean;
     procedure OpenFileAtCursor;
@@ -1794,6 +1892,9 @@ type
     procedure ShowDesktopName(const Name: string);
     function ExpandTransferMacros(const S: string): string;
     procedure OpenHelpFile(const FileName: string; const Keyword: string = '');
+    function StudioHelp(Command: UINT; Data: DWORD; const Macro: WideString = ''): Boolean;
+    function ContextHelp(Wnd: HWND): Boolean;
+    procedure TopicSearch(const Word: string);
     procedure CloseHelp;
     { pages: the file area's - the files' (TEditorPage: FPages, Pages[]) and the resources'
       (TSdResPage); FDocs holds both in the order of their tabs, a "page" below is either }
@@ -1997,6 +2098,7 @@ type
     procedure DebugRunning(Sender: TObject);
     procedure DebugLeaks(Sender: TObject; Report: TDbgLeakNode);
     procedure LeaksChanged(Sender: TObject);
+    procedure LeaksRecordStacks(Sender: TObject);
     procedure DebugStateChange(Sender: TObject);
     procedure StopDebugNow;
     procedure RunStateChanged(Running, Active: Boolean);
@@ -2059,6 +2161,7 @@ type
     procedure ShowBrowsedSymbol(const Item: TCIItem);
     procedure BrowseSymbolAtCursor;
     procedure ViewHelp;
+    procedure PropertyHelp(FromInspector: Boolean);
     procedure SaveLinesAs(const Title: string; Lines: TStrings);
     procedure DockPanelShow(Sender: TObject; Panel: TSdDockPanel);
     procedure LoadPackageEditors(D: TCustomIniFile);
@@ -2144,9 +2247,14 @@ uses
   SdPrintDlg, SdPasLex, SdWatchEditDlg, TypInfo, FileCtrl, CommCtrl, PropertyCategories,
   SdFormatter, SdFormatterOptions, SdPEHeader, ToolsAPI, SdOtaModules, SdOtaServices,
   SdOtaDesktop, SdOtaCodeInsight, SdOtaEditWindow, SdDesignMenus, SdHints, Dialogs, SdUpdateDlg,
-  SdImportDlg, SdRichDoc;
+  SdImportDlg, SdRichDoc, SdHelp;
 
 {$R *.dfm}
+
+var
+  { the last help request - file, command, topic or keyword -, which the test command lasthelp
+    writes: the cloaked test instance shows no help (OpenHelpFile, StudioHelp) }
+  LastHelpRequest: string;
 
 const
   AppTitle = 'D7 Studio';
@@ -3363,6 +3471,26 @@ begin
   FMain.ShowOverrideMenu(Page, Line, ScreenPt);
 end;
 
+procedure TMainServices.TestMarkMenu(Page: TEditorPage; Line: Integer; const ScreenPt: TPoint);
+begin
+  FMain.TestMarkClick(Page, Line, ScreenPt);
+end;
+
+function TMainServices.TestMarkNote(Page: TEditorPage; Line: Integer): string;
+begin
+  Result := FMain.TestMarkNote(Page, Line);
+end;
+
+procedure TMainServices.TestMarksWanted;
+begin
+  FMain.TestsWanted;
+end;
+
+procedure TMainServices.PageSaved(Page: TEditorPage);
+begin
+  FMain.TestPageSaved(Page);
+end;
+
 { a file's page for Peek Definition: the open one, else one opened without being shown (its tab comes) }
 function TMainServices.PeekPage(const FileName: string; out Opened: Boolean): TEditorPage;
 begin
@@ -4083,15 +4211,41 @@ begin
   FProfPanel.PopupMenu := FProfView.ProfPopup;
   FProfPanel.ShowStatus := True;
   FDock.HidePanel(FProfPanel);
+  { the Test Explorer: the group's DUnit tests, the runs of their test hosts, a run's coverage - a tab of the Project
+    Manager's group }
+  FTestModel := TSdTestModel.Create;
+  FTestJobs := TList.Create;
+  FTestMessages := TList.Create;
+  FTestKnown := TStringList.Create;
+  FTestsOnSave := TStringList.Create;
+  FTestAsked := TStringList.Create;
+  FTestMsgGroup := -1;
+  FTestView := TTestExplorerView.Create(Self);
+  FTestView.OnMenuPopup := PaneMenuPopup;
+  FTestView.SetModel(FTestModel);
+  FTestView.OnRun := TestViewRun;
+  FTestView.OnStop := TestStop;
+  FTestView.OnRefresh := TestRefresh;
+  FTestView.OnCoverageChanged := TestCoverageChanged;
+  FTestView.OnGotoTest := TestGoto;
+  FTestView.OnOpen := SearchOpen;
+  FTestPanel := FDock.AddTab(FTestView, 'TestExplorer', 'Test Explorer', FProjPanel);
+  FTestPanel.ToolBar := FTestView.Bar;
+  FTestPanel.FocusControl := FTestView.TestList;
+  FTestPanel.PopupMenu := FTestView.TestPopup;
+  FTestPanel.ShowStatus := True;
+  FDock.HidePanel(FTestPanel);
   { FastMM4's leak reports of the programs run under the debugger }
   FLeaksView := TLeaksView.Create(Self);
   FLeaksView.OnMenuPopup := PaneMenuPopup;
   FLeaksView.OnOpen := SearchOpen;
   FLeaksView.OnChanged := LeaksChanged;
+  FLeaksView.OnRecordStacks := LeaksRecordStacks;
   FLeaksPanel := FDock.AddTab(FLeaksView, 'MemoryLeaks', 'Memory Leaks', FBottomPanels[BT_MESSAGES]);
   FLeaksPanel.ToolBar := FLeaksView.Bar;
   FLeaksPanel.FocusControl := FLeaksView.LeakList;
   FLeaksPanel.PopupMenu := FLeaksView.LeakPopup;
+  FLeaksPanel.StatusAction := FLeaksView.aLeakStacks;
   FLeaksPanel.ShowStatus := True;
   FDock.HidePanel(FLeaksPanel);
   { Delphi's package editors: one view for each open package (NewPackageView), the first made now
@@ -4147,7 +4301,7 @@ begin
   FBottomPanels[BT_LOCALS].PopupMenu := LocalsPopup;
   FBottomPanels[BT_LOG].PopupMenu := LogPopup;
   FBottomPanels[BT_TODO].PopupMenu := FTodoView.TodoPopup;
-  AddDockItems([FProjView.ProjPopup, FCodeExp.ExpPopup, FObjTree.ObjTreePopup, FInspector.InspPopup, FCompBar.CompPopup, FWatchView.WatchPopup, FDebugInsp.DebugInspPopup,
+  AddDockItems([FTestView.TestPopup, FProjView.ProjPopup, FCodeExp.ExpPopup, FObjTree.ObjTreePopup, FInspector.InspPopup, FCompBar.CompPopup, FWatchView.WatchPopup, FDebugInsp.DebugInspPopup,
     MsgHintsPopup, FBrowser.BrowserPopup, FCallView.CallPopup, FTypeView.TypePopup, FTypeLibView.TypeLibPopup, FResView.ResPopup, MsgPopup, FBreakView.BreakPopup,
     FBreakView.BreakItemPopup, StackPopup, LocalsPopup, LogPopup, FTodoView.TodoPopup, FCpuView.CpuPopup, FRefView.RefPopup, FMacroView.MacroPopup, FMetricsView.MetricsPopup, FProfView.ProfPopup, FLeaksView.LeakPopup, FBookmarkView.BookmarkPopup, FFileExp.FxPopup, DockPopup]);
   { a view without a menu of its own - an expert's, made later too - has the dock's commands alone
@@ -4640,10 +4794,16 @@ type
 { ... with the shortcut key of a command's control (Customize | Options | Show shortcut keys on
   tooltips) after a tab: the hint window shows it in grey at the right end (SdHints.TSdHintWindow;
   the VCL's own " (F9)" is off, FormCreate) }
-{ an Alt that made the wheel zoom (SdZoom: Alt as the zoom key) opens no menu when it is released }
+{ an Alt that made the wheel zoom (SdZoom: Alt as the zoom key) opens no menu when it is released.
+  F1 alone, in any form of the IDE's, modal dialogs too (their keys come here before the VCL's
+  shortcuts and WM_HELP): the help of the dialog, Options page or view that has the keyboard
+  (ContextHelp); where it has none, the key goes on - in the code editor to Topic Search }
 procedure TMainForm.AppMessage(var Msg: TMsg; var Handled: Boolean);
 begin
-  if (Msg.message = WM_SYSKEYUP) and (Msg.wParam = VK_MENU) and TakeZoomAlt then Handled := True;
+  if (Msg.message = WM_SYSKEYUP) and (Msg.wParam = VK_MENU) and TakeZoomAlt then Handled := True
+  else if (Msg.message = WM_KEYDOWN) and (Msg.wParam = VK_F1) and (GetKeyState(VK_SHIFT) >= 0) and
+    (GetKeyState(VK_CONTROL) >= 0) and (GetKeyState(VK_MENU) >= 0) then
+    Handled := ContextHelp(Msg.hwnd);
 end;
 
 procedure TMainForm.AppShowHint(var HintStr: string; var CanShow: Boolean; var HintInfo: THintInfo);
@@ -5277,6 +5437,7 @@ begin
   else if Panel.Control is TSdPackageView then RefreshPackageView(TSdPackageView(Panel.Control))
   else if Panel = FResPanel then RefreshResourceView
   else if Panel = FBookmarkPanel then FBookmarkView.Refresh
+  else if Panel = FTestPanel then TestRefresh(nil)
   else if Panel = FBrowserPanel then
   begin
     if FBrowserFresh then FBrowserFresh := False else RebuildBrowser;
@@ -5293,6 +5454,10 @@ begin
   { a run being profiled: the sampling ends, the program runs on }
   FreeAndNil(FSampler);
   if FProfProcess <> 0 then CloseHandle(FProfProcess);
+  { a test host's run: the coverage's program ends with it, one without the debugger runs on }
+  FreeAndNil(FTestCover);
+  FreeAndNil(FTestRun);
+  if FTestProcess <> 0 then CloseHandle(FTestProcess);
   { the experts first, while everything they hold on to is there: their wizards are told
     Destroyed, the DLL experts terminated }
   OtaShutdown;
@@ -5366,6 +5531,15 @@ begin
   MainForm := nil;
   FGroup.Free;
   FPkgViews.Free;                      // the views themselves are the form's
+  if FTestView <> nil then FTestView.SetModel(nil);
+  FTestModel.Free;
+  if FTestJobs <> nil then FreeObjects(FTestJobs);
+  FTestJobs.Free;
+  if FTestMessages <> nil then FreeObjects(FTestMessages);
+  FTestMessages.Free;
+  FTestKnown.Free;
+  FTestsOnSave.Free;
+  FTestAsked.Free;
   inherited;
 end;
 
@@ -5719,6 +5893,16 @@ begin
   end
   else if Verb = 'menus' then               // menus <file> [path]: the items with their states
     DumpMenu(A1, A2)
+  else if Verb = 'lasthelp' then            // lasthelp <file>: the last help request (F1, the Help
+  begin                                     // menu), which the test instance does not show
+    Names := TStringList.Create;
+    try
+      Names.Text := LastHelpRequest;
+      Names.SaveToFile(Arg);
+    finally
+      Names.Free;
+    end;
+  end
   else if Verb = 'writedlg' then             // writedlg <dialog> <file>: the dialog as laid out, as .dfm text
     WriteDialogText(A1, A2)
   else if Verb = 'paste' then                // paste <file>: form text into the designer, as Paste
@@ -6282,8 +6466,14 @@ begin
     L.Add('resview=' + FResView.DebugText);
     L.Add('metrics=' + FMetricsView.DebugText);
     L.Add('profiler=' + FProfView.DebugText);
+    L.Add('tests=' + FTestView.DebugText);
+    if FTestRun = nil then S := 'none'
+    else S := Format('%d finished=%d %s', [Ord(FTestRun.Kind), Ord(FTestRun.Finished), FTestRun.Summary]);
+    L.Add(Format('testrun=%s jobs=%d cover=%d status=%s', [S, FTestJobs.Count, Ord(FTestCover <> nil), FTestPanel.StatusText]));
     L.Add('leaks=' + FLeaksView.DebugText);
     if ActivePage <> nil then L.Add('heat=' + ActivePage.Editor.HeatDump);
+    if ActivePage <> nil then L.Add('coverage=' + ActivePage.Editor.CoverageDump);
+    if ActivePage <> nil then L.Add('testmarks=' + ActivePage.TestMarksDump);
     { the resource page shown: kind of editor|title|modified|key, and its editor's state }
     RP := ActiveResPage;
     S := '';
@@ -6931,7 +7121,16 @@ begin
   { paused: also a program attached to without a project (Run | Attach to Process) }
   RunRunCommand.Enabled := (Paused or (HasProj and not Dbg)) and not FCompiler.Running;
   RunRunNoDebugCommand.Enabled := HasProj and not Dbg and not FCompiler.Running;
-  aRunProfile.Enabled := HasProj and not Dbg and not FCompiler.Running and (FSampler = nil);
+  aRunProfile.Enabled := HasProj and not Dbg and not FCompiler.Running and (FSampler = nil) and (FTestRun = nil);
+  { the Test Explorer: one run of a test host at a time, not while the debugger or the profiler runs }
+  aRunTests.Enabled := (FGroup.Count > 0) and not Dbg and not FCompiler.Running and (FSampler = nil) and
+    (FTestRun = nil) and (FTestJobs.Count = 0);
+  aDebugTests.Enabled := aRunTests.Enabled;
+  aRunTestsCoverage.Enabled := aRunTests.Enabled;
+  aRunTest.Enabled := aRunTests.Enabled;
+  aDebugTest.Enabled := aRunTests.Enabled;
+  aCoverTest.Enabled := aRunTests.Enabled;
+  if FTestView <> nil then FTestView.SetState(aRunTests.Enabled, FTestRun <> nil);
   if FProfView <> nil then
   begin
     FProfView.SetState(aRunProfile.Enabled, FSampler <> nil);
@@ -9762,15 +9961,28 @@ end;
 procedure TMainForm.EditorLocalMenuPopup(Sender: TObject);
 var
   I: Integer;
-  Lift: Boolean;
+  Lift, Tests: Boolean;
   P: TEditorPage;
   E: TCIError;
+  L: TList;
 begin
   Lift := DebuggerOptions.RearrangeMenu and FDebug.Active;
   for I := 0 to EditorLocalMenu.Items.Count - 1 do
     with EditorLocalMenu.Items[I] do
       if Tag = 1 then Visible := Lift
       else if Tag = 2 then Visible := not Lift;
+  { Run Test, Debug Test, Run Test with Coverage: while the caret is at a test }
+  L := TList.Create;
+  try
+    TestsAtCaret(L);
+    Tests := L.Count > 0;
+  finally
+    L.Free;
+  end;
+  pmEdTestSep.Visible := Tests;
+  pmEdRunTest.Visible := Tests;
+  pmEdDebugTest.Visible := Tests;
+  pmEdCoverTest.Visible := Tests;
   { Quick Fix: the fixes of the error at the caret }
   P := ActivePage;
   if (P <> nil) and not P.ErrorAtCaret(E) then P := nil;
@@ -9944,14 +10156,12 @@ begin
   else if Sender = FileUseUnitCommand then UseUnit;
 end;
 
-{ Help: Delphi 7's WinHelp files in its Help\, and the Win32 SDK's in Borland Shared\MSHelp, shown
-  by Windows' WinHelp viewer (winhlp32.exe). Windows 10 and later have only a stub of it, which says
+{ Help: D7 Studio's own WinHelp file for the IDE (SdHelp); Delphi 7's WinHelp files in its Help\ for
+  the language and what relates to it, and the Win32 SDK's in Borland Shared\MSHelp, shown by
+  Windows' WinHelp viewer (winhlp32.exe). Windows 10 and later have only a stub of it, which says
   that the feature is missing; D7 Studio's Setup puts Microsoft's viewer in its place. }
 
 const
-  { d7.hlp merges Delphi 7's other help files: d7.cnt includes Delphi's OpenHelp lists (d7.ohc,
-    d7.ohi, d7.ohl), so its contents and index hold all the files Delphi 7 has }
-  HelpMainFile = 'Help\d7.hlp';
   HelpVclFile = 'Help\d7vcl.hlp';
   { Microsoft's Win32 Programmer's Reference, below the Common Files of 32-bit programs, where
     Delphi 7's installer puts it }
@@ -9986,6 +10196,7 @@ begin
     MessageBox(Handle, PChar('Help file not found: ' + FileName), AppTitle, MB_OK or MB_ICONINFORMATION);
     Exit;
   end;
+  LastHelpRequest := ExtractFileName(FileName) + #13#10 + Keyword;
   if UITestMode then Exit;
   LastHelpFile := IdeTextToWide(FileName);
   if Keyword = '' then
@@ -10003,14 +10214,100 @@ begin
   if LastHelpFile <> '' then WinHelpW(Handle, PWideChar(LastHelpFile), HELP_QUIT, 0);
 end;
 
-procedure TMainForm.ActHelp(Sender: TObject);
+{ D7 Studio's help file (SdHelp.HelpFileName) in WinHelp's window: Command and Data as WinHelp
+  takes them, a macro's text in Macro (HELP_COMMAND). False, after saying so, when it is not
+  installed; not in the cloaked test instance (OpenHelpFile) }
+function TMainForm.StudioHelp(Command: UINT; Data: DWORD; const Macro: WideString): Boolean;
+var
+  F: string;
 begin
-  if (Sender = HelpContentsCommand) or (Sender = HelpDelphiToolsCommand) then
-    OpenHelpFile(DelphiRoot + HelpMainFile)
-  else if Sender = HelpVclRefCommand then
-    OpenHelpFile(DelphiRoot + HelpVclFile)
+  F := HelpFileName(DelphiRoot);
+  Result := F <> '';
+  if not Result then
+  begin
+    MessageBox(Handle, 'D7 Studio''s help file D7Studio.hlp is not installed in Delphi 7''s Help folder.',
+      AppTitle, MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
+  LastHelpRequest := ExtractFileName(F) + #13#10 + IntToStr(Command) + #13#10 + IntToStr(Data) + #13#10 +
+    WideToIde(Macro);
+  if UITestMode then Exit;
+  LastHelpFile := IdeTextToWide(F);
+  if Macro <> '' then Data := DWORD(PWideChar(Macro));
+  WinHelpW(Handle, PWideChar(LastHelpFile), Command, Data);
+end;
+
+{ F1 in a window of the IDE (AppMessage): the Object Inspector and the Object TreeView give
+  Delphi 7's VCL help at the chosen property or component, as Delphi 7's do; elsewhere the help
+  map (SdHelp.HelpTargetFor) gives D7 Studio's topic or Delphi 7's keyword of the dialog, Options
+  page or view. False where neither applies: the key goes on (Topic Search in the code editor) }
+function TMainForm.ContextHelp(Wnd: HWND): Boolean;
+var
+  C: TWinControl;
+  Context: Integer;
+  Keyword: string;
+begin
+  Result := False;
+  C := FindControl(Wnd);
+  while (C = nil) and (Wnd <> 0) do
+  begin
+    Wnd := GetParent(Wnd);
+    C := FindControl(Wnd);
+  end;
+  if C = nil then Exit;
+  if (FInspector <> nil) and ((C = FInspector) or FInspector.ContainsControl(C)) then
+  begin
+    PropertyHelp(True);
+    Result := True;
+    Exit;
+  end;
+  if (FObjTree <> nil) and ((C = FObjTree) or FObjTree.ContainsControl(C)) then
+  begin
+    PropertyHelp(False);
+    Result := True;
+    Exit;
+  end;
+  case HelpTargetFor(C, Context, Keyword) of
+    htTopic:
+      begin
+        StudioHelp(HELP_CONTEXT, Context);
+        Result := True;
+      end;
+    htDelphiKeyword:
+      begin
+        TopicSearch(Keyword);
+        Result := True;
+      end;
+  end;
+end;
+
+{ Help: D7 Studio's help for the IDE - also Delphi 7's Help Contents and Delphi Tools, which experts
+  may run (their menu items are hidden) -; Delphi 7's own files for the language and what relates
+  to it, each action naming its file by its Tag (SdHelp.LanguageHelpFiles); the Windows SDK }
+procedure TMainForm.ActHelp(Sender: TObject);
+var
+  T: Integer;
+begin
+  T := 0;
+  if Sender is TComponent then T := TComponent(Sender).Tag;
+  if (Sender = aStudioHelp) or (Sender = HelpContentsCommand) or (Sender = HelpDelphiToolsCommand) then
+    StudioHelp(HELP_FINDER, 0)
+  else if (T >= 1) and (T <= LanguageHelpCount) then
+    OpenHelpFile(DelphiRoot + 'Help\' + LanguageHelpFiles[T])
   else if Sender = HelpWinSDKCommand then
     OpenHelpFile(CommonFilesDir + HelpWinSdkFile);
+end;
+
+{ Topic Search (F1 in the code editor): Word in Delphi 7's help of the language - the first of its
+  files whose index has it (SdHelp.LanguageHelpFor), its index at the word; without one, the
+  language reference's index at the word }
+procedure TMainForm.TopicSearch(const Word: string);
+var
+  F: string;
+begin
+  F := LanguageHelpFor(DelphiRoot + 'Help\', Word);
+  if F = '' then F := DelphiRoot + 'Help\' + LanguageHelpFiles[1];
+  OpenHelpFile(F, Word);
 end;
 
 { --- the editor's menu (Delphi 7's) --- }
@@ -10047,9 +10344,9 @@ begin
   else if Sender = aReadOnly then Ed.ReadOnly := not Ed.ReadOnly
   else if Sender = aTopicSearch then
   begin
-    { F1: Delphi's help on the word at the caret (its index), else its contents }
+    { F1: Delphi 7's help of the language on the word at the caret }
     Word := Ed.WordAt(Ed.CaretPos, S, E);
-    OpenHelpFile(DelphiRoot + HelpMainFile, Word);
+    TopicSearch(Word);
   end;
 end;
 
@@ -11252,6 +11549,7 @@ begin
   OtaFileNotification(ofnFileOpened, FileName);
   OtaModules.PageOpened(Page);
   ApplyProfileHeat(Page);
+  ApplyTestMarks(Page);
 end;
 
 { a file opened in the view it is to show: a new page goes to its design view while it is still
@@ -13915,7 +14213,26 @@ begin
     FScratch.AddFile(ChangeFileExt(P.FileName, '.res'), Res);
     Copied := True;
   end;
+  { a test host: the project's program with the Test Explorer's runner as its main block }
+  if FTestHostDir <> '' then
+  begin
+    MakeTestHost(Src);
+    Copied := True;
+  end;
   if Copied then Result := CompilerPath(FScratch.Prepare(P, Src));
+end;
+
+{ the project source Src (as the compiler reads it) made a test host's: the runner unit, from D7 Studio's resources, in
+  the scratch build and in its uses clause, its main block the runner's call }
+procedure TMainForm.MakeTestHost(var Src: string);
+var
+  Runner: string;
+  Lost: Boolean;
+begin
+  Runner := FScratch.AddUnit(FTestHostDir + TestRunnerUnit + '.pas', TestRunnerSource, '');
+  if not FScratch.Utf8Compiler then Runner := IdeToSystem(Runner, Lost);
+  DprAddUnit(Src, TestRunnerUnit, Runner, '');
+  DprSetMainBlock(Src, TestRunnerCall);
 end;
 
 function TMainForm.UnsavedFileBytes(const FileName: string; out Bytes: string): Boolean;
@@ -13971,7 +14288,7 @@ var
   Hinted: TList;
   M: TCompilerMessage;
   Utf8, Utf8Dcc, HighText: Boolean;
-  Missing, ProjSrc, Data, Whose: string;
+  Missing, ProjSrc, Data, Whose, Exe: string;
   Dpi, OwnDpi: TSdDpiAwareness;
   Level, OwnLevel: TSdExecutionLevel;
   Themes, OwnUtf8, HasOwn: Boolean;
@@ -14112,7 +14429,7 @@ begin
     end;
     { Version Info: the version resource of the .res (the build number first goes up) - after
       the .res exists, also the one the first compile creates }
-    if not SyntaxOnly then UpdateVersionInfo(P, True);
+    if not SyntaxOnly and (FTestHostDir = '') then UpdateVersionInfo(P, True);
     { the experts' IOTAIDENotifier.BeforeCompile, as in Delphi: they see the resources as they
       are compiled, and what they change there (the version information) is written before the
       compiler runs. One that cancels ends the compile; the package taken out is loaded again
@@ -14144,6 +14461,8 @@ begin
     if EnvOptions.ShowCompilerProgress then Args := '' else Args := '-Q';
     if Build then Args := Args + ' -B';
     if ForDebug then Args := Args + ' -V -$D+ -$L+';
+    { a test host goes to a folder of its own: the project's program stays as it is }
+    if FTestHostDir <> '' then Args := Args + ' -E"' + CompilerPath(ExcludeTrailingPathDelimiter(FTestHostDir)) + '"';
     if SyntaxOnly then
     begin
       { no program: the units become C++ objects in the settings folder (no backslash before the
@@ -14227,13 +14546,14 @@ begin
     program header), or with version 5.1 for one whose Target Windows is Windows XP (Project |
     Options | Application) - before MoveDebugInfo, which names the debug information after the
     program's final bytes }
+  if FTestHostDir <> '' then Exe := TestHostExe(P) else Exe := P.ExeName;
   if Result and not SyntaxOnly and P.ModernHeader then
-    if P.WindowsXP then ModernizeProgramHeader(P.ExeName, 5, 1)
-    else ModernizeProgramHeader(P.ExeName);
+    if P.WindowsXP then ModernizeProgramHeader(Exe, 5, 1)
+    else ModernizeProgramHeader(Exe);
   { Run's TD32 information goes into D7 Studio's Debug folder, not into the program, unless the
     project asks for it there (Linker | Include TD32 debug info) }
   if Result and ForDebug and not SyntaxOnly and (P.OptInt('Linker', 'DebugInfo', 0) = 0) then
-    MoveDebugInfo(P.ExeName);
+    MoveDebugInfo(Exe);
   if FCompiler.Cancelled then
   begin
     StatusBar.Panels[spMessage].Text := 'Compile cancelled.';
@@ -14725,13 +15045,66 @@ begin
 end;
 
 { the Memory Leaks view's tab is red while it holds leaks, as the Error List's while it holds errors; its
-  status line counts them }
+  status line counts them, and says how to get their stacks when the reports have none }
 procedure TMainForm.LeaksChanged(Sender: TObject);
 begin
   if (FLeaksPanel = nil) or FClosing then Exit;
   if FLeaksView.Root.ChildCount > 0 then FLeaksPanel.TabTextColor := UIErrorTabText
   else FLeaksPanel.TabTextColor := clNone;
-  FLeaksPanel.StatusText := FLeaksView.Summary;
+  if FLeaksView.NeedsStacks then
+    FLeaksPanel.StatusText := FLeaksView.Summary + ' - no stacks: click here to record them'
+  else
+    FLeaksPanel.StatusText := FLeaksView.Summary;
+end;
+
+{ Record Stacks of the Memory Leaks view (also its Go to Code on a report without stacks and its status line):
+  the active program's FastMM4 in FullDebugMode - the FastMM4 unit first in its uses clause under the define
+  FULLDEBUG, FULLDEBUG among its conditional defines, a release build drops the define -, then it runs again under
+  the debugger; asked first }
+procedure TMainForm.LeaksRecordStacks(Sender: TObject);
+const
+  Define = 'FULLDEBUG';
+  Box = 'Record Stacks';
+var
+  Prj: TSdProject;
+  P: TEditorPage;
+  R: TRefactoring;
+  Err, Name: string;
+begin
+  Prj := FProject;
+  if Prj = nil then Exit;
+  Name := ExtractFileName(Prj.FileName);
+  if FDebug.Active then
+  begin
+    MessageBox(Handle, 'The program runs: record the stacks after it ends.', Box, MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
+  if Prj.IsPackage then
+  begin
+    MessageBox(Handle, PChar(Format('%s is a package: its blocks leak in the program that loads it, and that ' +
+      'program records their stacks.', [Name])), Box, MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
+  if MessageBox(Handle, PChar(Format('FastMM4 records where each block was allocated only in FullDebugMode.' +
+    #13#10#13#10'Put the FastMM4 unit first in the uses clause of %s, under the define %s, add %s to the ' +
+    'project''s conditional defines and run the program again?', [Name, Define, Define])), Box,
+    MB_YESNO or MB_ICONQUESTION) <> IDYES then Exit;
+  ViewProjectSource(Prj);
+  P := FindPage(Prj.FileName);
+  if P = nil then Exit;
+  R := TRefactoring.Create(RefGetSource);
+  try
+    if not PlanFirstUses(R, FCodeInsight, P.FileName, P.GetSource, 'FastMM4', Define, Err) then
+    begin
+      MessageBox(Handle, PChar(Err), Box, MB_OK or MB_ICONINFORMATION);
+      Exit;
+    end;
+    if R.Edits.Count > 0 then RefEditPage(P, R, P.FileName);
+  finally
+    R.Free;
+  end;
+  Prj.AddConditional(Define);
+  RunRunCommand.Execute;
 end;
 
 { the debugger attached to process Pid (Run | Attach to Process, an expert's AttachProcess) }
@@ -14902,6 +15275,8 @@ var
   I: Integer;
 begin
   if FClosing then Exit;
+  { Debug Tests: the test host ended }
+  if not FDebug.Active and (FTestRun <> nil) and (FTestRun.Kind = trDebug) then FTestRun.HostEnded(0);
   { the value tip showed the program as it was stopped }
   if ValueTip <> nil then ValueTip.HideTip;
   if not FDebug.Active then
@@ -15889,7 +16264,7 @@ begin
   if not RunTarget(Exe) then Exit;
   P := FProject;
   if not DoCompile(False, True, False, True) or (FProject <> P) then Exit;
-  if not StartProgram(Exe, Process) then Exit;
+  if not StartProgram(P, Exe, Process) then Exit;
   if Process = 0 then Exit;
   Dirs := TStringList.Create;
   try
@@ -15979,6 +16354,755 @@ begin
   else Page.ShowProfileHeat(nil);
 end;
 
+
+{ ---------------------------------------------------------------- the Test Explorer }
+
+type
+  { a run waiting for the test host before it: its project, its kind, its tests (none: all) }
+  TTestJob = class
+  public
+    ProjectFile: string;
+    Kind: TSdTestRunKind;
+    Nodes: TList;
+    constructor Create;
+    destructor Destroy; override;
+  end;
+
+constructor TTestJob.Create;
+begin
+  inherited Create;
+  Nodes := TList.Create;
+end;
+
+destructor TTestJob.Destroy;
+begin
+  Nodes.Free;
+  inherited;
+end;
+
+{ the tests found again after a pause (TestTimer): the sources changed, a page of a test opened }
+procedure TMainForm.TestsWanted;
+begin
+  if FClosing then Exit;
+  TestTimer.Enabled := False;
+  TestTimer.Enabled := True;
+end;
+
+procedure TMainForm.TestTimerTick(Sender: TObject);
+var
+  I: Integer;
+begin
+  TestTimer.Enabled := False;
+  if FClosing then Exit;
+  TestRefresh(nil);
+  { Run tests after a save: the tests of the test projects that use the files saved }
+  if (FTestsOnSave.Count = 0) or not aRunTests.Enabled then Exit;
+  for I := 0 to FTestsOnSave.Count - 1 do
+    if FTestModel.FindProject(FTestsOnSave[I]) <> nil then TestQueue(trRun, nil, FTestsOnSave[I]);
+  FTestsOnSave.Clear;
+  if FTestJobs.Count = 0 then Exit;
+  TestClearMessages;
+  TestStartNext;
+end;
+
+{ a file saved: a test unit's tests are found again; with Environment Options' Run tests after a save the tests of the
+  test projects whose units hold it run after it (TestTimerTick) }
+procedure TMainForm.TestPageSaved(Page: TEditorPage);
+var
+  I: Integer;
+  P: TSdProject;
+begin
+  I := FTestAsked.IndexOf(Page.FileName);
+  if I >= 0 then FTestAsked.Delete(I);
+  if FTestModel.HasFile(Page.FileName) or (Pos('TTESTCASE', UpperCase(Page.GetSource)) > 0) then TestsWanted;
+  if not EnvOptions.RunTestsOnSave or not Page.IsPascal then Exit;
+  for I := 0 to FTestModel.ProjectCount - 1 do
+  begin
+    P := FGroup.LoadedProjectOf(FTestModel.Projects[I].FileName);
+    if (P <> nil) and (P.FindUnitByName(ChangeFileExt(ExtractFileName(Page.FileName), '')) <> nil) and
+      (FTestsOnSave.IndexOf(FTestModel.Projects[I].FileName) < 0) then
+      FTestsOnSave.Add(FTestModel.Projects[I].FileName);
+  end;
+  if FTestsOnSave.Count > 0 then TestsWanted;
+end;
+
+{ The group's DUnit tests found in the sources again: each program of the group that uses TestFramework, its units'
+  classes that derive from TTestCase (the Browser's model, TypeModel); not while a test host runs or waits - its tests
+  stay (FTestsStale: after it). True when the tests changed }
+function TMainForm.RefreshTests: Boolean;
+var
+  I, J: Integer;
+  P: TSdProject;
+  Files, Units: TStringList;
+  Model: TCIBrowseModel;
+begin
+  Result := False;
+  if (FTestRun <> nil) or (FTestJobs.Count > 0) or FTestStarting then
+  begin
+    FTestsStale := True;
+    Exit;
+  end;
+  FTestsStale := False;
+  Files := TStringList.Create;
+  Units := TStringList.Create;
+  try
+    Model := nil;
+    FTestKnown.Clear;
+    for I := 0 to FGroup.Count - 1 do
+    begin
+      Files.Add(FGroup.Projects[I]);
+      P := FGroup.Project(I);
+      Units.Clear;
+      if P <> nil then
+        for J := 0 to P.UnitCount - 1 do
+        begin
+          Units.Add(P.Units[J].FileName);
+          FTestKnown.Add(P.Units[J].FileName);
+        end;
+      if (P = nil) or P.IsPackage or P.IsLibrary or (P.FirstUsedUnit(['TestFramework'], SourceOf) < 0) then
+        Units.Clear
+      else if Model = nil then
+        Model := TypeModel(P.FileName);
+      Result := FTestModel.Discover(FGroup.Projects[I], Units, Model) or Result;
+    end;
+    Result := FTestModel.KeepProjects(Files) or Result;
+  finally
+    Units.Free;
+    Files.Free;
+  end;
+  if Result then FTestView.ModelChanged(True);
+end;
+
+{ the view's Refresh: the tests found again, the editor's marks with them }
+procedure TMainForm.TestRefresh(Sender: TObject);
+var
+  I: Integer;
+begin
+  RefreshTests;
+  for I := 0 to FPages.Count - 1 do ApplyTestMarks(Pages[I]);
+end;
+
+{ the view's Run All, Run Failed, Run, Debug, Run with Coverage, Run | Run Tests ... and the code editor's: Nodes the
+  tests to run (nil: every test of the active project - of the first test project when the active project has none),
+  a run of a test host for each of their projects, one after another }
+procedure TMainForm.TestViewRun(Sender: TObject; Kind: TSdTestRunKind; Nodes: TList);
+var
+  I: Integer;
+  Prj: TSdTestNode;
+  F: string;
+begin
+  if (FTestRun <> nil) or (FTestJobs.Count > 0) then Exit;
+  if Nodes = nil then
+  begin
+    RefreshTests;
+    F := '';
+    if FProject <> nil then
+    begin
+      Prj := FTestModel.FindProject(FProject.FileName);
+      if (Prj = nil) and not FProject.IsPackage and not FProject.IsLibrary and
+        (FProject.FirstUsedUnit(['TestFramework'], SourceOf) >= 0) then Prj := FTestModel.AddProject(FProject.FileName);
+      if Prj <> nil then F := Prj.FileName;
+    end;
+    if (F = '') and (FTestModel.ProjectCount > 0) then F := FTestModel.Projects[0].FileName;
+    if F = '' then
+    begin
+      MessageBox(Handle, 'The project group has no DUnit tests: no program of it uses TestFramework (File | New | ' +
+        'Other | Test Project makes one).', AppTitle, MB_OK or MB_ICONINFORMATION);
+      Exit;
+    end;
+    TestQueue(Kind, nil, F);
+  end
+  else
+    for I := 0 to FTestModel.ProjectCount - 1 do TestQueue(Kind, Nodes, FTestModel.Projects[I].FileName);
+  if FTestJobs.Count = 0 then Exit;
+  TestClearMessages;
+  TestStartNext;
+end;
+
+{ Messages' Tests group emptied: the failures of the runs that start now, not of the ones before }
+procedure TMainForm.TestClearMessages;
+begin
+  if FTestMsgGroup >= 0 then FMsgView.Lists[FTestMsgGroup].Items.Clear;
+  FreeObjects(FTestMessages);
+end;
+
+{ where the test host of project P is built: its program's name in a folder of D7 Studio's data per project }
+function TMainForm.TestHostExe(P: TSdProject): string;
+begin
+  Result := LocalDataDir('TestHosts') + DataFolderName(P.FileName) + '\' + ExtractFileName(P.ExeName);
+end;
+
+{ a run of project ProjectFile's test host waits: its tests of Nodes (nil: all; none of them: no run) }
+procedure TMainForm.TestQueue(Kind: TSdTestRunKind; Nodes: TList; const ProjectFile: string);
+var
+  J: TTestJob;
+  I: Integer;
+begin
+  J := TTestJob.Create;
+  J.ProjectFile := ProjectFile;
+  J.Kind := Kind;
+  if Nodes <> nil then
+  begin
+    for I := 0 to Nodes.Count - 1 do
+      if SameText(TSdTestNode(Nodes[I]).Project.FileName, ProjectFile) then J.Nodes.Add(Nodes[I]);
+    if J.Nodes.Count = 0 then
+    begin
+      J.Free;
+      Exit;
+    end;
+  end;
+  FTestJobs.Add(J);
+end;
+
+{ the next run waiting starts; one that cannot start ends the ones after it too }
+procedure TMainForm.TestStartNext;
+var
+  J: TTestJob;
+  P: TSdProject;
+begin
+  while (FTestRun = nil) and (FTestJobs.Count > 0) do
+  begin
+    J := TTestJob(FTestJobs[0]);
+    FTestJobs.Delete(0);
+    try
+      P := FGroup.LoadedProjectOf(J.ProjectFile);
+      if (P = nil) or not TestStart(P, J.Kind, J.Nodes) then FreeObjects(FTestJobs);
+    finally
+      J.Free;
+    end;
+  end;
+  if (FTestRun = nil) and FTestsStale then TestRefresh(nil);
+  UpdateActionStates;
+end;
+
+{ Prj's test host built (CompileNow with FTestHostDir: Run's debug information, the program in a folder of its own)
+  and started - without the debugger, under it, or under the coverage -, its pipe's name in its environment }
+function TMainForm.TestStart(Prj: TSdProject; Kind: TSdTestRunKind; Nodes: TList): Boolean;
+var
+  Node: TSdTestNode;
+  Host, Env, WorkDir, Params: string;
+  Dirs, Files: TStringList;
+  Err: Cardinal;
+  Compiled: Boolean;
+  I: Integer;
+begin
+  Result := False;
+  if FDebug.Active or (FSampler <> nil) or FCompiler.Running then Exit;
+  if Prj.IsPackage or Prj.IsLibrary or (Prj.Platform = spWin64) then
+  begin
+    MessageBox(Handle, PChar(Format('%s is no 32-bit program: its tests run in a Win32 program (Project | Options).',
+      [ExtractFileName(Prj.FileName)])), AppTitle, MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
+  if (Kind = trDebug) and not DebuggerOptions.Integrated then Kind := trRun;
+  Node := FTestModel.FindProject(Prj.FileName);
+  if Node = nil then Node := FTestModel.AddProject(Prj.FileName);
+  Host := TestHostExe(Prj);
+  ForceDirectories(ExtractFilePath(Host));
+  { the compile pumps messages: no discovery may free the nodes this run takes (RefreshTests) }
+  FTestStarting := True;
+  FTestHostDir := ExtractFilePath(Host);
+  try
+    Compiled := CompileProject(Prj, False, True, False, True);
+  finally
+    FTestHostDir := '';
+    FTestStarting := False;
+  end;
+  if not Compiled then
+  begin
+    { DUnit is the user's: without it on the paths, where it comes from }
+    for I := 0 to MessageList.Items.Count - 1 do
+      if Pos('TESTFRAMEWORK.DCU', UpperCase(MessageList.Items[I])) > 0 then
+      begin
+        MessageBox(Handle, 'The test project needs DUnit: its unit TestFramework is on neither the library path nor ' +
+          'the project''s search path. Add the folder of DUnit''s units on the Library page of Tools | Environment ' +
+          'Options (DUnit: sourceforge.net/projects/dunit).', AppTitle, MB_OK or MB_ICONINFORMATION);
+        Break;
+      end;
+    Exit;
+  end;
+  Dirs := TStringList.Create;
+  DebugSourceDirs(Dirs);
+  FTestRun := TSdTestRun.Create(FTestModel, Node, Kind, Nodes, FTestKnown, Dirs);
+  FTestRun.OnChanged := TestChanged;
+  FTestRun.OnFinished := TestFinished;
+  Env := ProjectEnvironmentWith(Prj, TestPipeVariable, FTestRun.Channel.PipeName);
+  WorkDir := Prj.OptStr('Parameters', 'DebugCWD', '');
+  if WorkDir = '' then WorkDir := FolderArg(Prj.OutputDir);
+  Params := Prj.OptStr('Parameters', 'RunParams', '');
+  try
+    case Kind of
+      trRun:
+        begin
+          Result := StartProgram(Prj, Host, FTestProcess, Env, True, WorkDir);
+          FTestRun.Channel.Process := FTestProcess;
+        end;
+      trDebug:
+        begin
+          FDebugProject := Prj;
+          Dirs.Clear;
+          PrepareDebug(Dirs);
+          { a failed check is a result, not a stop: the debugger stops at the exceptions the tested code raises }
+          FDebug.SessionIgnored.Text := TestFailureClasses;
+          Result := FDebug.Run(Host, Params, WorkDir, Dirs, False, Env);
+          if not (Result and FDebug.Active) then FDebugProject := nil;
+        end;
+      trCoverage:
+        begin
+          Files := TStringList.Create;
+          try
+            TestedUnits(Files);
+            FTestCover := TSdCoverage.Create(Host, Params, WorkDir, Env, Files, Dirs);
+          finally
+            Files.Free;
+          end;
+          FTestCover.OnEnded := TestCoverEnded;
+          Result := FTestCover.Start(Err);
+          if not Result then
+            MessageBox(Handle, PChar('Cannot run ' + Host + BlockedExeHint(Host, SysErrorMessage(Err))), AppTitle,
+              MB_OK or MB_ICONERROR);
+        end;
+    end;
+  finally
+    Dirs.Free;
+  end;
+  if not Result then
+  begin
+    FreeAndNil(FTestCover);
+    FTestRun.OnFinished := nil;
+    FTestRun.HostEnded(0);
+    FreeAndNil(FTestRun);
+    TestChanged(nil);
+    Exit;
+  end;
+  ShowDockPanel(FTestPanel, False);
+  FTestPanel.StatusText := Format('Running the tests of %s...', [ExtractFileName(Prj.FileName)]);
+  FTestPanel.TabTextColor := clNone;
+  TestChanged(nil);
+end;
+
+{ Stop: the test host ends, and no run waiting starts }
+procedure TMainForm.TestStop(Sender: TObject);
+begin
+  FreeObjects(FTestJobs);
+  if FTestRun = nil then Exit;
+  case FTestRun.Kind of
+    trRun: if FTestProcess <> 0 then TerminateProcess(FTestProcess, 1);
+    trDebug: if FDebug.Active then FDebug.Stop;
+    trCoverage: if FTestCover <> nil then FTestCover.Stop;
+  end;
+end;
+
+{ a test's state changed (Sender: the node), or many and the nodes too (nil: the host's tests matched with the
+  sources - some may have gone): the view's rows }
+procedure TMainForm.TestChanged(Sender: TObject);
+begin
+  if FClosing then Exit;
+  FTestView.ModelChanged(Sender = nil);
+end;
+
+{ the run ended: its failures into Messages' Tests group, the view's status line and the editor's marks; the run is
+  freed and the next one starts once its channel is out of its own call (WMTestNext) }
+procedure TMainForm.TestFinished(Sender: TObject);
+var
+  L: TList;
+  I: Integer;
+  T: TSdTestNode;
+  M: TCompilerMessage;
+  S: string;
+  Failed: Boolean;
+begin
+  if FClosing or (FTestRun = nil) then Exit;
+  Failed := (FTestRun.Failures + FTestRun.Errors) > 0;
+  { the tests this run reported: one test's run does not report the others' failures again }
+  L := FTestRun.Reported;
+  for I := 0 to L.Count - 1 do
+  begin
+    T := TSdTestNode(L[I]);
+    if not (T.State in [tsFailed, tsError]) then Continue;
+    Failed := True;
+    if FTestMsgGroup < 0 then FTestMsgGroup := FMsgView.AddGroup('Tests', TestMessagesDblClick);
+    M := TCompilerMessage.Create;
+    M.FileName := T.FailFile;
+    M.Line := T.FailLine;
+    if M.FileName = '' then
+    begin
+      M.FileName := T.FileName;
+      M.Line := T.Line;
+    end;
+    if T.State = tsFailed then S := '[Failed] ' else S := '[Error] ';
+    S := S + T.FullName + ': ';
+    if (T.State = tsError) and (T.ErrorClass <> '') then S := S + T.ErrorClass + ': ';
+    S := S + StringReplace(T.Message, #13#10, ' ', [rfReplaceAll]);
+    if T.FailFile <> '' then S := S + Format(' (%s, line %d)', [ExtractFileName(T.FailFile), T.FailLine]);
+    M.Text := S;
+    FTestMessages.Add(M);
+    FMsgView.Lists[FTestMsgGroup].Items.AddObject(S, M);
+  end;
+  FTestPanel.StatusText := FTestRun.Summary;
+  if Failed then FTestPanel.TabTextColor := UIErrorTabText else FTestPanel.TabTextColor := clNone;
+  if Failed and (FTestMsgGroup >= 0) then
+  begin
+    FMsgView.ShowGroup(FTestMsgGroup);
+    ShowBottom(BT_MESSAGES, False);
+  end;
+  for I := 0 to FPages.Count - 1 do ApplyTestMarks(Pages[I]);
+  PostMessage(Handle, WM_SDTESTNEXT, 0, 0);
+end;
+
+{ a run that ended is freed - out of its channel's call and of the coverage's thread, once the coverage has its result
+  (the pipe may close before the coverage's thread ends: TestCoverEnded posts this again) - and the next one starts }
+procedure TMainForm.WMTestNext(var Message: TMessage);
+begin
+  if (FTestRun = nil) or not FTestRun.Finished or ((FTestCover <> nil) and FTestCover.Running) then Exit;
+  FreeAndNil(FTestCover);
+  if FTestProcess <> 0 then CloseHandle(FTestProcess);
+  FTestProcess := 0;
+  FreeAndNil(FTestRun);
+  TestStartNext;
+end;
+
+{ the program run with coverage ended: its coverage shown, the run ends (TestFinished) }
+procedure TMainForm.TestCoverEnded(Sender: TObject);
+var
+  L: TList;
+begin
+  if FClosing or (FTestCover = nil) then Exit;
+  L := TList.Create;
+  try
+    FTestCover.TakeResult(L);
+    FTestView.ShowCoverage(L);
+  finally
+    L.Free;
+  end;
+  if FTestRun <> nil then FTestRun.HostEnded(FTestCover.ExitCode);
+  PostMessage(Handle, WM_SDTESTNEXT, 0, 0);
+end;
+
+{ the coverage shown or hidden (Show Coverage in Editor, a new one): the editor's pages with it }
+procedure TMainForm.TestCoverageChanged(Sender: TObject);
+var
+  I: Integer;
+begin
+  for I := 0 to FPages.Count - 1 do ApplyTestMarks(Pages[I]);
+end;
+
+{ the view's Go to Code and Go to Failure: a test's method (its implementation), a class's declaration, a unit, the
+  line where a test failed }
+procedure TMainForm.TestGoto(Sender: TObject; Node: TSdTestNode; Failure: Boolean);
+var
+  Nav: TCINavigation;
+  I, Line: Integer;
+  P: TEditorPage;
+begin
+  if Failure then
+  begin
+    if Node.FailFile = '' then Exit;
+    P := ShowFileLine(Node.FailFile, Node.FailLine, 1);
+    if P <> nil then MarkErrorLine(P, Node.FailLine);
+    Exit;
+  end;
+  if Node.FileName = '' then Exit;
+  Line := Node.Line;
+  if Node.Kind = tkTest then
+  begin
+    Nav := FCodeInsight.GetNavigation(Node.FileName, SourceOf(Node.FileName));
+    try
+      I := TestMethodLine(Nav, Node.DeclClass, Node.Name);
+      if I > 0 then Line := I;
+    finally
+      Nav.Free;
+    end;
+  end;
+  if Line <= 0 then Line := 1;
+  ShowFileLine(Node.FileName, Line, 1);
+end;
+
+{ a line of Messages' Tests group: where its test failed }
+procedure TMainForm.TestMessagesDblClick(Sender: TObject);
+var
+  L: TListBox;
+  M: TCompilerMessage;
+  P: TEditorPage;
+begin
+  L := Sender as TListBox;
+  if L.ItemIndex < 0 then Exit;
+  M := TCompilerMessage(L.Items.Objects[L.ItemIndex]);
+  if (M = nil) or (M.FileName = '') then Exit;
+  if M.Line > 0 then P := ShowFileLine(M.FileName, M.Line, 1) else P := ShowFileLine(M.FileName, 1, 1);
+  if (P <> nil) and (M.Line > 0) then MarkErrorLine(P, M.Line);
+end;
+
+{ the tests at the caret of the page shown: the test method or test class whose mark is on its line, else the one
+  whose code or declaration holds it }
+procedure TMainForm.TestsAtCaret(Nodes: TList);
+var
+  P: TEditorPage;
+  Nav: TCINavigation;
+  R, Cls: TCINavItem;
+  Line, I: Integer;
+  Found: TList;
+begin
+  P := ActivePage;
+  if (P = nil) or not FTestModel.HasFile(P.FileName) then Exit;
+  Nav := FCodeInsight.GetNavigation(P.FileName, P.GetSource);
+  Found := TList.Create;
+  try
+    Line := P.Editor.CaretLine + 1;
+    if not FTestModel.NodeAtMark(P.FileName, Nav, Line, Found) then
+    begin
+      R := Nav.At(Line, Cls);
+      if (R <> nil) and (R.Owner <> nil) then FTestModel.NodeAtMark(P.FileName, Nav, R.Line, Found);
+      if (Found.Count = 0) and (Cls <> nil) then FTestModel.NodeAtMark(P.FileName, nil, Cls.Line, Found);
+    end;
+    for I := 0 to Found.Count - 1 do TSdTestNode(Found[I]).Tests(Nodes);
+  finally
+    Found.Free;
+    Nav.Free;
+  end;
+end;
+
+{ the tests' marks of Page in the gutter - a class's at its declaration, a test method's at its implementation, in
+  the image of its last result - and the coverage of its file; a page of a test unit the model does not know yet has
+  the tests found again }
+procedure TMainForm.ApplyTestMarks(Page: TEditorPage);
+const
+  MaxMarks = 1024;
+  GutterIcons: array[TSdTestState] of TSdIcon = (iiGutterRun, iiTestMissing, iiGutterPassed, iiTestQueued,
+    iiTestRunning, iiGutterFailed, iiGutterError);
+var
+  Nav: TCINavigation;
+  Lines: TList;
+  States: array[0..MaxMarks - 1] of TSdTestState;
+  LineNos, Images: array of Integer;
+  Count, I: Integer;
+begin
+  if (Page = nil) or FClosing or not Page.IsPascal then Exit;
+  Count := 0;
+  Lines := TList.Create;
+  try
+    if FTestModel.HasFile(Page.FileName) then
+    begin
+      Nav := FCodeInsight.GetNavigation(Page.FileName, Page.GetSource);
+      try
+        FTestModel.FileMarks(Page.FileName, Nav, Lines, States, Count);
+      finally
+        Nav.Free;
+      end;
+    end
+    else if (FTestRun = nil) and (FTestAsked.IndexOf(Page.FileName) < 0) and
+      (Pos('TTESTCASE', UpperCase(Page.GetSource)) > 0) then
+    begin
+      { once: a file whose text names TTestCase without tests of the model (DUnit's own, a comment) asks again only
+        after a save }
+      FTestAsked.Add(Page.FileName);
+      TestsWanted;
+    end;
+    SetLength(LineNos, Count);
+    SetLength(Images, Count);
+    for I := 0 to Count - 1 do
+    begin
+      LineNos[I] := Integer(Lines[I]);
+      Images[I] := IconIndex(GutterIcons[States[I]]);
+    end;
+  finally
+    Lines.Free;
+  end;
+  Page.ShowTestMarks(LineNos, Images, Count);
+  Page.ShowCoverage(FTestView.FileCoverage(Page.FileName), FTestView.CoverageGen);
+end;
+
+{ a test's mark clicked in the gutter (Line 1-based): the caret to it, the mark's menu at P }
+procedure TMainForm.TestMarkClick(Page: TEditorPage; Line: Integer; const P: TPoint);
+begin
+  ShowFileLine(Page.FileName, Line, 1);
+  UpdateActionStates;
+  TestMarkPopup.Popup(P.X, P.Y);
+end;
+
+{ the tip of a test's mark (Line 1-based): each test of it with its state and message, a class with its counts }
+function TMainForm.TestMarkNote(Page: TEditorPage; Line: Integer): string;
+var
+  Nav: TCINavigation;
+  Found: TList;
+  I, Total, Passed, Failed: Integer;
+  T: TSdTestNode;
+begin
+  Result := '';
+  if (Page = nil) or not FTestModel.HasFile(Page.FileName) then Exit;
+  Nav := FCodeInsight.GetNavigation(Page.FileName, Page.GetSource);
+  Found := TList.Create;
+  try
+    if not FTestModel.NodeAtMark(Page.FileName, Nav, Line, Found) then Exit;
+    for I := 0 to Found.Count - 1 do
+    begin
+      T := TSdTestNode(Found[I]);
+      if Result <> '' then Result := Result + #13#10;
+      if T.Kind = tkTest then
+      begin
+        Result := Result + T.FullName + ': ' + TestStateText(T.State);
+        if T.Message <> '' then Result := Result + ' - ' + T.Message;
+      end
+      else
+      begin
+        T.Summary(Total, Passed, Failed);
+        Result := Result + Format('%s: %d tests, %d passed, %d failed', [T.FullName, Total, Passed, Failed]);
+      end;
+    end;
+    Result := Result + #13#10 + 'Click: Run, Debug or Run with Coverage';
+  finally
+    Found.Free;
+    Nav.Free;
+  end;
+end;
+
+{ the code the tests run: the Pascal units of the group's projects that are not the tests' own (RefreshTests' list) }
+procedure TMainForm.TestedUnits(Files: TStrings);
+var
+  Tests: TStringList;
+  I: Integer;
+begin
+  Tests := TStringList.Create;
+  try
+    FTestModel.TestFiles(Tests);
+    for I := 0 to FTestKnown.Count - 1 do
+      if SameText(ExtractFileExt(FTestKnown[I]), '.pas') and (Tests.IndexOf(FTestKnown[I]) < 0) and
+        (Files.IndexOf(FTestKnown[I]) < 0) then Files.Add(FTestKnown[I]);
+  finally
+    Tests.Free;
+  end;
+end;
+
+
+{ New Test Case's choices of a unit: its routines (''), then its classes, each with its public methods }
+procedure TMainForm.TestMembers(const FileName: string; Classes: TStrings);
+var
+  Model: TCIBrowseModel;
+  U: TCIBrowseUnit;
+  S, M: TCIBrowseSym;
+  I, J: Integer;
+  Routines, Methods: TStringList;
+begin
+  Model := TypeModel(FileName);
+  if Model = nil then Exit;
+  U := Model.UnitOfFile(FileName);
+  if U = nil then Exit;
+  Routines := TStringList.Create;
+  Classes.AddObject('', Routines);
+  for I := 0 to U.Syms.Count - 1 do
+  begin
+    S := TCIBrowseSym(U.Syms[I]);
+    if S.InImpl then Continue;
+    if S.Kind in [ckProcedure, ckFunction] then
+      Routines.Add(S.Name)
+    else if (S.Kind = ckClass) and (S.Members <> nil) then
+    begin
+      Methods := TStringList.Create;
+      Classes.AddObject(S.Name, Methods);
+      for J := 0 to S.Members.Count - 1 do
+      begin
+        M := TCIBrowseSym(S.Members[J]);
+        if (M.Kind in [ckProcedure, ckFunction]) and (M.Visibility in [cvPublic, cvPublished]) and
+          (Methods.IndexOf(M.Name) < 0) then Methods.Add(M.Name);
+      end;
+    end;
+  end;
+end;
+
+{ File | New | Other | Test Project's partner: a test unit of a unit of the group (New Test Case), in the test project -
+  the active one, else the group's first -, the unit it tests joining that project when it is not in it }
+procedure TMainForm.NewTestCase;
+var
+  Prj, P: TSdProject;
+  Units, Methods: TStringList;
+  I, Def: Integer;
+  F, Cls, TestUnit, Tested: string;
+  Model: TCIBrowseModel;
+  U: TCIBrowseUnit;
+  S: TCIBrowseSym;
+  Component: Boolean;
+begin
+  RefreshTests;
+  Prj := nil;
+  for I := -1 to FGroup.Count - 1 do
+  begin
+    if I < 0 then P := FProject else P := FGroup.Project(I);
+    if (P <> nil) and not P.IsPackage and not P.IsLibrary and (P.FirstUsedUnit(['TestFramework'], SourceOf) >= 0) then
+    begin
+      Prj := P;
+      Break;
+    end;
+  end;
+  if Prj = nil then
+  begin
+    MessageBox(Handle, 'The project group has no test project: File | New | Other | Test Project makes one.',
+      'New Test Case', MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
+  Units := TStringList.Create;
+  Methods := TStringList.Create;
+  try
+    TestedUnits(Units);
+    if Units.Count = 0 then
+    begin
+      MessageBox(Handle, 'The project group has no unit to test.', 'New Test Case', MB_OK or MB_ICONINFORMATION);
+      Exit;
+    end;
+    Def := 0;
+    if ActivePage <> nil then Def := Units.IndexOf(ActivePage.FileName);
+    if Def < 0 then Def := 0;
+    if not TNewTestDlg.Execute(Self, Units, Def, Prj.Dir, TestMembers, F, Cls, TestUnit, Methods) then Exit;
+    { a component's class is made with an owner }
+    Component := False;
+    Model := TypeModel(F);
+    if Model <> nil then U := Model.UnitOfFile(F) else U := nil;
+    if (U <> nil) and (Cls <> '') then
+      for I := 0 to U.Syms.Count - 1 do
+      begin
+        S := TCIBrowseSym(U.Syms[I]);
+        if (S.Kind = ckClass) and SameText(S.Name, Cls) then
+        begin
+          Component := S.DescendsFrom('TComponent');
+          Break;
+        end;
+      end;
+    if Prj <> FProject then SetActiveProject(Prj);
+    Tested := ChangeFileExt(ExtractFileName(F), '');
+    if Prj.FindUnitByName(Tested) = nil then ProjectAddUnitTo(Prj, F, '');
+    NewProjectUnit(TestUnit, NewTestCaseSource(TestUnit, Tested, Cls, Component, Methods));
+  finally
+    Methods.Free;
+    Units.Free;
+  end;
+  TestsWanted;
+end;
+
+procedure TMainForm.ActTests(Sender: TObject);
+var
+  L: TList;
+  Kind: TSdTestRunKind;
+begin
+  if Sender = aViewTestExplorer then
+  begin
+    ViewDockPanel(FTestPanel);
+    Exit;
+  end;
+  if (Sender = aDebugTests) or (Sender = aDebugTest) then Kind := trDebug
+  else if (Sender = aRunTestsCoverage) or (Sender = aCoverTest) then Kind := trCoverage
+  else Kind := trRun;
+  if (Sender = aRunTest) or (Sender = aDebugTest) or (Sender = aCoverTest) then
+  begin
+    L := TList.Create;
+    try
+      TestsAtCaret(L);
+      if L.Count > 0 then TestViewRun(Self, Kind, L);
+    finally
+      L.Free;
+    end;
+  end
+  else
+    TestViewRun(Self, Kind, nil);
+end;
 
 { a character of a word for Whole word (Find in Files): a letter or digit of any script, '_' }
 function IsWordCharW(C: WideChar): Boolean;
@@ -16307,8 +17431,8 @@ end;
   asked as Delphi asks it, the file written, the project opened }
 procedure TMainForm.NewProjectOfKind(Kind: TNewProjectKind);
 const
-  KindNames: array[TNewProjectKind] of string = ('Console Application', 'Package', 'DLL');
-  Exts: array[TNewProjectKind] of string = ('dpr', 'dpk', 'dpr');
+  KindNames: array[TNewProjectKind] of string = ('Console Application', 'Package', 'DLL', 'Test Project');
+  Exts: array[TNewProjectKind] of string = ('dpr', 'dpk', 'dpr', 'dpr');
   DllSource =
     '{ Important note about DLL memory management: ShareMem must be the'#13#10 +
     '  first unit in your library''s USES clause AND your project''s (select'#13#10 +
@@ -16330,10 +17454,11 @@ var
 begin
   if not AskNewProject(KindNames[Kind], Exts[Kind], FileName, ProjName) then Exit;
   case Kind of
-    npConsole:
+    npConsole, npTests:
       begin
         { with its .res, as a new application: the program's manifest goes there }
-        WriteFileU(FileName, NewConsoleSource(ProjName, True));
+        if Kind = npConsole then WriteFileU(FileName, NewConsoleSource(ProjName, True))
+        else WriteFileU(FileName, NewTestProjectSource(ProjName));
         NewProjectRes(FileName);
       end;
     npPackage: WriteFileU(FileName, NewPackageSource(ProjName));
@@ -16428,6 +17553,8 @@ begin
       nkUnit: ActNewUnit(FileNewUnitCommand);
       nkComponent: NewComponent;
       nkDll: NewProjectOfKind(npDll);
+      nkTestProject: NewProjectOfKind(npTests);
+      nkTestCase: NewTestCase;
       nkText: NewUntitledPage(UniqueUnitName('File', '', '.txt') + '.txt', '');
       nkBatchFile: NewUntitledPage(UniqueUnitName('Batch', '', '.bat') + '.bat', '');
       nkThread:
@@ -18288,16 +19415,22 @@ begin
   else MessageBeep(MB_ICONASTERISK);
 end;
 
-{ Help in the menus of the Object Inspector and the Object TreeView: Delphi 7's VCL help at the
-  chosen property (the inspector), else at the chosen component's class }
+{ Help in the menus of the Object Inspector and the Object TreeView }
 procedure TMainForm.ViewHelp;
+begin
+  PropertyHelp(FMenuPanel = FInspPanel);
+end;
+
+{ Delphi 7's VCL help at the inspector's chosen property, else at the Object TreeView's chosen
+  component's class: their menus' Help and F1 }
+procedure TMainForm.PropertyHelp(FromInspector: Boolean);
 var
   G: TPropGrid;
   O: TPersistent;
   K: string;
 begin
   K := '';
-  if FMenuPanel = FInspPanel then
+  if FromInspector then
   begin
     G := FInspector.Grid;
     if (G.SelectedRow >= 0) and (G.SelectedRow < G.RowCount) then K := G.Rows[G.SelectedRow].Name;
@@ -20097,32 +21230,37 @@ begin
     Exe := FProject.ExeName;
 end;
 
-{ the program Exe (the project's or its host application) started as Run | Parameters say - its parameters, its
-  folder, the project's environment -, without the debugger; Process: its handle (the caller closes it). A program
-  that asks for administrator rights in its manifest gets Windows' question (ShellExecuteEx); one with an environment
-  of its own is made by CreateProcess. Says why when it cannot start }
-function TMainForm.StartProgram(const Exe: string; out Process: THandle): Boolean;
+{ the program Exe (project P's or its host application) started as P's Run | Parameters say - its parameters, its
+  folder, the project's environment (Env: another environment block) -, without the debugger; Process: its handle (the
+  caller closes it). A program that asks for administrator rights in its manifest gets Windows' question
+  (ShellExecuteEx); one with an environment of its own is made by CreateProcess - Hidden: without a window of a
+  console; Dir: the folder it starts in (else Run | Parameters'). Says why when it cannot start }
+function TMainForm.StartProgram(P: TSdProject; const Exe: string; out Process: THandle; const Env: string = '';
+  Hidden: Boolean = False; const Dir: string = ''): Boolean;
 var
-  Params, Path, WorkDir, Env, Cmd: string;
+  Params, Path, WorkDir, Block, Cmd: string;
+  Flags: DWORD;
   SI: TStartupInfo;
   PI: TProcessInformation;
   SEI: TShellExecuteInfo;
 begin
   Process := 0;
-  Params := FProject.OptStr('Parameters', 'RunParams', '');
+  Params := P.OptStr('Parameters', 'RunParams', '');
   { a Win64 program built with run-time packages finds them in RAD Studio's bin64 (the
     program inherits the PATH of the IDE) }
-  if (FProject.Platform = spWin64) and (FProject.OptInt('Directories', 'UsePackages', 0) <> 0) and
+  if (P.Platform = spWin64) and (P.OptInt('Directories', 'UsePackages', 0) <> 0) and
     (Win64PackageDir <> '') then
   begin
     Path := GetEnvironmentVariable('PATH');
     if not PathHasDir(Path, Win64PackageDir) then
       SetEnvironmentVariable('PATH', PChar(Path + ';' + Win64PackageDir));
   end;
-  WorkDir := FProject.OptStr('Parameters', 'DebugCWD', '');
+  WorkDir := Dir;
+  if WorkDir = '' then WorkDir := P.OptStr('Parameters', 'DebugCWD', '');
   if WorkDir = '' then WorkDir := ExtractFilePath(Exe);
-  Env := ProjectEnvironment(FProject);
-  if Env = '' then
+  Block := Env;
+  if Block = '' then Block := ProjectEnvironment(P);
+  if Block = '' then
   begin
     FillChar(SEI, SizeOf(SEI), 0);
     SEI.cbSize := SizeOf(SEI);
@@ -20143,7 +21281,8 @@ begin
     SI.cb := SizeOf(SI);
     Cmd := '"' + Exe + '" ' + Params;
     UniqueString(Cmd);
-    Result := CreateProcess(nil, PChar(Cmd), nil, nil, False, 0, PChar(Env), PChar(WorkDir), SI, PI);
+    if Hidden then Flags := CREATE_NO_WINDOW else Flags := 0;
+    Result := CreateProcess(nil, PChar(Cmd), nil, nil, False, Flags, PChar(Block), PChar(WorkDir), SI, PI);
     if Result then
     begin
       CloseHandle(PI.hThread);
@@ -20163,7 +21302,7 @@ var
 begin
   Result := False;
   if (FProject = nil) or not RunTarget(Exe) or not DoCompile(False, False, False, True) then Exit;
-  Result := StartProgram(Exe, Process);
+  Result := StartProgram(FProject, Exe, Process);
   if Process <> 0 then CloseHandle(Process);
 end;
 

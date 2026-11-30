@@ -1586,7 +1586,8 @@ begin
       if Place(SampleForLine, FSample.PosFromLine(SampleForLine)) then Exit;
     eeInlineValueChanged:
       if Place(SampleExecLine, FSample.PosFromLine(SampleExecLine)) then Exit;
-    eeGutter, eeRightMargin, eeFolding, eeScrollBar, eeCodeLens, eeProfileHeat, eeCompletion..eeCompAbstract:
+    eeGutter, eeRightMargin, eeFolding, eeScrollBar, eeCodeLens, eeProfileHeat, eeCoverageHit, eeCoverageMiss,
+    eeCompletion..eeCompAbstract:
       Exit;
   else
     for P := 0 to FSample.TextLength - 1 do

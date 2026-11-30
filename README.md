@@ -44,7 +44,9 @@ checks its SHA-256 and starts it, and shows the release notes at the new version
   File Explorer of the project's folders; IDE Insight (Ctrl+.), which finds any command, file,
   option page, component or desktop by name; a Markdown preview; a
   Scintilla code editor with code insight (completion that adds the unit to the uses clause), names coloured by kind, Error Insight with code inspections, quick fixes and unused code faded, Code Lens reference counts, a call hierarchy, a type hierarchy with override markers in the gutter, Go to Symbol, Peek Definition, parameter names inside the line, a minimap, sticky scroll, a bookmarks view,
-  refactorings (Rename, Extract Method, Change Parameters ...), code metrics, a unit dependency graph with its circular references and a source formatter; a sampling profiler with a call tree, a flame graph and the hot lines marked in the editor; the debugger, with the values of a stop at the lines' ends, visualizers for dates, colours, string lists, Variants and sets, and the program's memory leaks in a view, with the stacks that allocated them; light and dark themes. It loads Delphi 7's experts and design packages.
+  refactorings (Rename, Extract Method, Change Parameters ...), code metrics, a unit dependency graph with its circular references and a source formatter; a sampling profiler with a call tree, a flame graph and the hot lines marked in the editor; a Test Explorer that runs the DUnit tests of your projects, debugs them and shows their code coverage beside the code; the debugger, with the values of a stop at the lines' ends, visualizers for dates, colours, string lists, Variants and sets, and the program's memory leaks in a view, with the stacks that allocated them; light and dark themes. It loads Delphi 7's experts and design packages.
+- **Help in Delphi 7's style**: a WinHelp file about the whole IDE, with F1 in every dialog, Options page and
+  view; Delphi 7's own help stays for the language.
 - **Two experts of its own**: an AI assistant and Git, as docked views of the IDE.
 - **The modernized RTL/VCL**: programs built with it can run with UTF-8 as their code page, scale
   per monitor (per-monitor DPI awareness V2), use the current file and folder dialogs, task
@@ -81,7 +83,8 @@ Setup installs the first four, the notices and the license into Delphi 7's `Bin`
   `debugger`), `import`, which takes Delphi 7's settings into D7 Studio's (*Tools | Import Delphi 7
   Settings*), `bugreport`, which makes a bug
   report of D7 Studio's crash log (*Help | Create Bug Report*), and the two
-  experts (`experts\aiharness`, `experts\git`, with the code they share in `experts\kit`);
+  experts (`experts\aiharness`, `experts\git`, with the code they share in `experts\kit`), and `help`, the
+  topics of D7 Studio's WinHelp file;
   `README.md` and `FEATURES.md` with a copy of `patch\MODERNIZATION.md` beside them, as Setup
   installs them into Delphi 7's `Bin` with the release notes, `RELEASE-NOTES.md` at the root.
 - `patch\` - the modernized RTL/VCL as Setup installs it, in two variants, `Update1\` and
@@ -125,3 +128,16 @@ D7 Studio's own work - the IDE, its experts and this project's changes to Delphi
 VCL - is released under the MIT License: [LICENSE.txt](LICENSE.txt). Parts made by others keep
 their own licenses, which it lists. Delphi 7 is not part of D7 Studio: it needs your own licensed
 copy.
+
+## A personal note
+
+It all began in 1990, with Turbo Pascal 1.5 and a blinking cursor.
+
+Pascal became my language, and Delphi became my craft. I used every version of it until 2015, and
+most of the applications of my professional life were written in Delphi.
+
+Of all of them, Delphi 7 stole my heart.
+
+I did not want it to fade away, forgotten on an old CD. D7 Studio is my way of keeping it alive - a
+thank-you to Delphi 7, to the people at Borland who made it, and to everyone who still opens it with
+a smile.

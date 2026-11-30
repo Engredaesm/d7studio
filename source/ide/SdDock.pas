@@ -117,6 +117,7 @@ type
     FStatusText: string;
     FStatusColor: TColor;           // its status line's ground and text (clBtnFace, clBtnText)
     FStatusTextColor: TColor;
+    FStatusAction: TBasicAction;    // what a click on the status line runs (nil: nothing)
     FToolBar: TToolBar;             // the view's tool bar, laid out by the dock (nil: none)
     FFloatOnly: Boolean;            // floats alone, never docks (SetFloatOnly)
     FFloatHome: TRect;              // ... its window's first place
@@ -159,6 +160,9 @@ type
       dock's (a list on clWindow) gives its status line that ground }
     property StatusColor: TColor read FStatusColor write SetStatusColor;
     property StatusTextColor: TColor read FStatusTextColor write SetStatusTextColor;
+    { what a click on the status line runs while it is enabled (Windows' hand over the line then); nil:
+      the line only shows its text }
+    property StatusAction: TBasicAction read FStatusAction write FStatusAction;
     { the view's tool bar (one of its .dfm): the dock lays it out under the caption (and tabs on
       top), above the view, while the view is shown - in the look of every view's bar
       (UIViewToolBar), on its own ground - and moves it with the view }
@@ -246,8 +250,12 @@ type
     FText: string;
     FGround: TColor;
     FInk: TColor;
+    FGroup: TSdDockGroup;           // the group whose shown panel's line it is
+    function ActionReady: Boolean;
+    procedure WMSetCursor(var Message: TWMSetCursor); message WM_SETCURSOR;
   protected
     procedure PaintBuffer(C: TCanvas); override;
+    procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
   public
     constructor Create(AOwner: TComponent); override;
     { a panel's text and colours, repainted when they change }
@@ -647,6 +655,9 @@ type
   end;
 
 implementation
+
+uses
+  ActnList;
 
 const
   Gap = 3;                // splitters
@@ -1058,6 +1069,36 @@ end;
 procedure TSdDockStatus.PaintBuffer(C: TCanvas);
 begin
   UIDrawViewStatus(C.Handle, ClientRect, FText, FGround, FInk);
+end;
+
+{ the panel's StatusAction, there and enabled (an action updates its state first) }
+function TSdDockStatus.ActionReady: Boolean;
+var
+  A: TBasicAction;
+begin
+  Result := False;
+  if (FGroup = nil) or (FGroup.FActive = nil) then Exit;
+  A := FGroup.FActive.FStatusAction;
+  if A = nil then Exit;
+  A.Update;
+  Result := not (A is TCustomAction) or TCustomAction(A).Enabled;
+end;
+
+procedure TSdDockStatus.WMSetCursor(var Message: TWMSetCursor);
+begin
+  if (Message.HitTest = HTCLIENT) and ActionReady then
+  begin
+    SetCursor(LoadCursor(0, IDC_HAND));
+    Message.Result := 1;
+  end
+  else
+    inherited;
+end;
+
+procedure TSdDockStatus.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseUp(Button, Shift, X, Y);
+  if (Button = mbLeft) and PtInRect(ClientRect, Point(X, Y)) and ActionReady then FGroup.FActive.FStatusAction.Execute;
 end;
 
 { ---------------------------------------------------------------- TSdDockSizer }
@@ -1889,6 +1930,7 @@ begin
   Result.FTabs.Parent := Self;
   Result.FTabs.PopupMenu := FCaptionMenu;
   Result.FStatus := TSdDockStatus.Create(Self);
+  Result.FStatus.FGroup := Result;
   Result.FStatus.Visible := False;
   Result.FStatus.Parent := Self;
   PlaceGroup(Result, A, Before);

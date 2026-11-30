@@ -32,7 +32,7 @@ const
   MARGIN_SYMBOLS = 1;
   MARGIN_HISTORY = 2;
   MARGIN_FOLD = 3;
-  MARGIN_HEAT = 4;           // the profile's heat of the lines (ShowHeat): a strip the window paints (PaintHeat)
+  MARGIN_HEAT = 4;           // a strip the window paints (PaintMargins): the profile's heat (ShowHeat), a coverage (ShowCoverage)
   HeatMarginWidth = 5;
   { symbol markers (higher numbers are drawn on top) }
   MK_BOOKMARK0 = 0;          // 0..9
@@ -363,10 +363,18 @@ type
     FHeatLines: array of Integer;
     FHeatTexts: array of string;
     FHeatLevels: array of Integer;
+    { a test run's coverage (ShowCoverage): its lines with code, and whether each ran }
+    FCoverLines: array of Integer;
+    FCoverRun: array of Boolean;
+    { the images of the lines in the symbol margin (ShowLineIcons): the lines, their images' indexes in IconList }
+    FIconLines: array of Integer;
+    FIconImages: array of Integer;
     procedure WriteLineNotes;
-    procedure ApplyHeatMargin;
-    { the heat's strip into DC (0: the window's own) }
-    procedure PaintHeat(DC: HDC);
+    { the strip of MARGIN_HEAT: as wide as HeatMarginWidth while it shows heat or coverage, else none }
+    procedure ApplyStripMargin;
+    procedure MarginsChanged;
+    { what the window paints over the margins after Scintilla, into DC (0: the window's own) }
+    procedure PaintMargins(DC: HDC);
     function LensEndText(Line: Integer): string;
     function LineValueIndex(Line: Integer): Integer;
     function LineRowAt(X, Y: Integer; out Line, Sub, Wraps: Integer): Boolean;
@@ -772,6 +780,19 @@ type
     function HeatShown: Boolean;
     { the heat's notes as <line>: <text>; (1-based), for the state dump }
     function HeatDump: string;
+    { a test run's coverage: in the strip next to the text, the lines Lines[K] (0-based) in the colour of the lines
+      run when Run[K], else of the lines not run - over a profile's heat; in place of the coverage there was (Count
+      0: none) }
+    procedure ShowCoverage(const Lines: array of Integer; const Run: array of Boolean; Count: Integer);
+    function CoverageShown: Boolean;
+    { the coverage as <line><+ run, - not run>; (1-based), for the state dump }
+    function CoverageDump: string;
+    { the image Images[K] (an index into SdIcons' IconList) in the symbol margin at line Lines[K] (0-based), under a
+      marker of the line; in place of the images there were (Count 0: none) }
+    procedure ShowLineIcons(const Lines, Images: array of Integer; Count: Integer);
+    { the image at line Line (0-based) of ShowLineIcons: its index, -1 none }
+    function LineIconAt(Line: Integer): Integer;
+    function LineIconsShown: Boolean;
     { the values at client X, Y (their text): their line }
     function LineValuesAt(X, Y: Integer; out Line: Integer): Boolean;
     { the margin at client X (MARGIN_NUMBERS ... MARGIN_FOLD; -1: the text) }
@@ -1172,7 +1193,7 @@ const
 implementation
 
 uses
-  Math, SdIcons, SdPasLex, SdZoom;
+  Math, CommCtrl, SdIcons, SdPasLex, SdZoom;
 
 { Sync Edit's (after CaretCount) }
 procedure SyncEditUpdate(E: TSciEdit); forward;
@@ -1979,7 +2000,7 @@ begin
   else if FWindow.FViewKey <> ViewKey then ApplyView
   else SetupLineNumbers(False);
   RestoreView;
-  ApplyHeatMargin;
+  ApplyStripMargin;
   UpdateLineMarks(True);
   if FTrimPending and FWindow.HandleAllocated then PostMessage(FWindow.Handle, WM_SCITRIMUNDO, 0, 0);
   if FBlocksStale or FFindStale or FMarksDirty then ScheduleIdle;
@@ -4503,6 +4524,7 @@ var
   None: array of Integer;
 begin
   if not Ready then Exit;
+  None := nil;
   FillRanges(Ind, Starts, Lens, None, Count);
   FMarksDirty := True;
   MarksChanged;
@@ -7053,11 +7075,7 @@ begin
     FHeatLevels[I] := Levels[I];
   end;
   WriteLineNotes;
-  if FWindow <> nil then
-  begin
-    ApplyHeatMargin;
-    FWindow.Invalidate;
-  end;
+  MarginsChanged;
 end;
 
 function TSciEdit.HeatShown: Boolean;
@@ -7073,52 +7091,145 @@ begin
   for I := 0 to High(FHeatLines) do Result := Result + Format('%d: %s;', [FHeatLines[I] + 1, FHeatTexts[I]]);
 end;
 
-{ the strip of the heat: as wide as HeatMarginWidth while there is heat, else none }
-procedure TSciEdit.ApplyHeatMargin;
+{ the strip's width, and the window painted again: after the heat, the coverage or the lines' images changed }
+procedure TSciEdit.MarginsChanged;
+begin
+  if FWindow = nil then Exit;
+  ApplyStripMargin;
+  FWindow.Invalidate;
+end;
+
+procedure TSciEdit.ApplyStripMargin;
 var
   W: Integer;
 begin
-  if FDiffView or (Length(FHeatLines) = 0) then W := 0 else W := HeatMarginWidth;
+  if FDiffView or ((Length(FHeatLines) = 0) and (Length(FCoverLines) = 0)) then W := 0 else W := HeatMarginWidth;
   if Sci(SCI_GETMARGINWIDTHN, MARGIN_HEAT) <> W then Sci(SCI_SETMARGINWIDTHN, MARGIN_HEAT, W);
 end;
 
-{ the heat's strip over the heat margin, after Scintilla painted the window: each line with heat in the Profiler
-  heat colour, the lower its level the nearer the gutter's colour; a folded line's not }
-procedure TSciEdit.PaintHeat(DC: HDC);
+procedure TSciEdit.ShowCoverage(const Lines: array of Integer; const Run: array of Boolean; Count: Integer);
+var
+  I: Integer;
+begin
+  if not Ready or ((Count = 0) and (Length(FCoverLines) = 0)) then Exit;
+  SetLength(FCoverLines, Count);
+  SetLength(FCoverRun, Count);
+  for I := 0 to Count - 1 do
+  begin
+    FCoverLines[I] := Lines[I];
+    FCoverRun[I] := Run[I];
+  end;
+  MarginsChanged;
+end;
+
+function TSciEdit.CoverageShown: Boolean;
+begin
+  Result := Length(FCoverLines) > 0;
+end;
+
+function TSciEdit.CoverageDump: string;
+const
+  Mark: array[Boolean] of string = ('-', '+');
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to High(FCoverLines) do Result := Result + Format('%d%s;', [FCoverLines[I] + 1, Mark[FCoverRun[I]]]);
+end;
+
+procedure TSciEdit.ShowLineIcons(const Lines, Images: array of Integer; Count: Integer);
+var
+  I: Integer;
+begin
+  if (Count = 0) and (Length(FIconLines) = 0) then Exit;
+  SetLength(FIconLines, Count);
+  SetLength(FIconImages, Count);
+  for I := 0 to Count - 1 do
+  begin
+    FIconLines[I] := Lines[I];
+    FIconImages[I] := Images[I];
+  end;
+  if FWindow <> nil then FWindow.Invalidate;
+end;
+
+function TSciEdit.LineIconsShown: Boolean;
+begin
+  Result := Length(FIconLines) > 0;
+end;
+
+function TSciEdit.LineIconAt(Line: Integer): Integer;
+var
+  I: Integer;
+begin
+  I := IndexOfLine(FIconLines, Line);
+  if I >= 0 then Result := FIconImages[I] else Result := -1;
+end;
+
+{ After Scintilla painted the window: in the strip of MARGIN_HEAT each line with heat in the Profiler heat colour, the
+  lower its level the nearer the gutter's colour, and over it the lines of a coverage in the colours of the lines run
+  and not run; in the symbol margin the lines' images, where the line has no marker of its own. A folded line gets
+  none of them }
+procedure TSciEdit.PaintMargins(DC: HDC);
 const
   LevelShare: array[1..HeatLevels] of Integer = (30, 55, 80, 100);
 var
   Own: Boolean;
-  M, X, W, I, L, Y, H, Bottom: Integer;
+  M, X, W, I, Y, H, Bottom, SymX, SymW: Integer;
   Heat, Gutter: TColor;
   Brushes: array[1..HeatLevels] of HBRUSH;
-  R: TRect;
+  CoverBrushes: array[Boolean] of HBRUSH;
+  B: Boolean;
+
+  { line L's rows in the window: False when the line is hidden or out of sight }
+  function LineRows(L: Integer): Boolean;
+  begin
+    Result := False;
+    if (L < 0) or (L >= LineCount) or (Sci(SCI_GETLINEVISIBLE, L) = 0) then Exit;
+    Y := Sci(SCI_POINTYFROMPOSITION, 0, PosFromLine(L));
+    H := Sci(SCI_TEXTHEIGHT, L) * Max(1, Sci(SCI_WRAPCOUNT, L));
+    Result := (Y + H > 0) and (Y < Bottom);
+  end;
+
+  procedure Strip(L: Integer; Brush: HBRUSH);
+  var
+    R: TRect;
+  begin
+    if not LineRows(L) then Exit;
+    R := Rect(X, Y, X + W, Y + H);
+    FillRect(DC, R, Brush);
+  end;
+
 begin
-  if (FWindow = nil) or (Length(FHeatLines) = 0) then Exit;
+  if (FWindow = nil) or ((Length(FHeatLines) = 0) and (Length(FCoverLines) = 0) and (Length(FIconLines) = 0)) then
+    Exit;
   W := Sci(SCI_GETMARGINWIDTHN, MARGIN_HEAT);
-  if W <= 0 then Exit;
   X := 0;
   for M := MARGIN_NUMBERS to MARGIN_FOLD do Inc(X, Sci(SCI_GETMARGINWIDTHN, M));
+  SymX := Sci(SCI_GETMARGINWIDTHN, MARGIN_NUMBERS);
+  SymW := Sci(SCI_GETMARGINWIDTHN, MARGIN_SYMBOLS);
   Bottom := FWindow.ClientHeight;
   Heat := ColorToRGB(ThemeFore(eeProfileHeat));
   Gutter := ColorToRGB(ThemeBack(eeGutter));
   for I := 1 to HeatLevels do Brushes[I] := CreateSolidBrush(ColorToRGB(UIBlend(Heat, Gutter, LevelShare[I])));
+  CoverBrushes[True] := CreateSolidBrush(ColorToRGB(ThemeFore(eeCoverageHit)));
+  CoverBrushes[False] := CreateSolidBrush(ColorToRGB(ThemeFore(eeCoverageMiss)));
   Own := DC = 0;
   if Own then DC := GetDCEx(FWindow.Handle, 0, DCX_CACHE or DCX_CLIPCHILDREN or DCX_CLIPSIBLINGS);
   try
-    for I := 0 to High(FHeatLines) do
+    if W > 0 then
     begin
-      L := FHeatLines[I];
-      if (L < 0) or (L >= LineCount) or (Sci(SCI_GETLINEVISIBLE, L) = 0) then Continue;
-      Y := Sci(SCI_POINTYFROMPOSITION, 0, PosFromLine(L));
-      H := Sci(SCI_TEXTHEIGHT, L) * Max(1, Sci(SCI_WRAPCOUNT, L));
-      if (Y + H <= 0) or (Y >= Bottom) then Continue;
-      R := Rect(X, Y, X + W, Y + H);
-      FillRect(DC, R, Brushes[Max(1, Min(HeatLevels, FHeatLevels[I]))]);
+      for I := 0 to High(FHeatLines) do Strip(FHeatLines[I], Brushes[Max(1, Min(HeatLevels, FHeatLevels[I]))]);
+      for I := 0 to High(FCoverLines) do Strip(FCoverLines[I], CoverBrushes[FCoverRun[I]]);
     end;
+    if (SymW >= 16) and (IconList <> nil) then
+      for I := 0 to High(FIconLines) do
+        if LineRows(FIconLines[I]) and (MarkerGet(FIconLines[I]) and MK_SYMBOL_MASK = 0) then
+          ImageList_Draw(IconList.Handle, FIconImages[I], DC, SymX + (SymW - 16) div 2, Y + (H - 16) div 2,
+            ILD_TRANSPARENT);
   finally
     if Own then ReleaseDC(FWindow.Handle, DC);
     for I := 1 to HeatLevels do DeleteObject(Brushes[I]);
+    for B := False to True do DeleteObject(CoverBrushes[B]);
   end;
 end;
 
@@ -7771,11 +7882,11 @@ begin
     Sci(SCI_SETMARGINWIDTHN, MARGIN_HISTORY, 4)
   else
     Sci(SCI_SETMARGINWIDTHN, MARGIN_HISTORY, 0);
-  { the profile's heat: a strip of the gutter's colour, PaintHeat draws on it }
+  { the strip of the heat and the coverage: the gutter's colour, PaintMargins draws on it }
   Sci(SCI_SETMARGINTYPEN, MARGIN_HEAT, SC_MARGIN_COLOUR);
   Sci(SCI_SETMARGINBACKN, MARGIN_HEAT, SciColor(ThemeBack(eeGutter)));
   Sci(SCI_SETMARGINMASKN, MARGIN_HEAT, 0);
-  ApplyHeatMargin;
+  ApplyStripMargin;
   { folding }
   Sci(SCI_SETMARGINTYPEN, MARGIN_FOLD, SC_MARGIN_COLOUR);
   Sci(SCI_SETMARGINBACKN, MARGIN_FOLD, SciColor(ThemeBack(eeGutter)));
@@ -9013,14 +9124,14 @@ end;
 procedure TSciWindow.WMPaint(var Message: TWMPaint);
 begin
   DefaultHandler(Message);
-  if FEdit <> nil then FEdit.PaintHeat(0);
+  if FEdit <> nil then FEdit.PaintMargins(0);
 end;
 
-{ the window drawn into another DC (PrintWindow): Scintilla's drawing, then the heat's strip }
+{ the window drawn into another DC (PrintWindow): Scintilla's drawing, then what PaintMargins adds }
 procedure TSciWindow.WMPrintClient(var Message: TMessage);
 begin
   DefaultHandler(Message);
-  if FEdit <> nil then FEdit.PaintHeat(HDC(Message.WParam));
+  if FEdit <> nil then FEdit.PaintMargins(HDC(Message.WParam));
 end;
 
 procedure TSciWindow.WMNCPaint(var Message: TWMNCPaint);

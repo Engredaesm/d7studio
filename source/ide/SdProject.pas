@@ -192,6 +192,8 @@ type
     function OptInt(const Section, Key: string; Default: Integer): Integer;
     { the conditional defines of Directories/Conditionals, a line each (trimmed, no empty one) }
     function Conditionals: string;
+    { Define among the conditional defines, the options saved; False when it was there already }
+    function AddConditional(const Define: string): Boolean;
     procedure SetOptStr(const Section, Key, Value: string);
     procedure SetOptInt(const Section, Key: string; Value: Integer);
     property FileName: string read FFileName;
@@ -283,8 +285,8 @@ type
   public
     constructor Create;
     destructor Destroy; override;
-    { an unsaved unit: Bytes = the file as Save would write it, Dfm = its form ('' = none) }
-    procedure AddUnit(const RealName, Bytes, Dfm: string);
+    { an unsaved unit: Bytes = the file as Save would write it, Dfm = its form ('' = none); the copy's name }
+    function AddUnit(const RealName, Bytes, Dfm: string): string;
     { another file the compile reads as the IDE holds it: the project's .res with the unsaved
       resource pages (beside the project source, where dcc32 looks for its $R *.res first) }
     procedure AddFile(const RealName, Bytes: string);
@@ -387,6 +389,12 @@ function NewFrameDfm(const FrameName: string): string;
 { Delphi 7's console application; LinkRes: with $R *.res after the uses clause, as Delphi 7's
   application has it - the .res that carries the program's icon and D7 Studio's manifest }
 function NewConsoleSource(const ProjName: string; LinkRes: Boolean = False): string;
+{ a DUnit test program (File | New | Other | Test Project): DUnit's window runs its registered tests, with  *.res }
+function NewTestProjectSource(const ProjName: string): string;
+{ a DUnit test unit (File | New | Other | Test Case): a TTestCase of the class AClass of the unit TestedUnit - made in
+  SetUp (with Create(nil) when Component) and freed in TearDown -, or of its routines (AClass ''), a test of each of
+  Methods, which fails until it is written; registered in the unit's initialization }
+function NewTestCaseSource(const UnitName, TestedUnit, AClass: string; Component: Boolean; Methods: TStrings): string;
 { Requires: the packages of the requires clause, separated by commas }
 function NewPackageSource(const PackageName: string; const Description: string = '';
   const Requires: string = 'rtl'): string;
@@ -1757,6 +1765,78 @@ begin
     'end.' + CRLF;
 end;
 
+function NewTestProjectSource(const ProjName: string): string;
+begin
+  Result :=
+    'program ' + ProjName + ';' + CRLF + CRLF +
+    'uses' + CRLF +
+    '  Forms,' + CRLF +
+    '  TestFramework,' + CRLF +
+    '  GUITestRunner;' + CRLF + CRLF +
+    '{$R *.res}' + CRLF + CRLF +
+    'begin' + CRLF +
+    '  Application.Initialize;' + CRLF +
+    '  GUITestRunner.RunRegisteredTests;' + CRLF +
+    'end.' + CRLF;
+end;
+
+function NewTestCaseSource(const UnitName, TestedUnit, AClass: string; Component: Boolean; Methods: TStrings): string;
+var
+  Name, Field, Decl, Impl, Target, M: string;
+  Done: TStringList;
+  I: Integer;
+begin
+  if AClass <> '' then Target := AClass else Target := TestedUnit;
+  Name := Target;
+  if (Length(Name) > 1) and (UpCase(Name[1]) = 'T') and (Name[2] in ['A'..'Z']) then Delete(Name, 1, 1);
+  Name := 'TTest' + Name;
+  Field := '';
+  if AClass <> '' then Field := 'F' + Copy(Name, 6, MaxInt);
+  Decl := '';
+  Impl := '';
+  Done := TStringList.Create;
+  try
+    Done.Sorted := True;
+    Done.Duplicates := dupIgnore;
+    for I := 0 to Methods.Count - 1 do
+    begin
+      M := 'Test' + Methods[I];
+      if Done.IndexOf(M) >= 0 then Continue;           // overloads: one test
+      Done.Add(M);
+      Decl := Decl + '    procedure ' + M + ';' + CRLF;
+      Impl := Impl + 'procedure ' + Name + '.' + M + ';' + CRLF + 'begin' + CRLF +
+        '  Fail(''Write the test of ' + Target + '.' + Methods[I] + ''');' + CRLF + 'end;' + CRLF + CRLF;
+    end;
+  finally
+    Done.Free;
+  end;
+  Result := 'unit ' + UnitName + ';' + CRLF + CRLF +
+    'interface' + CRLF + CRLF +
+    'uses' + CRLF +
+    '  TestFramework, ' + TestedUnit + ';' + CRLF + CRLF +
+    'type' + CRLF +
+    '  ' + Name + ' = class(TTestCase)' + CRLF;
+  if Field <> '' then Result := Result + '  private' + CRLF + '    ' + Field + ': ' + AClass + ';' + CRLF;
+  Result := Result +
+    '  public' + CRLF +
+    '    procedure SetUp; override;' + CRLF +
+    '    procedure TearDown; override;' + CRLF +
+    '  published' + CRLF + Decl +
+    '  end;' + CRLF + CRLF +
+    'implementation' + CRLF + CRLF +
+    'procedure ' + Name + '.SetUp;' + CRLF + 'begin' + CRLF;
+  if Field <> '' then
+    if Component then Result := Result + '  ' + Field + ' := ' + AClass + '.Create(nil);' + CRLF
+    else Result := Result + '  ' + Field + ' := ' + AClass + '.Create;' + CRLF;
+  Result := Result + 'end;' + CRLF + CRLF +
+    'procedure ' + Name + '.TearDown;' + CRLF + 'begin' + CRLF;
+  if Field <> '' then Result := Result + '  ' + Field + '.Free;' + CRLF;
+  Result := Result + 'end;' + CRLF + CRLF + Impl +
+    'initialization' + CRLF +
+    '  RegisterTest(' + Name + '.Suite);' + CRLF +
+    'end.' + CRLF;
+end;
+
 { Delphi 7's new package (File | New | Package): its switches written into the source, design
   and run time, requires rtl }
 function NewPackageSource(const PackageName: string; const Description: string = '';
@@ -2559,6 +2639,25 @@ begin
     D := Trim(Copy(S, 1, I - 1));
     Delete(S, 1, I);
     if D <> '' then Result := Result + D + CRLF;
+  end;
+end;
+
+function TSdProject.AddConditional(const Define: string): Boolean;
+var
+  L: TStringList;
+  S: string;
+begin
+  L := TStringList.Create;
+  try
+    L.Text := Conditionals;
+    Result := L.IndexOf(Define) < 0;
+    if not Result then Exit;
+    S := Trim(OptStr('Directories', 'Conditionals', ''));
+    if S <> '' then S := S + ';';
+    SetOptStr('Directories', 'Conditionals', S + Define);
+    SaveOptions;
+  finally
+    L.Free;
   end;
 end;
 
@@ -3644,13 +3743,11 @@ begin
   Add(ScratchName, RealName);
 end;
 
-procedure TSdScratchBuild.AddUnit(const RealName, Bytes, Dfm: string);
-var
-  S: string;
+function TSdScratchBuild.AddUnit(const RealName, Bytes, Dfm: string): string;
 begin
-  S := NewName(RealName);
-  Put(S, RealName, Bytes);
-  if Dfm <> '' then Put(ChangeFileExt(S, '.dfm'), ChangeFileExt(RealName, '.dfm'), Dfm);
+  Result := NewName(RealName);
+  Put(Result, RealName, Bytes);
+  if Dfm <> '' then Put(ChangeFileExt(Result, '.dfm'), ChangeFileExt(RealName, '.dfm'), Dfm);
 end;
 
 procedure TSdScratchBuild.AddFile(const RealName, Bytes: string);

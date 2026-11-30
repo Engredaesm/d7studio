@@ -183,6 +183,9 @@ type
     constructor Create;
     destructor Destroy; override;
     function QualifiedName: string;   // Unit1.TForm1.Button1Click
+    { a class or interface: it is AName or derives from it - by its ancestors, else (an ancestor's source not found)
+      by the ancestor its declaration writes }
+    function DescendsFrom(const AName: string): Boolean;
   end;
 
   TCIBrowseUnit = class
@@ -203,6 +206,8 @@ type
     ClassList: TList;             // every class and interface of Units
     constructor Create;
     destructor Destroy; override;
+    { the unit of the file FileName (nil: none) }
+    function UnitOfFile(const FileName: string): TCIBrowseUnit;
   end;
 
   TCIGetSourceEvent = function(const FileName: string; var Source: string): Boolean of object;
@@ -4022,6 +4027,56 @@ begin
   inherited Destroy;
 end;
 
+{ the name of the ancestor a declaration writes ('TTestCase' of "TX = class(TTestCase, IX)", the unit's name dropped),
+  '' none }
+function WrittenAncestor(const Decl: string): string;
+var
+  I, J: Integer;
+  S: string;
+begin
+  Result := '';
+  S := StringReplace(Decl, ' ', '', [rfReplaceAll]);
+  I := Pos('CLASS(', UpperCase(S));
+  if I > 0 then
+    Inc(I, Length('CLASS('))
+  else
+  begin
+    I := Pos('INTERFACE(', UpperCase(S));
+    if I = 0 then Exit;
+    Inc(I, Length('INTERFACE('));
+  end;
+  J := I;
+  while (J <= Length(S)) and (S[J] in ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) do Inc(J);
+  Result := Copy(S, I, J - I);
+  I := LastDelimiter('.', Result);
+  if I > 0 then Delete(Result, 1, I);
+end;
+
+function TCIBrowseSym.DescendsFrom(const AName: string): Boolean;
+var
+  C: TCIBrowseSym;
+  Depth: Integer;
+begin
+  Result := False;
+  C := Self;
+  Depth := 0;
+  while (C <> nil) and (Depth < 64) do
+  begin
+    if SameText(C.Name, AName) then
+    begin
+      Result := True;
+      Exit;
+    end;
+    if C.Ancestor = nil then
+    begin
+      Result := SameText(WrittenAncestor(C.Decl), AName);
+      Exit;
+    end;
+    C := C.Ancestor;
+    Inc(Depth);
+  end;
+end;
+
 function TCIBrowseSym.QualifiedName: string;
 begin
   if Kind = ckUnit then Result := Name
@@ -4058,6 +4113,18 @@ begin
   inherited Create;
   Units := TList.Create;
   ClassList := TList.Create;
+end;
+
+function TCIBrowseModel.UnitOfFile(const FileName: string): TCIBrowseUnit;
+var
+  I: Integer;
+begin
+  for I := 0 to Units.Count - 1 do
+  begin
+    Result := TCIBrowseUnit(Units[I]);
+    if SameText(Result.FileName, FileName) then Exit;
+  end;
+  Result := nil;
 end;
 
 destructor TCIBrowseModel.Destroy;
