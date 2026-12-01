@@ -381,8 +381,8 @@ begin
   { Preferences | User interface: the UI font (default: the message font of the system), the
     fixed-size font of the debugger's views and the update notes (default: SdUI.UIAssignFixedFont),
     the keys that make the wheel zoom in the order of TSdWheelZoomKey (SdZoom) }
-  FillFontChoice(cbUIFont, cbUIFontSize);
-  FillFontChoice(cbFixedFont, cbFixedFontSize);
+  FillFontChoice(cbUIFont, cbUIFontSize, UIFontSizes);
+  FillFontChoice(cbFixedFont, cbFixedFontSize, UIFontSizes);
   for K := Low(TSdWheelZoomKey) to High(TSdWheelZoomKey) do cbZoomKey.Items.Add(WheelZoomKeyNames[K]);
 end;
 

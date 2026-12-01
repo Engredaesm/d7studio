@@ -141,11 +141,13 @@ begin
     D.DiffList.ItemHeight := D.DiffList.Canvas.TextHeight('Ag') + 3;
     D.TitleLabel.Caption := Change.Title;
     D.FillDiff(Change.Before, Change.After, Removed, Added);
-    if Removed = 0 then Counts := Format('Adds %s.', [Lines(Added)])
+    if Change.IsAction then Counts := ''
+    else if Removed = 0 then Counts := Format('Adds %s.', [Lines(Added)])
     else if Added = 0 then Counts := Format('Removes %s.', [Lines(Removed)])
     else Counts := Format('Replaces %s with %d.', [Lines(Removed), Added]);
-    if Change.Notes <> '' then Notes := Change.Notes + '  ' + Counts + '  (' + Tool.Name + ')'
-    else Notes := 'The assistant asks to use ' + Tool.Name + '.  ' + Counts;
+    if Counts <> '' then Counts := '  ' + Counts;
+    if Change.Notes <> '' then Notes := Change.Notes + Counts + '  (' + Tool.Name + ')'
+    else Notes := 'The assistant asks to use ' + Tool.Name + '.' + Counts;
     D.NotesLabel.Caption := Notes;
     case D.ShowModal of
       mrYes: Result := aaAllow;

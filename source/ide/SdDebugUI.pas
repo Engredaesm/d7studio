@@ -17,7 +17,8 @@ interface
 
 uses
   Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, StdCtrls, ComCtrls, ExtCtrls, SdUI, SdDialogs, SdDbgEval,
-  SdDbgEngine, SdDebuggerOptions, SdDebugViews, SdCpuView, SdDebugInspector, SdWatchViewFrame, SdSourceBPDlg, SdWatchEditDlg;
+  SdDbgEngine, SdDbgTarget, SdDebuggerOptions, SdDebugViews, SdCpuView, SdDebugInspector, SdWatchViewFrame, SdSourceBPDlg,
+  SdWatchEditDlg;
 
 type
   TDebugLocationEvent = procedure(const FileName: string; Line: Integer) of object;
@@ -96,6 +97,8 @@ type
     FOnDeclaredTypes: TDeclaredTypesEvent;
     FDeclKey: string;               // the stop and frame FDeclTypes are of
     FDeclTypes: TStringList;        // the expressions asked for there, Objects their date type (0: none)
+    FMachineChosen: Boolean;        // UseMachine chose the next session's machine (else: this one)
+    procedure TakeMachine;
     procedure DbgStateChange(Sender: TObject);
     procedure PrepareSession(SourceDirs: TStrings);
     procedure ClearTimerTick(Sender: TObject);
@@ -173,6 +176,15 @@ type
     { Run | Attach to Process: a session with the running process Pid; Detach From Program ends
       a session and lets the program run on }
     function Attach(Pid: Cardinal; SourceDirs: TStrings): Boolean;
+    { the machine of the next session (Run, Attach): '' this one, else the remote debugger agent at Host
+      ('host' or 'host:port'), connected now - or the connection to it kept from before; RemoteExe: the
+      program's path there (Run). False, with Error, when the agent cannot be reached; only while no session runs.
+      A session started without it runs on this machine }
+    function UseMachine(const Host, RemoteExe: string; out Error: string): Boolean;
+    { the processes of the machine at Host ('' this one) as Attach to Process lists them }
+    function MachineProcesses(const Host: string; out List: TDbgProcessList; out About, Error: string): Boolean;
+    { UseMachine's choice dropped: the session it was for does not start (the next one runs here) }
+    procedure ForgetMachine;
     procedure Detach;
     { not "Continue": inside this class that name would hide System.Continue in every loop }
     procedure Resume;
@@ -314,7 +326,7 @@ function FrameHeader(const F: TDbgFrame): string;
 implementation
 
 uses
-  CommCtrl, SdFileNames, SdEvalDlg, SdSettings, SdCrashLog;
+  CommCtrl, SdFileNames, SdEvalDlg, SdSettings, SdCrashLog, SdSysInfo, SdDbgRemote;
 
 function FrameHeader(const F: TDbgFrame): string;
 begin
@@ -620,6 +632,7 @@ end;
 function TDebugController.Run(const Exe, Params, WorkDir: string; SourceDirs: TStrings; StopAtEntry: Boolean;
   const Env: string): Boolean;
 begin
+  TakeMachine;
   PrepareSession(SourceDirs);
   FDbg.StopAtEntry := StopAtEntry;
   FDbg.Environment := Env;
@@ -631,12 +644,81 @@ end;
 
 function TDebugController.Attach(Pid: Cardinal; SourceDirs: TStrings): Boolean;
 begin
+  TakeMachine;
   PrepareSession(SourceDirs);
   FDbg.StopAtEntry := False;
   Result := FDbg.Attach(Pid);
   if not Result then
     MessageBox(FOwner.Handle, PChar('Unable to attach to the process:'#13#10 + FDbg.LastError), 'Error',
       MB_OK or MB_ICONERROR);
+end;
+
+function TDebugController.UseMachine(const Host, RemoteExe: string; out Error: string): Boolean;
+var
+  RT: TDbgRemoteTarget;
+begin
+  Result := not Active;
+  Error := '';
+  if not Result then
+  begin
+    Error := 'A program is already being debugged';
+    Exit;
+  end;
+  FDbg.RemoteExeName := '';
+  if Trim(Host) = '' then
+  begin
+    if FDbg.Target.IsRemote then FDbg.Target := nil;
+    FMachineChosen := True;
+    Exit;
+  end;
+  { the connection to that agent kept from before while it still answers (the agent may have been restarted), else a
+    new one }
+  if not ((FDbg.Target is TDbgRemoteTarget) and TDbgRemoteTarget(FDbg.Target).IsAt(Host) and
+    not TDbgRemoteTarget(FDbg.Target).Lost and TDbgRemoteTarget(FDbg.Target).Alive) then
+  begin
+    { an agent serves one client: the connection to another one goes first }
+    if FDbg.Target.IsRemote then FDbg.Target := nil;
+    RT := TDbgRemoteTarget.ConnectTo(Host, Error);
+    Result := RT <> nil;
+    if not Result then Exit;
+    FDbg.Target := RT;
+    AddLogKind('Remote: ' + RT.Description, ekProcess);
+    AddHistory(Settings, RemoteMachinesHistory, Trim(Host));
+  end;
+  FDbg.RemoteExeName := RemoteExe;
+  FMachineChosen := True;
+end;
+
+procedure TDebugController.ForgetMachine;
+begin
+  FMachineChosen := False;
+  FDbg.RemoteExeName := '';
+end;
+
+{ the machine UseMachine chose for this session, else this one }
+procedure TDebugController.TakeMachine;
+var
+  Error: string;
+begin
+  if not FMachineChosen then UseMachine('', '', Error);
+  FMachineChosen := False;
+end;
+
+function TDebugController.MachineProcesses(const Host: string; out List: TDbgProcessList; out About, Error: string): Boolean;
+begin
+  List := nil;
+  About := '';
+  Result := UseMachine(Host, '', Error);
+  if Result then
+  begin
+    List := FDbg.Target.ListProcesses;
+    if FDbg.Target is TDbgRemoteTarget then
+      About := TDbgRemoteTarget(FDbg.Target).Description
+    else
+      About := Format('%s, %s (this computer)', [ComputerName, WindowsDescription]);
+  end;
+  { listed only: the next session chooses its machine itself (the connection stays for it) }
+  FMachineChosen := False;
 end;
 
 procedure TDebugController.Detach;
@@ -802,8 +884,11 @@ begin
   FExecLine := 0;
   ForgetWatchPlaces;
   ClearViews;
-  { a detached program runs on (the engine logged the detach) }
-  if DebuggerOptions.LogKinds[ekProcess] and not FDbg.Detached then
+  { a detached program runs on (the engine logged the detach); one of another machine whose agent was lost too }
+  if (FDbg.Target is TDbgRemoteTarget) and TDbgRemoteTarget(FDbg.Target).Lost then
+    AddLogKind(Format('Remote: %s - the program runs on there without the debugger',
+      [TDbgRemoteTarget(FDbg.Target).LostError]), ekProcess)
+  else if DebuggerOptions.LogKinds[ekProcess] and not FDbg.Detached then
     AddLogKind(Format('Process terminated with exit code %d', [ExitCode]), ekProcess);
   if Assigned(FOnStateChange) then FOnStateChange(Self);
 end;

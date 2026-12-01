@@ -120,6 +120,10 @@ type
     { the debug information of a module's file: its TD32 information (in the file or kept apart by D7
       Studio) - a program's (Exe) also its detailed map file -, nil when it has none; the caller owns it }
     class function DebugInfoOf(const Path: string; Exe: Boolean = False): TTD32Info;
+    { the image loaded at Base is the file LocalFile: their PE headers name the same build - the
+      sections' places, sizes and flags, the entry point, the sizes, the checksum, the time stamp. Delphi
+      7's linker writes one time stamp into every build: the rest tells its builds apart }
+    function ImageMatches(Base: Cardinal; const LocalFile: string): Boolean;
     { exports }
     function FindExport(M: TDbgModule; const Name: string): Cardinal;
     { the code export of M nearest below Addr: Name its routine ('Unit.Routine' for a Delphi export, the
@@ -146,10 +150,6 @@ type
     property SourceFolders: TStringList read FSrcDirs;
   end;
 
-{ Size bytes at Addr of the process Process (a handle with PROCESS_VM_READ): False when not all of them can
-  be read - the ReadMemRaw of the views of another process }
-function ReadProcessBytes(Process: THandle; Addr: Cardinal; var Buf; Size: Integer): Boolean;
-
 { the long name of a file, as a usable name: a long name outside the code page stays the short
   one (SdFileNames) }
 function LongPath(const S: string): string;
@@ -159,16 +159,6 @@ implementation
 
 uses
   SdFileNames, SdEncoding, SdDbgEval;
-
-function ReadProcessBytes(Process: THandle; Addr: Cardinal; var Buf; Size: Integer): Boolean;
-var
-  N: DWORD;
-begin
-  Result := False;
-  if (Process = 0) or (Size <= 0) then Exit;
-  N := 0;
-  Result := ReadProcessMemory(Process, Pointer(Addr), @Buf, Size, N) and (Integer(N) = Size);
-end;
 
 function LongPath(const S: string): string;
 begin
@@ -246,6 +236,37 @@ begin
 end;
 
 { modules }
+
+function TDbgProcessView.ImageMatches(Base: Cardinal; const LocalFile: string): Boolean;
+const
+  HeaderSize = $400;
+var
+  Mem: array[0..HeaderSize - 1] of Byte;
+  Disk: string;
+  H, D: TPEHeaderInfo;
+  PE, I: Integer;
+begin
+  Result := False;
+  if (LocalFile = '') or not FileExists(LocalFile) or not ReadMemRaw(Base, Mem, HeaderSize) or
+    not ParsePEHeader(Mem, HeaderSize, H) then Exit;
+  Disk := ReadFileStart(LocalFile, HeaderSize);
+  if (Length(Disk) < HeaderSize) or not ParsePEHeader(PChar(Disk)^, HeaderSize, D) then Exit;
+  PE := PInteger(@Mem[$3C])^;
+  if PInteger(@Disk[$3C + 1])^ <> PE then Exit;
+  { the fields a build has, not the bytes: the loader rewrites the image base and zeroes some sections'
+    file offsets in the image. The time stamp (file header + 8), the code and data sizes (optional header
+    + 4, + 8), the checksum (+ 64), the entry point, the image's size, every section's place, sizes and
+    flags }
+  if (PCardinal(@Mem[PE + 8])^ <> PCardinal(@Disk[PE + 8 + 1])^) or
+    not CompareMem(@Mem[PE + 24 + 4], @Disk[PE + 24 + 4 + 1], 8) or
+    (PCardinal(@Mem[PE + 24 + 64])^ <> PCardinal(@Disk[PE + 24 + 64 + 1])^) or
+    (H.EntryRVA <> D.EntryRVA) or (H.SizeOfImage <> D.SizeOfImage) or (Length(H.Sections) <> Length(D.Sections)) then
+    Exit;
+  for I := 0 to High(H.Sections) do
+    if (H.Sections[I].VA <> D.Sections[I].VA) or (H.Sections[I].VSize <> D.Sections[I].VSize) or
+      (H.Sections[I].RawSize <> D.Sections[I].RawSize) or (H.Sections[I].Flags <> D.Sections[I].Flags) then Exit;
+  Result := True;
+end;
 
 function TDbgProcessView.AddModule(Base: Cardinal; const Path: string; Info: TTD32Info; OwnsInfo: Boolean): TDbgModule;
 var

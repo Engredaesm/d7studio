@@ -45,7 +45,7 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
   File Explorer of the project's folders; IDE Insight (Ctrl+.), which finds any command, file,
   option page, component or desktop by name; a Markdown preview; a
   Scintilla code editor with code insight (completion that adds the unit to the uses clause), names coloured by kind, Error Insight with code inspections, quick fixes and unused code faded, Code Lens reference counts, a call hierarchy, a type hierarchy with override markers in the gutter, Go to Symbol, Peek Definition, parameter names inside the line, a minimap, sticky scroll, a bookmarks view,
-  refactorings (Rename, Extract Method, Change Parameters ...), code metrics, a unit dependency graph with its circular references and a source formatter; a sampling profiler with a call tree, a flame graph and the hot lines marked in the editor; a Test Explorer that runs the DUnit tests of your projects, debugs them and shows their code coverage beside the code; the debugger, with the values of a stop at the lines' ends, visualizers for dates, colours, string lists, Variants, sets, lists and collections, streams and files, components and controls, event handlers, exceptions, interfaces, fonts and pictures, threads, window handles and messages, tree and list items, registry keys and ini files, byte arrays, datasets, rectangles, GUIDs and HRESULTs, and the program's memory leaks in a view, with the stacks that allocated them; light and dark themes. It loads Delphi 7's experts and design packages.
+  refactorings (Rename, Extract Method, Change Parameters ...), code metrics, a unit dependency graph with its circular references and a source formatter; a sampling profiler with a call tree, a flame graph and the hot lines marked in the editor; a Test Explorer that runs the DUnit tests of your projects, debugs them and shows their code coverage beside the code; the debugger, with remote debugging of programs on other computers down to Windows XP, the values of a stop at the lines' ends, visualizers for dates, colours, string lists, Variants, sets, lists and collections, streams and files, components and controls, event handlers, exceptions, interfaces, fonts and pictures, threads, window handles and messages, tree and list items, registry keys and ini files, byte arrays, datasets, rectangles, GUIDs and HRESULTs, and the program's memory leaks in a view, with the stacks that allocated them; light and dark themes. It loads Delphi 7's experts and design packages.
 - **Help in Delphi 7's style**: a WinHelp file about the whole IDE, with F1 in every dialog, Options page and
   view; Delphi 7's own help stays for the language.
 - **Two experts of its own**: an AI assistant and Git, as docked views of the IDE.
@@ -83,7 +83,8 @@ Setup installs the first four, the notices and the license into Delphi 7's `Bin`
 - `source\` - D7 Studio's sources: the IDE (`ide`, `editor`, `designer`, `codeinsight`,
   `debugger`), `import`, which takes Delphi 7's settings into D7 Studio's (*Tools | Import Delphi 7
   Settings*), `bugreport`, which makes a bug
-  report of D7 Studio's crash log (*Help | Create Bug Report*), and the two
+  report of D7 Studio's crash log (*Help | Create Bug Report*), `remote`, D7 Studio Remote Debugger - the program
+  that debugging on another computer runs there -, and the two
   experts (`experts\aiharness`, `experts\git`, with the code they share in `experts\kit`), and `help`, the
   topics of D7 Studio's WinHelp file;
   `README.md` and `FEATURES.md` with a copy of `patch\MODERNIZATION.md` beside them, as Setup

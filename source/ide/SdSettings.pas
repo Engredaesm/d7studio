@@ -109,6 +109,11 @@ procedure SetRecent(const Section: string; List: TStrings);
   Item0.. (newest first) - in the project's .dof or in D7 Studio's settings }
 procedure LoadHistory(Ini: TCustomIniFile; const Name: string; Items: TStrings);
 procedure AddHistory(Ini: TCustomIniFile; const Name, Value: string);
+
+const
+  { the computers of D7 Studio Remote Debugger reached before (Run on a remote machine, Attach to Process), the
+    last first }
+  RemoteMachinesHistory = 'hlRemoteMachines';
 { ... a whole list written (newest first) }
 procedure SaveHistory(Ini: TCustomIniFile; const Name: string; Items: TStrings);
 { Value as the newest entry of a list of recent values: once (case does not count), at most

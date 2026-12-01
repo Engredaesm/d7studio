@@ -1860,7 +1860,7 @@ var
   FE: IOTAFormEditor;
   M: TSdOtaModule;
   AC: IOTAAdditionalFilesModuleCreator;
-  Given: Boolean;
+  Given, IsDataModule, IsFrame: Boolean;
 begin
   Result := nil;
   if OtaHost = nil then Exit;
@@ -1902,12 +1902,20 @@ begin
     if SameText(Kind, sText) then FileName := OtaHost.DefaultDir + OtaHost.UniqueUnitName('File') + '.txt'
     else FileName := OtaHost.DefaultDir + OtaHost.UniqueUnitName('Unit') + '.pas';
   UnitIdent := ChangeFileExt(ExtractFileName(FileName), '');
-  FormName := C.GetFormName;
-  if (FormName = '') and SameText(Kind, sForm) then FormName := OtaHost.UniqueRootName('Form');
+  { a data module's or a frame's creator gets their text and their name (DataModule2, Frame2), as
+    Delphi 7 makes them; any other ancestor a form's }
   Ancestor := C.GetAncestorName;
+  IsDataModule := SameText(Ancestor, 'DataModule');
+  IsFrame := SameText(Ancestor, 'Frame');
+  FormName := C.GetFormName;
+  if (FormName = '') and SameText(Kind, sForm) then
+    if IsDataModule or IsFrame then FormName := OtaHost.UniqueRootName(Ancestor)
+    else FormName := OtaHost.UniqueRootName('Form');
   if (Ancestor = '') and (FormName <> '') then Ancestor := 'Form';
   F := C.NewImplSource(UnitIdent, FormName, Ancestor);
   if F <> nil then Source := FileSource(F)
+  else if SameText(Kind, sForm) and IsDataModule then Source := NewDataModuleSource(UnitIdent, FormName)
+  else if SameText(Kind, sForm) and IsFrame then Source := NewFrameSource(UnitIdent, FormName)
   else if SameText(Kind, sForm) then Source := NewFormUnitSource(UnitIdent, FormName, 'T' + Ancestor)
   else if SameText(Kind, sUnit) then Source := NewUnitSource(UnitIdent)
   else Source := '';
@@ -1916,6 +1924,8 @@ begin
   begin
     F := C.NewFormFile(FormName, Ancestor);
     if F <> nil then Dfm := FileSource(F)
+    else if SameText(Kind, sForm) and IsDataModule then Dfm := NewDataModuleDfm(FormName)
+    else if SameText(Kind, sForm) and IsFrame then Dfm := NewFrameDfm(FormName)
     else if SameText(Kind, sForm) then Dfm := NewFormDfm(FormName);
   end;
   if FSName <> '' then
@@ -1946,8 +1956,9 @@ begin
       C.GetShowSource or C.GetShowForm);
 end;
 
-{ a project from its creator: its source written, opened (Owner a project group: into the open
-  group, else a new one), then the creator's resource and default modules }
+{ a project from its creator: its source written with its .res when the source links one, opened
+  (Owner a project group: into the open group, else a new one), then the creator's resource and
+  default modules }
 function TSdOtaModuleServices.CreateProject(const C: IOTAProjectCreator): IOTAModule;
 var
   Kind, FileName, Name, Source: string;
@@ -1979,6 +1990,9 @@ begin
           'begin'#13#10'  Application.Initialize;'#13#10'  Application.Run;'#13#10'end.'#13#10;
     ForceDirectories(ExtractFilePath(FileName));
     WriteFileU(FileName, Source);
+    { its resource file with it, as Delphi's wizard makes a new project's: it opens without the message
+      of a missing .res, and compiles before the IDE's first build }
+    if LinksProjectRes(Source) then NewProjectRes(FileName);
   end;
   if not OtaHost.OpenProject(FileName, not Supports(C.GetOwner, IOTAProjectGroup, G)) then Exit;
   Result := OtaModules.ModuleIntf(FileName);

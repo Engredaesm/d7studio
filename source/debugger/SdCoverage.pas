@@ -14,17 +14,18 @@ unit SdCoverage;
   TSdCoverage starts the program under a debug loop of its own, in a thread (the debugger of a process is the thread
   that created it). When the process is made, before any of its code runs, a breakpoint (int 3) goes on the first
   byte of every line the program's debug information has for the files covered: the code read once, the bytes
-  replaced in the copy, the copy written back at once, the code left writable for the run. A breakpoint is one-shot:
+  replaced in the copy, the copy written back at once. A breakpoint is one-shot:
   its hit is found by a binary search of the addresses, the byte put back and the thread sent back to it - no single
   step, nothing armed again -, so each line costs one debug event at most and the program then runs at full speed.
   Other exceptions go to the program as they would without a debugger.
 
-  The modules and their debug information are TDbgProcessView's, as the debugger's and the profiler's. }
+  The modules and their debug information are TDbgProcessView's, as the debugger's and the profiler's; the process,
+  its events, memory and threads TDbgLocalTarget's, as the debugger's. }
 
 interface
 
 uses
-  Windows, SysUtils, Classes, SdDbgTD32, SdDbgModules;
+  Windows, SysUtils, Classes, SdDbgTD32, SdDbgModules, SdDbgTarget;
 
 type
   { a routine of a covered file: its name ('TClass.Method'), its first line with code, its lines and those run }
@@ -53,10 +54,9 @@ type
     FStartEvent: THandle;
     FStarted, FRunning, FStopWanted: Boolean;
     FStartError: Cardinal;
-    FProcess: THandle;
+    FTarget: TDbgLocalTarget;
     FProcessId: Cardinal;
     FExitCode: Cardinal;
-    FThreadIds, FThreadHandles: TList;
     { the breakpoints, sorted by address (several lines may share one) }
     FAddr: array of Cardinal;
     FOrig: array of Byte;
@@ -69,7 +69,6 @@ type
     procedure Loop;
     procedure Instrument(Base: Cardinal; const Path: string);
     function Hit(ThreadId, Addr: Cardinal): Boolean;
-    function ThreadHandle(Id: Cardinal): THandle;
     function FileIndexOf(M: TDbgModule; Src: Integer): Integer;
     procedure ThreadEnded(Sender: TObject);
   protected
@@ -139,8 +138,7 @@ begin
   FFiles := TStringList.Create;
   FFiles.Assign(Files);
   if SourceDirs <> nil then FSrcDirs.Assign(SourceDirs);
-  FThreadIds := TList.Create;
-  FThreadHandles := TList.Create;
+  FTarget := TDbgLocalTarget.Create;
   FStartEvent := CreateEvent(nil, True, False, nil);
 end;
 
@@ -154,15 +152,14 @@ begin
     FThread.Free;
   end;
   CloseHandle(FStartEvent);
-  FThreadHandles.Free;
-  FThreadIds.Free;
+  FTarget.Free;
   FFiles.Free;
   inherited;
 end;
 
 function TSdCoverage.ReadMemRaw(Addr: Cardinal; var Buf; Size: Integer): Boolean;
 begin
-  Result := ReadProcessBytes(FProcess, Addr, Buf, Size);
+  Result := FTarget.ReadMem(Addr, Buf, Size);
 end;
 
 function TSdCoverage.Start(out Error: Cardinal): Boolean;
@@ -196,82 +193,38 @@ begin
   if Assigned(FOnEnded) then FOnEnded(Self);
 end;
 
-function TSdCoverage.ThreadHandle(Id: Cardinal): THandle;
-var
-  I: Integer;
-begin
-  I := FThreadIds.IndexOf(Pointer(Id));
-  if I >= 0 then Result := THandle(FThreadHandles[I]) else Result := 0;
-end;
-
 procedure TSdCoverage.Loop;
 var
-  SI: TStartupInfo;
-  PI: TProcessInformation;
-  Cmd: string;
-  Env, Dir: PChar;
-  DE: TDebugEvent;
-  Cont: Cardinal;
+  E: TDbgEvent;
+  Cont, Tid: Cardinal;
+  Error: string;
   SystemBreak, Killed: Boolean;
-  I: Integer;
 begin
-  FillChar(SI, SizeOf(SI), 0);
-  SI.cb := SizeOf(SI);
-  Cmd := '"' + FExeName + '" ' + FParams;
-  UniqueString(Cmd);
-  if FEnv <> '' then Env := PChar(FEnv) else Env := nil;
-  if FWorkDir <> '' then Dir := PChar(FWorkDir) else Dir := nil;
-  FStarted := CreateProcess(nil, PChar(Cmd), nil, nil, False, DEBUG_ONLY_THIS_PROCESS or CREATE_NO_WINDOW, Env, Dir,
-    SI, PI);
+  FStarted := FTarget.StartProcess(ToWide('"' + FExeName + '" ' + FParams, CP_ACP), ToWide(FWorkDir, CP_ACP), FEnv,
+    SHOW_NO_CONSOLE, False, FProcessId, Tid, Error);
   if not FStarted then FStartError := GetLastError;
   SetEvent(FStartEvent);
   if not FStarted then Exit;
-  { the debug events give the handles of the process and its first thread again }
-  CloseHandle(PI.hProcess);
-  CloseHandle(PI.hThread);
-  FProcessId := PI.dwProcessId;
   SystemBreak := False;
   Killed := False;
   try
     while True do
     begin
       { Stop: also while the program keeps the loop busy with events }
-      if FStopWanted and not Killed and (FProcess <> 0) then
+      if FStopWanted and not Killed then
       begin
-        TerminateProcess(FProcess, 1);
+        FTarget.Terminate;
         Killed := True;
       end;
-      if not WaitForDebugEvent(DE, 100) then Continue;
+      if not FTarget.WaitEvent(E, 100) then Continue;
       Cont := DBG_CONTINUE;
-      case DE.dwDebugEventCode of
+      case E.DE.dwDebugEventCode of
         CREATE_PROCESS_DEBUG_EVENT:
-          begin
-            FProcess := DE.CreateProcessInfo.hProcess;
-            FThreadIds.Add(Pointer(DE.dwThreadId));
-            FThreadHandles.Add(Pointer(DE.CreateProcessInfo.hThread));
-            if DE.CreateProcessInfo.hFile <> 0 then CloseHandle(DE.CreateProcessInfo.hFile);
-            Instrument(Cardinal(DE.CreateProcessInfo.lpBaseOfImage), FExeName);
-          end;
-        CREATE_THREAD_DEBUG_EVENT:
-          begin
-            FThreadIds.Add(Pointer(DE.dwThreadId));
-            FThreadHandles.Add(Pointer(DE.CreateThread.hThread));
-          end;
-        EXIT_THREAD_DEBUG_EVENT:
-          begin
-            I := FThreadIds.IndexOf(Pointer(DE.dwThreadId));
-            if I >= 0 then
-            begin
-              FThreadIds.Delete(I);
-              FThreadHandles.Delete(I);
-            end;
-          end;
-        LOAD_DLL_DEBUG_EVENT:
-          if DE.LoadDll.hFile <> 0 then CloseHandle(DE.LoadDll.hFile);
+          Instrument(Cardinal(E.DE.CreateProcessInfo.lpBaseOfImage), FExeName);
         EXCEPTION_DEBUG_EVENT:
-          if DE.Exception.ExceptionRecord.ExceptionCode = EXCEPTION_BREAKPOINT then
+          if E.DE.Exception.ExceptionRecord.ExceptionCode = EXCEPTION_BREAKPOINT then
           begin
-            if Hit(DE.dwThreadId, Cardinal(DE.Exception.ExceptionRecord.ExceptionAddress)) then
+            if Hit(E.DE.dwThreadId, Cardinal(E.DE.Exception.ExceptionRecord.ExceptionAddress)) then
               Cont := DBG_CONTINUE
             else if not SystemBreak then
               SystemBreak := True      // Windows' breakpoint as the process starts
@@ -282,16 +235,16 @@ begin
             Cont := DBG_EXCEPTION_NOT_HANDLED;
         EXIT_PROCESS_DEBUG_EVENT:
           begin
-            FExitCode := DE.ExitProcess.dwExitCode;
-            ContinueDebugEvent(DE.dwProcessId, DE.dwThreadId, DBG_CONTINUE);
+            FExitCode := E.DE.ExitProcess.dwExitCode;
+            FTarget.ContinueEvent(E.DE.dwProcessId, E.DE.dwThreadId, DBG_CONTINUE);
             Break;
           end;
       end;
-      ContinueDebugEvent(DE.dwProcessId, DE.dwThreadId, Cont);
+      FTarget.ContinueEvent(E.DE.dwProcessId, E.DE.dwThreadId, Cont);
     end;
   finally
-    FThreadIds.Clear;
-    FThreadHandles.Clear;
+    FTarget.EndDebugging;
+    FTarget.ReleaseProcess;
   end;
 end;
 
@@ -322,9 +275,8 @@ var
   SrcFile: array of Integer;
   I, J, N, P: Integer;
   L: PTDLine;
-  Lo, Hi, Old: Cardinal;
+  Lo, Hi: Cardinal;
   Code: string;
-  Written: DWORD;
 
   procedure Sort(A, B: Integer);
   var
@@ -390,7 +342,7 @@ begin
   Lo := FAddr[0];
   Hi := FAddr[N - 1] + 1;
   SetLength(Code, Hi - Lo);
-  if not ReadProcessBytes(FProcess, Lo, Code[1], Length(Code)) then
+  if not FTarget.ReadMem(Lo, Code[1], Length(Code)) then
   begin
     FCount := 0;
     Exit;
@@ -400,30 +352,14 @@ begin
     FOrig[J] := Byte(Code[FAddr[J] - Lo + 1]);
     Code[FAddr[J] - Lo + 1] := #$CC;
   end;
-  if not VirtualProtectEx(FProcess, Pointer(Lo), Hi - Lo, PAGE_EXECUTE_READWRITE, @Old) or
-    not WriteProcessMemory(FProcess, Pointer(Lo), @Code[1], Length(Code), Written) then
-  begin
-    FCount := 0;
-    Exit;
-  end;
-  FlushInstructionCache(FProcess, Pointer(Lo), Hi - Lo);
+  if not FTarget.WriteCode(Lo, Code[1], Length(Code)) then FCount := 0;
 end;
 
-function OpenThread(DesiredAccess: DWORD; InheritHandle: BOOL; ThreadId: DWORD): THandle; stdcall;
-  external kernel32 name 'OpenThread';
-
-{ a breakpoint at Addr: the line marked run, its byte put back (once), the thread sent back to it - a thread whose
-  handle no debug event gave opened by its id }
+{ a breakpoint at Addr: the line marked run, its byte put back (once), the thread sent back to it }
 function TSdCoverage.Hit(ThreadId, Addr: Cardinal): Boolean;
-const
-  THREAD_GET_CONTEXT = $0008;
-  THREAD_SET_CONTEXT = $0010;
 var
   A, B, I: Integer;
   Ctx: TContext;
-  H: THandle;
-  Written: DWORD;
-  Opened: Boolean;
 begin
   Result := False;
   A := 0;
@@ -437,15 +373,10 @@ begin
     else Break;
   end;
   if (FCount = 0) or (A > B) then Exit;
-  H := ThreadHandle(ThreadId);
-  Opened := H = 0;
-  if Opened then H := OpenThread(THREAD_GET_CONTEXT or THREAD_SET_CONTEXT, False, ThreadId);
-  if H = 0 then Exit;
   while (I > 0) and (FAddr[I - 1] = Addr) do Dec(I);
   if not FHit[I] then
   begin
-    WriteProcessMemory(FProcess, Pointer(Addr), @FOrig[I], 1, Written);
-    FlushInstructionCache(FProcess, Pointer(Addr), 1);
+    FTarget.WriteCode(Addr, FOrig[I], 1);
     while (I < FCount) and (FAddr[I] = Addr) do
     begin
       FHit[I] := True;
@@ -455,12 +386,11 @@ begin
   { the int 3 ran: the thread goes back to the instruction it replaced }
   FillChar(Ctx, SizeOf(Ctx), 0);
   Ctx.ContextFlags := CONTEXT_CONTROL;
-  if GetThreadContext(H, Ctx) then
+  if FTarget.GetContext(ThreadId, Ctx) then
   begin
     Ctx.Eip := Addr;
-    SetThreadContext(H, Ctx);
+    FTarget.SetContext(ThreadId, Ctx);
   end;
-  if Opened then CloseHandle(H);
   Result := True;
 end;
 

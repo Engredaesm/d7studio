@@ -20,7 +20,7 @@ unit SdCompBar;
     the filter - in bold; a click on it drops the menu of the categories (CategoryPopup), the buttons at its right
     show the previous / next category, and while a category or a filter is shown a clear button left of
     them goes back to All Components (as Esc);
-  * the letter bar beside the list, at its left by default (Component Bar's letter box): the letters the
+  * the letter bar beside the list, at its right by default (Component Bar's letter box): the letters the
     components' names begin with, a click filters the list by one, a second click clears it; when they do not
     fit, the bar scrolls (its arrows, the wheel);
   * the list: icon and name of each component (the category below the name unless hidden) -
@@ -320,7 +320,7 @@ type
       only those that begin with it (its Simple mode); True by default }
     property MatchAnywhere: Boolean read FMatchAnywhere write SetMatchAnywhere;
     { the letter bar: A to Z beside the list, a click filters by a letter (Component Bar's letter box); shown
-      by default, at the list's left (LettersLeft) }
+      by default, at the list's right (LettersLeft False) }
     property LetterBar: Boolean read FLetterBar write SetLetterBar;
     { the tool bar at the frame's top; hidden by default (the menu's Tool Bar shows it) }
     property ToolBar: Boolean read FToolBar write SetToolBar;
@@ -740,7 +740,7 @@ begin
   FCategories := TStringList.Create;
   FMatchAnywhere := True;
   FLetterBar := True;
-  FLettersLeft := True;
+  FLettersLeft := False;
   FLetterBmp := TBitmap.Create;
   TCompListHook.Create(List, True).FBar := Self;
   UINoListTracking(List);           // long names end in "...", as in Component Bar

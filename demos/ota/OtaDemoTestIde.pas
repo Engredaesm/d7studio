@@ -68,8 +68,13 @@ type
   private
     FOwner: IOTAModule;
     FFileName: string;
+    FAncestor: string;
+    FIdeText: Boolean;             // no text of its own: the IDE's
   public
+    { the project's main form TestForm }
     constructor Create(const AOwner: IOTAModule; const AFileName: string);
+    { a module of the ancestor AAncestor (DataModule, Frame), its text and name the IDE's, in no project }
+    constructor CreateOf(const AFileName, AAncestor: string);
     { IOTACreator }
     function GetCreatorType: string;
     function GetExisting: Boolean;
@@ -204,6 +209,15 @@ begin
   inherited Create;
   FOwner := AOwner;
   FFileName := AFileName;
+  FAncestor := 'Form';
+end;
+
+constructor TTestFormCreator.CreateOf(const AFileName, AAncestor: string);
+begin
+  inherited Create;
+  FFileName := AFileName;
+  FAncestor := AAncestor;
+  FIdeText := True;
 end;
 
 function TTestFormCreator.GetCreatorType: string;
@@ -233,7 +247,7 @@ end;
 
 function TTestFormCreator.GetAncestorName: string;
 begin
-  Result := 'Form';
+  Result := FAncestor;
 end;
 
 function TTestFormCreator.GetImplFileName: string;
@@ -248,12 +262,12 @@ end;
 
 function TTestFormCreator.GetFormName: string;
 begin
-  Result := TestFormName;
+  if FOwner <> nil then Result := TestFormName else Result := '';
 end;
 
 function TTestFormCreator.GetMainForm: Boolean;
 begin
-  Result := True;
+  Result := FOwner <> nil;
 end;
 
 function TTestFormCreator.GetShowForm: Boolean;
@@ -269,6 +283,11 @@ end;
 { off the screen: the debugger runs the program, and its form must not appear on the desktop }
 function TTestFormCreator.NewFormFile(const FormIdent, AncestorIdent: string): IOTAFile;
 begin
+  if FIdeText then
+  begin
+    Result := nil;
+    Exit;
+  end;
   Result := StringToIOTAFile(
     'object ' + FormIdent + ': T' + FormIdent + #13#10 +
     '  Left = 3100'#13#10 +
@@ -291,6 +310,11 @@ end;
 
 function TTestFormCreator.NewImplSource(const ModuleIdent, FormIdent, AncestorIdent: string): IOTAFile;
 begin
+  if FIdeText then
+  begin
+    Result := nil;
+    Exit;
+  end;
   Result := StringToIOTAFile(
     'unit ' + ModuleIdent + ';'#13#10 +
     #13#10 +
@@ -674,11 +698,15 @@ begin
   Test.Values['Unit'] := Dir + TestUnitName + '.pas';
   Test.Values['Dfm'] := Dir + TestUnitName + '.dfm';
   Test.Values['Exe'] := Dir + TestProjectName + '.exe';
-  { the project source names its .res ($R *.res), which is not there yet: Delphi 7 says it made it }
-  ExpectBox('Cannot find resource file: ' + Dir + TestProjectName + '.res.  Recreated.', mrOk);
+  { the project source names its .res ($R *.res), which is not there yet: Delphi 7 says it made it; D7
+    Studio writes it with the project, as both IDEs' File | New do }
+  if IdeIsDelphi7 then ExpectBox('Cannot find resource file: ' + Dir + TestProjectName + '.res.  Recreated.', mrOk);
   M := Modules.CreateModule(TTestProjectCreator.Create(Test.Values['Project']));
-  Check(BoxSeen('Cannot find resource file: ' + Dir + TestProjectName + '.res.  Recreated.'),
-    'the project''s .res was missing: "Cannot find resource file: <the .res>.  Recreated."');
+  if IdeIsDelphi7 then
+    Check(BoxSeen('Cannot find resource file: ' + Dir + TestProjectName + '.res.  Recreated.'),
+      'the project''s .res was missing: "Cannot find resource file: <the .res>.  Recreated."')
+  else
+    Check(FileExists(Dir + TestProjectName + '.res'), 'the project''s .res was written with it');
   if not Check(Supports(M, IOTAProject, P), 'CreateModule with an IOTAProjectCreator gives an IOTAProject') then
     Exit;
   Check(SameText(P.FileName, Test.Values['Project']), 'the project has the creator''s file name', P.FileName);
@@ -938,6 +966,7 @@ type
     procedure RenameText;
     procedure CloseText;
     procedure CloseWays;
+    procedure DataModule;
   public
     function Name: string; override;
     procedure AddSteps; override;
@@ -1008,6 +1037,36 @@ begin
   DeleteFile(Dir + 'CloseC.dfm');
 end;
 
+{ a creator of a data module without text of its own: the IDE's data module (its class, its form file, the
+  name DataModuleN), not a form }
+procedure TModuleTests.DataModule;
+var
+  M: IOTAModule;
+  F, Src, Dfm: string;
+  L: TStringList;
+begin
+  F := Dir + 'TestData.pas';
+  M := Modules.CreateModule(TTestFormCreator.CreateOf(F, 'DataModule'));
+  if not Check(M <> nil, 'CreateModule with a data module''s creator') then Exit;
+  Src := EditorText(SourceEditorOf(M));
+  Check(Pos(' = class(TDataModule)', Src) > 0, 'the unit declares a TDataModule', Src);
+  Check(Pos('  TDataModule', Src) > 0, 'its class is named after DataModule (TDataModuleN)', Src);
+  Check(M.Save(False, True), 'the data module saved');
+  L := TStringList.Create;
+  try
+    if FileExists(ChangeFileExt(F, '.dfm')) then L.LoadFromFile(ChangeFileExt(F, '.dfm'));
+    Dfm := L.Text;
+  finally
+    L.Free;
+  end;
+  Check((Pos('object DataModule', Dfm) > 0) and (Pos('Caption', Dfm) = 0),
+    'its form file is a data module''s: DataModuleN, no form''s properties',
+    StringReplace(Dfm, #13#10, ' | ', [rfReplaceAll]));
+  M.CloseModule(True);
+  DeleteFile(F);
+  DeleteFile(ChangeFileExt(F, '.dfm'));
+end;
+
 procedure TModuleTests.AddSteps;
 begin
   Step('FindModule', FindModules);
@@ -1019,6 +1078,7 @@ begin
   Step('Rename', RenameText);
   Step('Close', CloseText);
   Step('CloseWays', CloseWays);
+  Step('DataModule', DataModule);
 end;
 
 procedure TModuleTests.Cleanup;

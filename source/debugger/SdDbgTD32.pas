@@ -293,6 +293,7 @@ type
   TPEHeaderInfo = record
     EntryRVA, ImageBase, SizeOfImage: Cardinal;
     ExportRVA, ExportSize: Cardinal;      // 0: no export directory
+    ImportRVA, ImportSize: Cardinal;      // 0: no import directory
     Sections: TTDSectionArray;            // as far as the buffer holds them
   end;
 
@@ -469,6 +470,13 @@ function CleanProcName(const S: string): string;
   memory (a module the debugger meets). False when it is none, or too short for the fields;
   every field is checked against Size before it is read. }
 function ParsePEHeader(const Buf; Size: Integer; out H: TPEHeaderInfo): Boolean;
+
+{ the first Count bytes of a file (all of it for MaxInt; fewer when it is shorter); '' when it cannot be read }
+function ReadFileStart(const FileName: string; Count: Integer): string;
+
+{ the names of the DLLs a PE file imports from (its import directory), added to Names; False when the file is no PE
+  file or cannot be read }
+function PEImports(const FileName: string; Names: TStrings): Boolean;
 
 { Type information of a primitive (index < $1000) type; independent of any debug info. }
 function GetPrimitiveType(Idx: Cardinal; out TI: TTDTypeInfo): Boolean;
@@ -856,6 +864,12 @@ begin
     H.ExportRVA := U32(Opt + 96);
     H.ExportSize := U32(Opt + 100);
   end;
+  { the import directory: the second }
+  if (OptSize >= 112) and (Opt + 112 <= Size) and (U32(Opt + 92) >= 2) then
+  begin
+    H.ImportRVA := U32(Opt + 104);
+    H.ImportSize := U32(Opt + 108);
+  end;
   SetLength(H.Sections, NSec);
   for I := 0 to NSec - 1 do
   begin
@@ -874,23 +888,72 @@ begin
   Result := True;
 end;
 
-function TTD32Info.LoadPEInfo(const FileName: string): Boolean;
+function ReadFileStart(const FileName: string; Count: Integer): string;
 var
   FS: TFileStream;
-  Hdr: array[0..4095] of Byte;
-  N: Integer;
+begin
+  Result := '';
+  try
+    FS := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
+    try
+      if Count > FS.Size then Count := FS.Size;
+      SetLength(Result, Count);
+      if Count > 0 then SetLength(Result, FS.Read(Result[1], Count));
+    finally
+      FS.Free;
+    end;
+  except
+    Result := '';
+  end;
+end;
+
+function PEImports(const FileName: string; Names: TStrings): Boolean;
+var
+  Data: string;
+  H: TPEHeaderInfo;
+  Desc, NameOfs: Integer;
+
+  { the file offset of an RVA: its section's raw data; -1 none }
+  function Ofs(RVA: Cardinal): Integer;
+  var
+    I: Integer;
+  begin
+    Result := -1;
+    for I := 0 to High(H.Sections) do
+      if (RVA >= H.Sections[I].VA) and (RVA < H.Sections[I].VA + H.Sections[I].RawSize) then
+      begin
+        Result := Integer(RVA - H.Sections[I].VA + H.Sections[I].RawPtr);
+        if Result >= Length(Data) then Result := -1;
+        Exit;
+      end;
+  end;
+
+begin
+  Result := False;
+  Data := ReadFileStart(FileName, MaxInt);
+  if (Data = '') or not ParsePEHeader(PChar(Data)^, Length(Data), H) then Exit;
+  Result := True;
+  if H.ImportRVA = 0 then Exit;
+  Desc := Ofs(H.ImportRVA);
+  { IMAGE_IMPORT_DESCRIPTOR: 20 bytes, the DLL's name at +12; the last is all zero }
+  while (Desc >= 0) and (Desc + 20 <= Length(Data)) and (PCardinal(@Data[Desc + 1 + 12])^ <> 0) do
+  begin
+    NameOfs := Ofs(PCardinal(@Data[Desc + 1 + 12])^);
+    if NameOfs >= 0 then Names.Add(PChar(@Data[NameOfs + 1]));
+    Inc(Desc, 20);
+  end;
+end;
+
+function TTD32Info.LoadPEInfo(const FileName: string): Boolean;
+var
+  Hdr: string;
   H: TPEHeaderInfo;
 begin
   Result := False;
   FSections := nil;
   try
-    FS := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
-    try
-      N := FS.Read(Hdr, SizeOf(Hdr));
-    finally
-      FS.Free;
-    end;
-    if not ParsePEHeader(Hdr, N, H) then Exit;
+    Hdr := ReadFileStart(FileName, 4096);
+    if (Hdr = '') or not ParsePEHeader(PChar(Hdr)^, Length(Hdr), H) then Exit;
     FEntryRVA := H.EntryRVA;
     FImageBase := H.ImageBase;
     FSizeOfImage := H.SizeOfImage;

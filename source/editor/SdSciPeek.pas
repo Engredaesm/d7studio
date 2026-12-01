@@ -105,7 +105,7 @@ type
 implementation
 
 uses
-  SysUtils, Math, SdEditorThemes, SdEditorOptions;
+  SysUtils, Math, Forms, SdEditorThemes, SdEditorOptions;
 
 const
   HeaderPad = 4;                 // above and below the header's text
@@ -293,7 +293,7 @@ begin
   if Part = FHot then Exit;
   FHot := Part;
   { the parts that act on a click: Windows' link hand at once (WMSetCursor keeps it) }
-  if Part in [ppTitle, ppClose] then Windows.SetCursor(LoadCursor(0, IDC_HAND));
+  if Part in [ppTitle, ppClose] then Windows.SetCursor(Screen.Cursors[crHandPoint]);
   Invalidate;
 end;
 
@@ -344,12 +344,12 @@ begin
   SetHot(PartAt(X, Y));
 end;
 
-{ over the file's name and the close box Windows' link hand (IDC_HAND), not the VCL's crHandPoint }
+{ over the file's name and the close box the link hand (crHandPoint: Windows' IDC_HAND) }
 procedure TSciPeek.WMSetCursor(var Message: TWMSetCursor);
 begin
   if (Message.HitTest = HTCLIENT) and (FHot in [ppTitle, ppClose]) then
   begin
-    Windows.SetCursor(LoadCursor(0, IDC_HAND));
+    Windows.SetCursor(Screen.Cursors[crHandPoint]);
     Message.Result := 1;
   end
   else

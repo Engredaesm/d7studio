@@ -246,7 +246,6 @@ object EnvOptionsFrame: TEnvOptionsFrame
           Style = csDropDownList
           ItemHeight = 0
           TabOrder = 0
-          OnDropDown = WideListDropDown
         end
         object cbUIFontSize: TComboBox
           Left = 305
@@ -267,7 +266,6 @@ object EnvOptionsFrame: TEnvOptionsFrame
           Style = csDropDownList
           ItemHeight = 0
           TabOrder = 2
-          OnDropDown = WideListDropDown
         end
         object cbFixedFontSize: TComboBox
           Left = 305

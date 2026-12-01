@@ -340,6 +340,7 @@ type
     Before: string;      // the text that goes (may be empty)
     After: string;       // the text that comes (may be empty)
     Notes: string;
+    IsAction: Boolean;   // an action (build, run, close ...): Before / After describe it, no lines are counted
     procedure Clear;
   end;
 
@@ -368,6 +369,9 @@ type
     procedure DefineInput(Schema: TJson); virtual; abstract;
     { True: changes code or files - the session asks for approval with Preview first }
     function IsChange: Boolean; virtual;
+    { True: this call is approved first (Preview, then the user); the base: IsChange. A tool whose
+      calls differ - one runs code, another only reads - answers by its input }
+    function AsksFirst(Input: TJson): Boolean; virtual;
     { True: Execute is called in the main thread (the IDE's tools); False: in the worker thread }
     function RunsInMainThread: Boolean; virtual;
     { a short description of a call for the transcript ('Unit1.pas, lines 1-200') }
@@ -378,6 +382,18 @@ type
     procedure Execute(Context: TAiToolContext; Input: TJson; Res: TAiToolResult); virtual; abstract;
     { the tool's definition: name, description, input_schema }
     function Schema: TJson;
+  end;
+
+  { a tool that works on the file of its input's "path": the transcript names it }
+  TAiPathTool = class(TAiTool)
+  public
+    function Summarize(Input: TJson): string; override;
+  end;
+
+  { a tool that changes something: asked first }
+  TAiChangeTool = class(TAiPathTool)
+  public
+    function IsChange: Boolean; override;
   end;
 
   TAiToolList = class
@@ -1127,6 +1143,7 @@ begin
   Before := '';
   After := '';
   Notes := '';
+  IsAction := False;
 end;
 
 procedure TAiToolResult.Ok(const AText, ASummary: string);
@@ -1148,6 +1165,21 @@ end;
 function TAiTool.IsChange: Boolean;
 begin
   Result := False;
+end;
+
+function TAiTool.AsksFirst(Input: TJson): Boolean;
+begin
+  Result := IsChange;
+end;
+
+function TAiPathTool.Summarize(Input: TJson): string;
+begin
+  Result := FileNamePart(Input.Str('path'));
+end;
+
+function TAiChangeTool.IsChange: Boolean;
+begin
+  Result := True;
 end;
 
 function TAiTool.RunsInMainThread: Boolean;

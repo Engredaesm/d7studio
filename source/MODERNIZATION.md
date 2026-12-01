@@ -174,7 +174,10 @@ given - enlarged above its own size, so soft there until it is drawn for that si
 - `FileCtrl`: `SelectDirectory` shows the modern folder picker.
 - `ComCtrls`: list and tree views double-buffered with Windows Explorer's look; page controls
   switch pages without flicker.
-- `Forms`: `MainFormOnTaskbar`, the Windows 7 taskbar model.
+- `Forms`: `MainFormOnTaskbar`, the Windows 7 taskbar model. `crHandPoint` is Windows' own link
+  hand (`IDC_HAND`), which follows the user's pointer scheme, size and the monitor's DPI, instead
+  of the VCL's old 32 x 32 hand; a cursor a program puts into `Screen.Cursors[crHandPoint]` itself
+  stays its own.
 
 ### Building in Delphi 7's IDE
 

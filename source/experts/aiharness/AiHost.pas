@@ -48,7 +48,8 @@ function NewSession: TAiSession;
 implementation
 
 uses
-  ToolsAPI, AiText, AiClaude, AiOpenAI, AiCompat, AiIde, AiPrompt, AiCodeTools, AiCompile, AiFormTools, AiOptionTools;
+  ToolsAPI, AiText, AiClaude, AiOpenAI, AiCompat, AiIde, AiPrompt, AiCodeTools, AiCompile, AiFormTools, AiOptionTools,
+  AiProjectTools, AiDebugTools;
 
 var
   FSettings: TAiSettings;
@@ -112,6 +113,8 @@ begin
   AddCompileTools(Result);
   AddFormTools(Result);
   AddOptionTools(Result);
+  AddProjectTools(Result);
+  AddDebugTools(Result);
 end;
 
 function NewSession: TAiSession;

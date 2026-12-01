@@ -915,9 +915,11 @@ begin
     FCreator := nil;
   end;
   Check(SameText(ToolServices.GetProjectName, FProject), 'GetProjectName', ToolServices.GetProjectName);
-  if LegacyUnattended then
-    Check(BoxAnswered('Cannot find resource file: ' + ChangeFileExt(FProject, '.res')),
-      'the project made without its .res: Delphi 7''s "Cannot find resource file ... Recreated."');
+  { its .res: D7 Studio writes it with the project; Delphi 7 says "Cannot find resource file ... Recreated."
+    and writes it at the next save }
+  Check(FileExists(ChangeFileExt(FProject, '.res')) or
+    (LegacyUnattended and BoxAnswered('Cannot find resource file: ' + ChangeFileExt(FProject, '.res'))),
+    'the project''s .res: written with it, or Delphi 7''s "Cannot find resource file ... Recreated."');
   Check(FileExists(ChangeFileExt(FProject, '.dof')), 'the Ex creator''s option file was written');
   Check(Heard('file fnProjectOpening ' + FProject), 'the add-in heard fnProjectOpening');
   Check(Heard('file fnProjectOpened ' + FProject), '... fnProjectOpened');

@@ -554,7 +554,7 @@ begin
   CompSort := 0;
   CompMatchAnywhere := True;
   CompLetterBar := True;
-  CompLettersLeft := True;
+  CompLettersLeft := False;
   CompToolBar := False;
   CompResetDelay := 2;
   CompColor := clDefault;

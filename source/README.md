@@ -67,7 +67,8 @@ Setup changes Delphi 7's own folder:
 - **D7 Studio** goes into `Bin`: `D7Studio.exe` with its map, Scintilla (`Scintilla.dll` - built from
   Scintilla's source with D7 Studio's changes, the texts shown inside a line for the parameter names -,
   `Lexilla.dll`, and Scintilla's license as `Scintilla-License.txt`), `bugreport.exe` (*Help | Create
-  Bug Report*), this file,
+  Bug Report*), `D7RemoteDebugger.exe` (D7 Studio Remote Debugger, to copy to a computer a program is debugged
+  on), this file,
   [FEATURES.md](FEATURES.md), [RELEASE-NOTES.md](../RELEASE-NOTES.md) (what changed in each version),
   [MODERNIZATION.md](MODERNIZATION.md), [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) (the
   licence of the IntelliJ Platform icons that D7 Studio's icons are made of) and `LICENSE.txt`,
@@ -122,7 +123,8 @@ Uninstalling D7 Studio puts Delphi 7's `Bin`, `Lib` and `Source` back as they we
   other files go.
 - The files D7 Studio wrote go: in `Bin` its settings (`D7Studio.ini`,
   `D7Studio.dof` ...), `error.log`, `import.log`, `bugreport.txt`, `Debug\` and `Imports\` (type
-  libraries imported without a project). Such files that were there before the installation
+  libraries imported without a project), and D7 Studio Remote Debugger's `D7RemoteDebugger.ini` and its *Start with
+  Windows* entry when it ran from `Bin`. Such files that were there before the installation
   stay, and so do files of other programs. A `Help2` folder that an earlier version of D7 Studio
   installed Delphi 7's help into is cleaned up the same way.
 - `Bin` gets its permissions back.
@@ -326,12 +328,15 @@ IDE, area by area: what is new and what works better.
   active one (*Add Existing Project* puts a package into the group).
 - **Integrated debugger**: breakpoints, watches, local variables, call stack, threads, modules,
   event log, evaluate/modify, CPU and FPU views; while stopped, the variables' values at the ends of the lines.
+  Remote debugging: a program on another computer of the network, Windows XP or later, through D7 Studio Remote
+  Debugger (`D7RemoteDebugger.exe`) running there.
 - **Resources and type libraries**: a resource view (bitmaps, icons, cursors, string tables,
   version, manifest), Import Type Library, Import ActiveX Control and the Type Library view.
 - **Experts**: Open Tools API experts (packages and DLLs), GExperts and CnWizards among them. *Tools ▸ Environment
   Options ▸ Experts* turns DLL experts on and off, adds, removes and orders them - Delphi 7's own list.
 - **AI assistant** (View ▸ AI Assistant): a chat in a dockable window that reads, searches, edits
-  and compiles the code and changes forms through the IDE. It asks you before every change. Its
+  and compiles the code and changes forms through the IDE. It also opens, makes, builds and runs projects and
+  debugs their programs with the IDE's debugger. It asks you before every change, build and run. Its
   backends: Claude (Anthropic's API), OpenAI, OpenRouter, Ollama, LM Studio and any
   OpenAI-compatible endpoint, with your API key where the service needs one (Settings in its
   window). Its list of providers and models - with their context windows and prices - is a file

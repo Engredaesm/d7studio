@@ -141,9 +141,10 @@ type
     { the debugger }
     function Debug: TDebugController; virtual; abstract;
     procedure DebugSourceDirs(Dirs: TStrings); virtual; abstract;
-    { Exe debugged, stopped at its main block's begin (IOTADebuggerServices.CreateProcess) }
-    procedure DebugRun(const Exe, Params: string); virtual; abstract;
-    procedure DebugAttach(Pid: Cardinal); virtual; abstract;
+    { Exe debugged, stopped at its main block's begin (IOTADebuggerServices.CreateProcess); Machine: the remote
+      debugger agent's host ('' this machine; Exe is then the path there) }
+    procedure DebugRun(const Exe, Params, Machine: string); virtual; abstract;
+    procedure DebugAttach(Pid: Cardinal; const Machine: string); virtual; abstract;
     { the breakpoints changed (an expert set one): the editors' markers and the view follow }
     procedure BreakpointsChanged; virtual; abstract;
     { an expert's change of a project's resources was written into ResFile: the views of the

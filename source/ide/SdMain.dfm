@@ -30,7 +30,7 @@ object AppBuilder: TAppBuilder
     object MainBar: TToolBar
       Left = 0
       Top = 0
-      Width = 516
+      Width = 485
       Height = 22
       Align = alNone
       AutoSize = True
@@ -186,7 +186,7 @@ object AppBuilder: TAppBuilder
       end
     end
     object DesktopBar: TToolBar
-      Left = 946
+      Left = 961
       Top = 0
       Width = 38
       Height = 29
@@ -562,7 +562,7 @@ object AppBuilder: TAppBuilder
       HideSelection = False
       ReadOnly = True
       RowSelect = True
-      TabOrder = 11
+      TabOrder = 17
       ViewStyle = vsReport
     end
     object ModuleList: TListView
@@ -595,13 +595,13 @@ object AppBuilder: TAppBuilder
       ReadOnly = True
       RowSelect = True
       SortType = stText
-      TabOrder = 12
+      TabOrder = 18
       ViewStyle = vsReport
     end
     object DesignerBar: TToolBar
       Left = 8
       Top = 36
-      Width = 562
+      Width = 547
       Height = 22
       Align = alNone
       AutoSize = True
@@ -781,7 +781,7 @@ object AppBuilder: TAppBuilder
     object CodeBar: TToolBar
       Left = 578
       Top = 36
-      Width = 38
+      Width = 54
       Height = 22
       Align = alNone
       AutoSize = True
@@ -819,7 +819,7 @@ object AppBuilder: TAppBuilder
     object MinimapBar: TToolBar
       Left = 624
       Top = 36
-      Width = 38
+      Width = 23
       Height = 22
       Align = alNone
       AutoSize = True
@@ -894,14 +894,14 @@ object AppBuilder: TAppBuilder
         Style = psOwnerDraw
         Width = 400
       end>
-    OnDrawPanel = StatusBarDrawPanel
     OnMouseUp = StatusBarMouseUp
+    OnDrawPanel = StatusBarDrawPanel
   end
   object Icons: TImageList
     Left = 288
     Top = 104
     Bitmap = {
-      494C010139014801080010001000FFFFFFFF2100FFFFFFFFFFFFFFFF424D3600
+      494C0101390148011C0010001000FFFFFFFF2110FFFFFFFFFFFFFFFF424D3600
       000000000000360000002800000040000000F0040000010020000000000000F0
       0400000000000000000000000000000000000000000000000000000000000000
       0000000000000000000000000000000000000000000000000000000000000000
@@ -11333,7 +11333,8 @@ object AppBuilder: TAppBuilder
       EFF7C003C003EDEDEF80BFFDD7EBEDEDEFF7BFFDD7EBADEDEFF7BFFDD7EBAC0D
       EFF7BFFDD00BAFFDEFFFBFFDDFFBAFFDEFF7BFFDDFFBAFFDEFF7BFFDDFFBAC1D
       E1F7BFFDD81BADDBF6F7BF03DBDBADD7FAF7BEFFDBD7B00FFCF7C1FFC00FBFFF
-      FE0FFFFFFFFFC01FFFFFFFFFFFFFFFFF}
+      FE0FFFFFFFFFC01FFFFFFFFFFFFFFFFF00000000000000000000000000000000
+      000000000000}
   end
   object ActionList: TActionList
     Images = Icons
@@ -11646,7 +11647,9 @@ object AppBuilder: TAppBuilder
     end
     object aFoldSections: TAction
       Caption = 'Fold &Sections'
-      Hint = 'Fold the unit'#39's sections: interface, implementation, initialization, finalization'
+      Hint = 
+        'Fold the unit'#39's sections: interface, implementation, initializat' +
+        'ion, finalization'
       OnExecute = ActEditor
     end
     object aFoldUnit: TAction
@@ -11671,7 +11674,9 @@ object AppBuilder: TAppBuilder
     end
     object aStickyScroll: TAction
       Caption = 'Stic&ky Scroll'
-      Hint = 'Keep the first lines of the scopes around the code in view at the top of the editor'
+      Hint = 
+        'Keep the first lines of the scopes around the code in view at th' +
+        'e top of the editor'
       OnExecute = ActEditorSwitch
     end
     object aMinimapMenu: TAction
@@ -11777,7 +11782,9 @@ object AppBuilder: TAppBuilder
     object aReplaceInFiles: TAction
       Category = 'Search'
       Caption = 'Replace in Fi&les...'
-      Hint = 'Replace in Files: replace a text in the project, the open files or a folder, the changes previewed'
+      Hint = 
+        'Replace in Files: replace a text in the project, the open files ' +
+        'or a folder, the changes previewed'
       ImageIndex = 14
       ShortCut = 24648
       OnExecute = ActSearch
@@ -11806,8 +11813,9 @@ object AppBuilder: TAppBuilder
     object aGotoSymbol: TAction
       Category = 'Search'
       Caption = 'Go to Sym&bol...'
-      Hint =
-        'Go to Symbol|A type, routine, method, constant or variable of the project group found by a part of its name'
+      Hint = 
+        'Go to Symbol|A type, routine, method, constant or variable of th' +
+        'e project group found by a part of its name'
       ImageIndex = 276
       ShortCut = 16468
       OnExecute = ActSearch
@@ -11831,7 +11839,9 @@ object AppBuilder: TAppBuilder
     object aPlayMacroRepeat: TAction
       Category = 'Editor'
       Caption = 'Play Macro Repea&tedly...'
-      Hint = 'Play the keystroke macro several times, or until the end of the file'
+      Hint = 
+        'Play the keystroke macro several times, or until the end of the ' +
+        'file'
       ImageIndex = 255
       OnExecute = ActEditorMenu
     end
@@ -11905,14 +11915,12 @@ object AppBuilder: TAppBuilder
       Category = 'Refactor'
       Caption = 'I&ntroduce Variable...'
       Hint = 'Keep the selected expression in a new local variable'
-      ImageIndex = -1
       OnExecute = ActRefactor
     end
     object aRefInlineVar: TAction
       Category = 'Refactor'
       Caption = 'Inline Var&iable'
       Hint = 'Replace the local variable at the caret by its value'
-      ImageIndex = -1
       OnExecute = ActRefactor
     end
     object aRefChangeParams: TAction
@@ -11934,7 +11942,9 @@ object AppBuilder: TAppBuilder
     object aRefFindUnit: TAction
       Category = 'Refactor'
       Caption = 'Find &Unit...'
-      Hint = 'Add the unit that declares the name at the caret to the uses clause'
+      Hint = 
+        'Add the unit that declares the name at the caret to the uses cla' +
+        'use'
       ImageIndex = 57
       ShortCut = 24641
       OnExecute = ActRefactor
@@ -11956,14 +11966,18 @@ object AppBuilder: TAppBuilder
     object aRefRenameUnit: TAction
       Category = 'Refactor'
       Caption = 'Rename Uni&t...'
-      Hint = 'Rename the unit, its file and its form, and every place that names it'
+      Hint = 
+        'Rename the unit, its file and its form, and every place that nam' +
+        'es it'
       ImageIndex = 41
       OnExecute = ActRefactor
     end
     object aRefExtractConst: TAction
       Category = 'Refactor'
       Caption = 'Extract C&onstant...'
-      Hint = 'Make the number or string at the caret, or the selected constant expression, a named constant'
+      Hint = 
+        'Make the number or string at the caret, or the selected constant' +
+        ' expression, a named constant'
       ImageIndex = 56
       OnExecute = ActRefactor
     end
@@ -11971,13 +11985,14 @@ object AppBuilder: TAppBuilder
       Category = 'Refactor'
       Caption = 'Convert to For&mat'
       Hint = 'Turn the string concatenation at the caret into a call of Format'
-      ImageIndex = -1
       OnExecute = ActRefactor
     end
     object aRefImplementMethods: TAction
       Category = 'Refactor'
       Caption = 'Imp&lement Methods...'
-      Hint = 'Add the methods of the class'#39's interfaces and overrides of its ancestors'#39' virtual methods'
+      Hint = 
+        'Add the methods of the class'#39's interfaces and overrides of its a' +
+        'ncestors'#39' virtual methods'
       ImageIndex = 47
       OnExecute = ActRefactor
     end
@@ -11991,28 +12006,34 @@ object AppBuilder: TAppBuilder
     object aRefCompleteCase: TAction
       Category = 'Refactor'
       Caption = 'Complete &Case'
-      Hint = 'Give the case statement at the caret a branch for each value of its enumeration it lacks'
+      Hint = 
+        'Give the case statement at the caret a branch for each value of ' +
+        'its enumeration it lacks'
       ImageIndex = 49
       OnExecute = ActRefactor
     end
     object aRefRemoveWith: TAction
       Category = 'Refactor'
       Caption = 'Remove &With'
-      Hint = 'Take the with statement at the caret away, naming its members through its expression'
-      ImageIndex = -1
+      Hint = 
+        'Take the with statement at the caret away, naming its members th' +
+        'rough its expression'
       OnExecute = ActRefactor
     end
     object aRefConstParams: TAction
       Category = 'Refactor'
       Caption = 'Const Par&ameters...'
-      Hint = 'Make the string, record, array, Variant and interface parameters that are never changed const'
-      ImageIndex = -1
+      Hint = 
+        'Make the string, record, array, Variant and interface parameters' +
+        ' that are never changed const'
       OnExecute = ActRefactor
     end
     object aRefCleanUses: TAction
       Category = 'Refactor'
       Caption = 'Clean Use&s...'
-      Hint = 'Remove the units the unit does not need, move those only its implementation needs'
+      Hint = 
+        'Remove the units the unit does not need, move those only its imp' +
+        'lementation needs'
       ImageIndex = 57
       OnExecute = ActRefactor
     end
@@ -12027,21 +12048,18 @@ object AppBuilder: TAppBuilder
       Category = 'Refactor'
       Caption = 'Mo&ve to Unit...'
       Hint = 'Move the declaration at the caret to another unit of the project'
-      ImageIndex = -1
       OnExecute = ActRefactor
     end
     object aRefPullUp: TAction
       Category = 'Refactor'
       Caption = 'Pull Mem&bers Up...'
       Hint = 'Move members of the class at the caret into an ancestor'
-      ImageIndex = -1
       OnExecute = ActRefactor
     end
     object aRefPushDown: TAction
       Category = 'Refactor'
       Caption = 'Pus&h Members Down...'
       Hint = 'Move members of the class at the caret into its descendants'
-      ImageIndex = -1
       OnExecute = ActRefactor
     end
     object aViewRefactorings: TAction
@@ -12373,20 +12391,26 @@ object AppBuilder: TAppBuilder
     end
     object aPeekDecl: TAction
       Caption = '&Peek Definition'
-      Hint = 'Peek Definition|The declaration of the name at the caret, under its line, where it can be edited'
+      Hint = 
+        'Peek Definition|The declaration of the name at the caret, under ' +
+        'its line, where it can be edited'
       ShortCut = 32891
       OnExecute = ActPeekDecl
     end
     object aCallHierarchy: TAction
       Caption = 'Call &Hierarchy'
-      Hint = 'Call Hierarchy|The routines that call the routine at the caret, and those it calls'
+      Hint = 
+        'Call Hierarchy|The routines that call the routine at the caret, ' +
+        'and those it calls'
       ImageIndex = 274
       ShortCut = 57416
       OnExecute = ActCallHierarchy
     end
     object aTypeHierarchy: TAction
       Caption = 'T&ype Hierarchy'
-      Hint = 'Type Hierarchy|The ancestors and the descendants of the class or interface at the caret'
+      Hint = 
+        'Type Hierarchy|The ancestors and the descendants of the class or' +
+        ' interface at the caret'
       ImageIndex = 277
       ShortCut = 16456
       OnExecute = ActTypeHierarchy
@@ -12516,8 +12540,8 @@ object AppBuilder: TAppBuilder
       Category = 'Diagram'
       Caption = '&Why Does It Use It?'
       Hint = 
-        'List what the unit takes from the unit it uses, or the chain of u' +
-        'ses between them'
+        'List what the unit takes from the unit it uses, or the chain of ' +
+        'uses between them'
       ImageIndex = 156
       OnExecute = ActView
     end
@@ -12619,7 +12643,7 @@ object AppBuilder: TAppBuilder
     object aPreviewCopyLink: TAction
       Category = 'Preview'
       Caption = 'Copy &Link Address'
-      Hint = 'The link''s target on the clipboard'
+      Hint = 'The link'#39's target on the clipboard'
       ImageIndex = 10
       OnExecute = ActPreview
     end
@@ -12778,13 +12802,17 @@ object AppBuilder: TAppBuilder
     end
     object aRunProfile: TAction
       Caption = 'Pro&file'
-      Hint = 'Profile: run the program and find where it spends its processor time'
+      Hint = 
+        'Profile: run the program and find where it spends its processor ' +
+        'time'
       ImageIndex = 288
       OnExecute = ActRun
     end
     object aRunTests: TAction
       Caption = 'Run &Tests'
-      Hint = 'Run Tests: build the test project'#39's test host and run its DUnit tests'
+      Hint = 
+        'Run Tests: build the test project'#39's test host and run its DUnit ' +
+        'tests'
       ImageIndex = 307
       ShortCut = 49272
       OnExecute = ActTests
@@ -12797,7 +12825,9 @@ object AppBuilder: TAppBuilder
     end
     object aRunTestsCoverage: TAction
       Caption = 'Run Tests with Co&verage'
-      Hint = 'Run Tests with Coverage: run the tests and show which lines of the code they ran'
+      Hint = 
+        'Run Tests with Coverage: run the tests and show which lines of t' +
+        'he code they ran'
       ImageIndex = 302
       OnExecute = ActTests
     end
@@ -12815,7 +12845,9 @@ object AppBuilder: TAppBuilder
     end
     object aCoverTest: TAction
       Caption = 'Run Test with Co&verage'
-      Hint = 'Run the test or the test class at the cursor and show which lines of the code it ran'
+      Hint = 
+        'Run the test or the test class at the cursor and show which line' +
+        's of the code it ran'
       ImageIndex = 302
       OnExecute = ActTests
     end
@@ -12920,7 +12952,9 @@ object AppBuilder: TAppBuilder
     end
     object aBugReport: TAction
       Caption = 'Create &Bug Report...'
-      Hint = 'Write a report of the errors D7 Studio logged, for an issue on GitHub'
+      Hint = 
+        'Write a report of the errors D7 Studio logged, for an issue on G' +
+        'itHub'
       ImageIndex = 252
       OnExecute = ActTools
     end
@@ -12958,7 +12992,9 @@ object AppBuilder: TAppBuilder
       Category = 'Window'
       Caption = '&Left'
       GroupIndex = 8
-      Hint = 'Move the pane to the left side of the editor area, under the file tabs'
+      Hint = 
+        'Move the pane to the left side of the editor area, under the fil' +
+        'e tabs'
       OnExecute = ActPane
     end
     object aPaneCenterTop: TAction
@@ -12972,7 +13008,9 @@ object AppBuilder: TAppBuilder
       Category = 'Window'
       Caption = '&Right'
       GroupIndex = 8
-      Hint = 'Move the pane to the right side of the editor area, under the file tabs'
+      Hint = 
+        'Move the pane to the right side of the editor area, under the fi' +
+        'le tabs'
       OnExecute = ActPane
     end
     object aPaneCenterBottom: TAction
@@ -13558,8 +13596,8 @@ object AppBuilder: TAppBuilder
       Category = 'Project'
       Caption = '&Unit Dependencies'
       Hint = 
-        'Which units the active project'#39's units use, circular references' +
-        ' in red'
+        'Which units the active project'#39's units use, circular references ' +
+        'in red'
       ImageIndex = 167
       OnExecute = ActProject
     end
@@ -13756,73 +13794,73 @@ object AppBuilder: TAppBuilder
       OnExecute = ActHelp
     end
     object aHelpLanguage: TAction
+      Tag = 1
       Category = 'Help'
       Caption = 'Delphi &Language Reference'
       Hint = 'Delphi Language Reference'
-      Tag = 1
       OnExecute = ActHelp
     end
     object aHelpCompilerMsgs: TAction
+      Tag = 2
       Category = 'Help'
       Caption = 'Compiler &Messages and Warnings'
       Hint = 'Compiler Messages and Warnings'
-      Tag = 2
       OnExecute = ActHelp
     end
     object aHelpCompilerOpts: TAction
+      Tag = 3
       Category = 'Help'
       Caption = 'Compiler &Options and Directives'
       Hint = 'Compiler Options and Directives'
-      Tag = 3
       OnExecute = ActHelp
     end
     object HelpVclRefCommand: TAction
+      Tag = 4
       Category = 'Help'
       Caption = '&VCL Reference'
       Hint = 'VCL Reference'
-      Tag = 4
       OnExecute = ActHelp
     end
     object aHelpObjectRef: TAction
+      Tag = 5
       Category = 'Help'
       Caption = 'O&bject and Component Reference'
       Hint = 'Object and Component Reference'
-      Tag = 5
       OnExecute = ActHelp
     end
     object aHelpProgramming: TAction
+      Tag = 6
       Category = 'Help'
       Caption = '&Programming with Delphi'
       Hint = 'Programming with Delphi'
-      Tag = 6
       OnExecute = ActHelp
     end
     object aHelpDatabase: TAction
+      Tag = 7
       Category = 'Help'
       Caption = 'Developing &Database Applications'
       Hint = 'Developing Database Applications'
-      Tag = 7
       OnExecute = ActHelp
     end
     object aHelpInternet: TAction
+      Tag = 8
       Category = 'Help'
       Caption = 'Creating &Internet and Intranet Applications'
       Hint = 'Creating Internet and Intranet Applications'
-      Tag = 8
       OnExecute = ActHelp
     end
     object aHelpComponents: TAction
+      Tag = 9
       Category = 'Help'
       Caption = 'Creating &Custom Components'
       Hint = 'Creating Custom Components'
-      Tag = 9
       OnExecute = ActHelp
     end
     object aHelpCOM: TAction
+      Tag = 10
       Category = 'Help'
       Caption = 'Developing C&OM-based Applications'
       Hint = 'Developing COM-based Applications'
-      Tag = 10
       OnExecute = ActHelp
     end
     object HelpDelphiToolsCommand: TAction
@@ -14563,7 +14601,13 @@ object AppBuilder: TAppBuilder
       object miRunProfile: TMenuItem
         Action = aRunProfile
       end
-      object miRunTestsSep: TMenuItem
+      object RunAttachtoProcessItem: TMenuItem
+        Action = RunAttachCommand
+      end
+      object RunParametersItem: TMenuItem
+        Action = RunParametersCommand
+      end
+      object RunParametersSeparator: TMenuItem
         Caption = '-'
       end
       object miRunTests: TMenuItem
@@ -14575,11 +14619,8 @@ object AppBuilder: TAppBuilder
       object miRunTestsCoverage: TMenuItem
         Action = aRunTestsCoverage
       end
-      object RunAttachtoProcessItem: TMenuItem
-        Action = RunAttachCommand
-      end
-      object RunParametersItem: TMenuItem
-        Action = RunParametersCommand
+      object miRunTestsSep: TMenuItem
+        Caption = '-'
       end
       object RunRegisterComItem: TMenuItem
         Action = RunRegisterComCommand
@@ -14587,7 +14628,7 @@ object AppBuilder: TAppBuilder
       object RunUnregisterComItem: TMenuItem
         Action = RunUnregisterComCommand
       end
-      object RunParametersSeparator: TMenuItem
+      object N17: TMenuItem
         Caption = '-'
       end
       object RunStepOverItem: TMenuItem
@@ -14686,6 +14727,9 @@ object AppBuilder: TAppBuilder
       object ToolsGalleryItem: TMenuItem
         Action = ToolsGalleryCommand
       end
+      object N10: TMenuItem
+        Caption = '-'
+      end
       object miImportDelphiSettings: TMenuItem
         Action = aImportDelphiSettings
       end
@@ -14743,7 +14787,7 @@ object AppBuilder: TAppBuilder
         Action = aHelpObjectRef
       end
       object miHelpGuides: TMenuItem
-        Caption = '&Developer''s Guide'
+        Caption = '&Developer'#39's Guide'
         object miHelpProgramming: TMenuItem
           Action = aHelpProgramming
         end

@@ -65,7 +65,7 @@ interface
 
 uses
   Windows, SysUtils, Classes, Graphics, Controls, Forms, StdCtrls, SdProject, SdRunParamsDlg, SdCompInfoDlg,
-  SdSourceBPDlg, SdDbgEngine, SdRepository, SdAddRepositoryDlg, SdImportTypeLibDlg, SdWatchEditDlg, SdTodo,
+  SdSourceBPDlg, SdDbgEngine, SdDbgTarget, SdRepository, SdAddRepositoryDlg, SdImportTypeLibDlg, SdWatchEditDlg, SdTodo,
   SdAddTodoDlg, SdPackageAddDlg, SdInputDlg, SdOptionsDlg, SdResImage, SdResPropsDlg;
 
 type
@@ -234,8 +234,11 @@ function BreakpointDialog(AOwner: TComponent; const ACaption: string; BP: TDbgBr
 function WatchDialog(AOwner: TComponent; W: TWatchItem): Boolean;
 { Add Module: the module of a module load breakpoint }
 function ModuleBreakpointDialog(AOwner: TComponent; const ACaption: string; var ModuleName: string): Boolean;
-{ Run | Attach to Process: the process chosen }
-function AttachDialog(AOwner: TComponent; out Pid: Cardinal): Boolean;
+{ Run | Attach to Process: the process chosen and its machine ('' this one; else D7 Studio Remote Debugger's),
+  the processes listed by Lister; Suggested: a computer offered among those reached before (the project's remote
+  host) }
+function AttachDialog(AOwner: TComponent; Lister: TDbgProcessLister; const Suggested: string; out Pid: Cardinal;
+  out Machine: string): Boolean;
 { Add To Repository (Forms: the project's forms, FormIndex the chosen one; nil: a project or an
   item edited), Tools | Repository (on Repo), Create Component Template }
 function AddRepositoryDialog(AOwner: TComponent; const ACaption: string; Forms, Pages: TStrings;
@@ -296,13 +299,22 @@ procedure SaveComboTable(Form: TComponent; Project: TSdProject; const Table: arr
 { the check boxes of Table in Form (their owner) from the project's options, and back }
 procedure LoadCheckTable(Form: TComponent; Project: TSdProject; const Table: array of TOptionCheck);
 procedure SaveCheckTable(Form: TComponent; Project: TSdProject; const Table: array of TOptionCheck);
-{ a font of [UI] in a name and a size box (the UI font and the fixed-size font of Environment
-  Options | Preferences | User interface). FillFontChoice: the system's fonts and the
-  sizes, each list after "(Default)"; LoadFontChoice shows the value ('' and 0 are "(Default)"),
-  SaveFontChoice writes the boxes' value }
-procedure FillFontChoice(Name, Size: TComboBox);
+{ a font chosen in a name and a size box, each list after "(Default)" - '' and 0 are the default
+  (Environment Options | Preferences | User interface, Editor Options | Display's preview font).
+  FillFontChoice: Fonts (nil: the system's; the name box's list as wide as its longest name when it
+  opens) and Sizes; ShowFontChoice shows a value - a name or size the list lacks joins it in its order -,
+  FontChoiceName / FontChoiceSize give the boxes' value; LoadFontChoice / SaveFontChoice: the value
+  of [UI]'s NameKey and SizeKey }
+procedure FillFontChoice(Name, Size: TComboBox; const Sizes: array of Integer; Fonts: TStrings = nil);
+procedure ShowFontChoice(Name, Size: TComboBox; const FontName: string; FontSize: Integer);
+function FontChoiceName(Name: TComboBox): string;
+function FontChoiceSize(Size: TComboBox): Integer;
 procedure LoadFontChoice(Name, Size: TComboBox; const NameKey, SizeKey: string);
 procedure SaveFontChoice(Name, Size: TComboBox; const NameKey, SizeKey: string);
+
+const
+  { the sizes of the UI font and the fixed-size font }
+  UIFontSizes: array[0..4] of Integer = (8, 9, 10, 11, 12);
 { OK of a dialog that checks its values: OK's handler (its OnClick, or the
   dialog's action aOK) checks them and sets ModalResult only when they pass - the dialog stays modal (and the main window disabled)
   while a message is shown. DialogValid: Msg '' passes (True); else Msg in a message box (Title,
@@ -508,9 +520,10 @@ begin
   Result := TAddModuleDlg.Execute(AOwner, ACaption, ModuleName);
 end;
 
-function AttachDialog(AOwner: TComponent; out Pid: Cardinal): Boolean;
+function AttachDialog(AOwner: TComponent; Lister: TDbgProcessLister; const Suggested: string; out Pid: Cardinal;
+  out Machine: string): Boolean;
 begin
-  Result := TAttachDlg.Execute(AOwner, Pid);
+  Result := TAttachDlg.Execute(AOwner, Lister, Suggested, Pid, Machine);
 end;
 
 function AddRepositoryDialog(AOwner: TComponent; const ACaption: string; Forms, Pages: TStrings;
@@ -1070,38 +1083,81 @@ begin
     Project.SetOptInt(Table[I].Section, Table[I].Key, Ord((Form.FindComponent(Table[I].Name) as TCheckBox).Checked));
 end;
 
-procedure FillFontChoice(Name, Size: TComboBox);
+type
+  { the name box's list fitted to its names as it opens: owned by the box }
+  TFontChoiceFit = class(TComponent)
+  public
+    procedure DropDown(Sender: TObject);
+  end;
+
+procedure TFontChoiceFit.DropDown(Sender: TObject);
+begin
+  UIFitDropDown(Sender as TComboBox);
+end;
+
+procedure FillFontChoice(Name, Size: TComboBox; const Sizes: array of Integer; Fonts: TStrings);
 var
   I: Integer;
 begin
+  if Fonts = nil then Fonts := Screen.Fonts;
   Name.Items.BeginUpdate;
   try
     Name.Items.Clear;
     Name.Items.Add('(Default)');
-    for I := 0 to Screen.Fonts.Count - 1 do        // not the vertical '@' fonts
-      if (Screen.Fonts[I] <> '') and (Screen.Fonts[I][1] <> '@') then Name.Items.Add(Screen.Fonts[I]);
+    for I := 0 to Fonts.Count - 1 do        // not the vertical '@' fonts
+      if (Fonts[I] <> '') and (Fonts[I][1] <> '@') then Name.Items.Add(Fonts[I]);
   finally
     Name.Items.EndUpdate;
   end;
+  if not Assigned(Name.OnDropDown) then Name.OnDropDown := TFontChoiceFit.Create(Name).DropDown;
   Size.Items.Clear;
   Size.Items.Add('(Default)');
-  for I := 8 to 12 do Size.Items.Add(IntToStr(I));
+  for I := Low(Sizes) to High(Sizes) do Size.Items.Add(IntToStr(Sizes[I]));
+end;
+
+procedure ShowFontChoice(Name, Size: TComboBox; const FontName: string; FontSize: Integer);
+var
+  I: Integer;
+begin
+  I := Name.Items.IndexOf(FontName);
+  if (I < 0) and (FontName <> '') then
+  begin
+    I := 1;
+    while (I < Name.Items.Count) and (AnsiCompareText(Name.Items[I], FontName) < 0) do Inc(I);
+    Name.Items.Insert(I, FontName);
+  end;
+  Name.ItemIndex := I;
+  if Name.ItemIndex < 0 then Name.ItemIndex := 0;
+  I := Size.Items.IndexOf(IntToStr(FontSize));
+  if (I < 0) and (FontSize > 0) then
+  begin
+    I := 1;
+    while (I < Size.Items.Count) and (StrToIntDef(Size.Items[I], 0) < FontSize) do Inc(I);
+    Size.Items.Insert(I, IntToStr(FontSize));
+  end;
+  Size.ItemIndex := I;
+  if Size.ItemIndex < 0 then Size.ItemIndex := 0;
+end;
+
+function FontChoiceName(Name: TComboBox): string;
+begin
+  if Name.ItemIndex > 0 then Result := Name.Items[Name.ItemIndex] else Result := '';
+end;
+
+function FontChoiceSize(Size: TComboBox): Integer;
+begin
+  if Size.ItemIndex > 0 then Result := StrToIntDef(Size.Items[Size.ItemIndex], 0) else Result := 0;
 end;
 
 procedure LoadFontChoice(Name, Size: TComboBox; const NameKey, SizeKey: string);
 begin
-  Name.ItemIndex := Name.Items.IndexOf(Settings.ReadString('UI', NameKey, ''));
-  if Name.ItemIndex < 0 then Name.ItemIndex := 0;
-  Size.ItemIndex := Size.Items.IndexOf(IntToStr(Settings.ReadInteger('UI', SizeKey, 0)));
-  if Size.ItemIndex < 0 then Size.ItemIndex := 0;
+  ShowFontChoice(Name, Size, Settings.ReadString('UI', NameKey, ''), Settings.ReadInteger('UI', SizeKey, 0));
 end;
 
 procedure SaveFontChoice(Name, Size: TComboBox; const NameKey, SizeKey: string);
 begin
-  if Name.ItemIndex > 0 then Settings.WriteString('UI', NameKey, Name.Items[Name.ItemIndex])
-  else Settings.WriteString('UI', NameKey, '');
-  if Size.ItemIndex > 0 then Settings.WriteInteger('UI', SizeKey, StrToIntDef(Size.Items[Size.ItemIndex], 0))
-  else Settings.WriteInteger('UI', SizeKey, 0);
+  Settings.WriteString('UI', NameKey, FontChoiceName(Name));
+  Settings.WriteInteger('UI', SizeKey, FontChoiceSize(Size));
 end;
 
 function DialogValid(Form: TForm; const Msg: string; Bad: TWinControl; const Title: string): Boolean;

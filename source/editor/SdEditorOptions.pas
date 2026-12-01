@@ -88,6 +88,8 @@ type
     StickyLines: Integer;           // ... as many at most, StickyLinesMin .. StickyLinesMax
     MultiLineTabs: Boolean;        // the file tabs in as many rows as they need (off: one row and its list button)
     SelectionButton: Boolean;       // a button by the selection that opens the menu of its commands (TSciEdit.SelectionButton)
+    PreviewFontName: string;        // the Markdown preview's text (SdRichView): its face ('': the UI font's) ...
+    PreviewFontSize: Integer;       // ... and its size in points (0: PreviewFontSizeDefault; PreviewPoints)
     { D7 Studio's Highlighting page }
     HighlightIdentifiers, HighlightBlocks, RainbowBrackets, HighlightFindMatches,
       HighlightCurrentLine, IndentGuides: Boolean;
@@ -119,6 +121,13 @@ const
   StickyLinesMin = 1;
   StickyLinesMax = 10;
   StickyLinesDefault = 5;
+  { TEditorOptions.FontName / FontSize: Delphi 7's editor font, the sizes offered }
+  EditorFontNameDefault = 'Courier New';
+  EditorFontSizeDefault = 10;
+  EditorFontSizes: array[0..12] of Integer = (6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24);
+  { TEditorOptions.PreviewFontSize: the size of its "(Default)", the sizes offered }
+  PreviewFontSizeDefault = 11;
+  PreviewFontSizes: array[0..10] of Integer = (8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24);
 
 var
   EditorOptions: TEditorOptions;
@@ -147,6 +156,9 @@ function ErrorMarkColor(const C: TEditorColors): TColor;
 { the plain text's ground is dark (Dark, Classic, any dark one the user made): the editor's frame
   and the code tips follow it }
 function EditorIsDark(const C: TEditorColors): Boolean;
+{ the Markdown preview's font: its face (UIFace, the UI font's, for "(Default)") and its size in points }
+function PreviewFace(const O: TEditorOptions; const UIFace: string): string;
+function PreviewPoints(const O: TEditorOptions): Integer;
 { the themes: the built-ins, then O's own in their order }
 procedure ThemeNames(const O: TEditorOptions; List: TStrings);
 { the index of the user's theme Name in O.Themes (any case; -1: none) }
@@ -274,8 +286,8 @@ begin
   O.RightMargin := 80;
   O.VisibleGutter := True;
   O.GutterWidth := 30;
-  O.FontName := 'Courier New';
-  O.FontSize := 10;
+  O.FontName := EditorFontNameDefault;
+  O.FontSize := EditorFontSizeDefault;
   O.Keymapping := DefaultKeymapping;
   { the colours: Light, unless the settings have another theme }
   O.ColorTheme := DefaultThemeName;
@@ -311,6 +323,8 @@ begin
   O.NavigationBar := True;
   O.StickyScroll := True;
   O.StickyLines := StickyLinesDefault;
+  O.PreviewFontName := '';
+  O.PreviewFontSize := 0;
   O.MultiLineTabs := False;
   O.SelectionButton := True;
   O.HighlightIdentifiers := True;
@@ -477,6 +491,8 @@ begin
     OptFlag('NavigationBar', O.NavigationBar, -1),
     OptFlag('StickyScroll', O.StickyScroll, -1),
     OptInt('StickyLines', O.StickyLines, -1),
+    OptStr('PreviewFont', O.PreviewFontName, -1),
+    OptInt('PreviewFontSize', O.PreviewFontSize, -1),
     OptFlag('MultiLineTabs', O.MultiLineTabs, -1),
     OptFlag('SelectionButton', O.SelectionButton, -1),
     OptFlag('KeepFileHistory', O.KeepHistory, -1),
@@ -765,9 +781,12 @@ begin
     S.Free;
   end;
   if (O.CodeDelay < 1) or (O.CodeDelay > 15) then O.CodeDelay := 10;
-  if (O.FontSize < 6) or (O.FontSize > 72) then O.FontSize := 10;
+  if (O.FontSize < 6) or (O.FontSize > 72) then O.FontSize := EditorFontSizeDefault;
+  if (O.PreviewFontSize < 6) or (O.PreviewFontSize > 72) then O.PreviewFontSize := 0;
+  if (Screen <> nil) and (O.PreviewFontName <> '') and (Screen.Fonts.IndexOf(O.PreviewFontName) < 0) then
+    O.PreviewFontName := '';
   if (O.Zoom < -10) or (O.Zoom > 20) then O.Zoom := 0;     // Scintilla's range
-  if (Screen <> nil) and (Screen.Fonts.IndexOf(O.FontName) < 0) then O.FontName := 'Courier New';
+  if (Screen <> nil) and (Screen.Fonts.IndexOf(O.FontName) < 0) then O.FontName := EditorFontNameDefault;
   ReadThemes(Ini, O);
   ConvertOldColors(Ini, O);
   if not SelectTheme(O, O.ColorTheme) then SelectTheme(O, DefaultThemeName);
@@ -1041,6 +1060,16 @@ end;
 function EditorIsDark(const C: TEditorColors): Boolean;
 begin
   Result := UIIsDark(ElementBack(C, eePlainText));
+end;
+
+function PreviewFace(const O: TEditorOptions; const UIFace: string): string;
+begin
+  if O.PreviewFontName <> '' then Result := O.PreviewFontName else Result := UIFace;
+end;
+
+function PreviewPoints(const O: TEditorOptions): Integer;
+begin
+  if O.PreviewFontSize > 0 then Result := O.PreviewFontSize else Result := PreviewFontSizeDefault;
 end;
 
 procedure ReadUserTheme(Ini: TCustomIniFile; const Section: string; var C: TEditorColors);

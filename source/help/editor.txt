@@ -738,7 +738,7 @@ A Markdown file (`.md`, `.markdown`) has a Preview tab beside Code. It shows the
 
 - Click a link to follow it: a link to a heading of the file scrolls there; one to another Markdown file opens that file's preview; one to another file opens it in D7 Studio; a web address opens in your browser. The pointer resting on a link shows its target.
 - Drag to select text (a double click selects a word), and copy it with Ctrl+C.
-- Zoom it with the zoom bar, as the other views.
+- Its font and size are set on Editor Options, Display: see [[ed_display]]. Zoom it with the zoom bar, as the other views.
 - F12 switches between the code and the preview.
 
 The context menu:
@@ -881,12 +881,14 @@ Use the Display page of Editor Options to set what the Code editor shows.
 | Large minimap (double size) | Draws the minimap twice as large. |
 | Layout | Scroll with the View, or Show Entire Code squeezed into the minimap's height. |
 
-# Editor font
+# Fonts
 
 | Option | Description |
 |---|---|
-| Font | The typeface of the code. The list holds the fonts installed on your computer whose characters all have one width. |
-| Size | The size of the code in points. The sample (AaBbYyZz) beside the lists shows your choice. |
+| Editor font | The typeface of the code. The list holds the fonts installed on your computer whose characters all have one width; (Default) is Courier New. |
+| Size | The size of the code in points; (Default) is 10. The sample (AaBbYyZz) beside the lists shows your choice. |
+| Markdown preview font | The typeface of the text of the Preview tab. See [[markdown_preview]]. (Default) is the font of menus and dialogs. |
+| Size | The size of that text in points; (Default) is 11. Headings and code grow and shrink with it. |
 
 @topic ed_keymappings
 @title Key Mappings

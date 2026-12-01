@@ -1088,7 +1088,7 @@ procedure TSdDockStatus.WMSetCursor(var Message: TWMSetCursor);
 begin
   if (Message.HitTest = HTCLIENT) and ActionReady then
   begin
-    SetCursor(LoadCursor(0, IDC_HAND));
+    Windows.SetCursor(Screen.Cursors[crHandPoint]);
     Message.Result := 1;
   end
   else

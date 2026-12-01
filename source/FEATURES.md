@@ -261,7 +261,7 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   task lists, strikethrough and bare web addresses too). A link to a heading of the file scrolls there, one to
   another Markdown file opens that file's preview, one to another file opens it in the IDE, a web address opens in
   your browser; the link's target shows when the pointer rests on it. Select text with the mouse (a double click: a
-  word) and copy it; zoom it like the other views; F12 switches between the code and the preview. Its right-click
+  word) and copy it; choose its font and size in _Editor Options ▸ Display_ and zoom it like the other views; F12 switches between the code and the preview. Its right-click
   menu opens a link or copies its address, and _Show Code_ takes you to the line of the Markdown you clicked.
 
 ## Code insight
@@ -611,6 +611,11 @@ Delphi 7 has none of them.
   decoding code and reading memory beyond what the pane shows -, or the whole pane, or opens them in an editor page.
 - **The Watch List** opens a value with members, as Local Variables does; Delphi 7's cannot. A
   watch moved to another group keeps its group and its _Break When Changed_ breakpoint.
+- **Attach to Process finds what you look for.** A _Filter_ box narrows the processes by name, process ID, window
+  title or path and chooses the first match (Enter attaches); each process shows its icon and its main window's
+  title. The _Computer_ box offers the computers of D7 Studio Remote Debugger you reached before and the project's
+  remote host, and _Find_ asks the network which computers run it. The line under the box names the computer or
+  says why it could not be read. Delphi 7's dialog lists names, IDs and paths, and its machine is typed.
 - **A font for the debugger views** (_Tools ▸ Environment Options ▸ Preferences ▸ User interface ▸
   Fixed-size font_, also the font of the update notes):
   Windows' fixed-width font by default.
@@ -665,6 +670,7 @@ among them, and Delphi 1-3's experts and version control managers. What is new:
   `D7Studio.ExpertViewStatus` shows an expert's text in its view's status line.
 - **Two experts of D7 Studio's own**, packages that Setup installs and D7 Studio loads (Component ▸
   Install Packages turns them off): the AI assistant (View ▸ AI Assistant), a chat that reads,
-  edits and compiles the code and changes forms, asking before every change; and Git (View ▸ Git,
+  edits and compiles the code and changes forms, makes, builds and runs projects and debugs their programs,
+  asking before every change, build and run; and Git (View ▸ Git,
   View ▸ Git History), the changes, history, diffs and blame of the project's repository. Both use
   only Delphi 7's Tools API, so they load in Delphi 7's IDE too.

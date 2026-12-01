@@ -180,6 +180,8 @@ function AddExtraIcon(Bmp: TBitmap; MaskColor: TColor): Integer;
 { adds the 32 x 32 image of a LargeIcons icon to List (32 x 32, 32 bits): its index, -1 when the
   icon has none }
 function AddLargeIcon(List: HIMAGELIST; Icon: TSdIcon): Integer;
+{ adds the 16 x 16 image of Icon to List (16 x 16, 32 bits): its index, -1 for iiNone }
+function AddIcon(List: HIMAGELIST; Icon: TSdIcon): Integer;
 
 implementation
 
@@ -588,6 +590,14 @@ begin
       Result := ImageList_GetImageCount(List) - 1;
       Exit;
     end;
+end;
+
+function AddIcon(List: HIMAGELIST; Icon: TSdIcon): Integer;
+begin
+  Result := -1;
+  if (Icon = iiNone) or not NeedPixels then Exit;
+  AppendPixels(List, Pixels, 16, Ord(Icon) - 1, 1);
+  Result := ImageList_GetImageCount(List) - 1;
 end;
 
 var

@@ -21,6 +21,8 @@ const
 { "Windows 11 25H2 (build 26200.7171), x64": the real version (no manifest's compatibility
   answer), Windows 11 being 10.0 from build 22000 on, and the machine Windows runs on }
 function WindowsDescription: string;
+{ the computer's name (its NetBIOS name, as the network knows it) }
+function ComputerName: string;
 
 { the file version of a program file's version resource, "1.0.0.0"; '' when it has none }
 function FileVersionOf(const FileName: string): string;
@@ -70,6 +72,15 @@ begin
   end;
 end;
 
+function ComputerName: string;
+var
+  Buf: array[0..MAX_COMPUTERNAME_LENGTH] of Char;
+  N: DWORD;
+begin
+  N := SizeOf(Buf);
+  if GetComputerName(Buf, N) then SetString(Result, Buf, N) else Result := '';
+end;
+
 function WindowsDescription: string;
 var
   Major, Minor, Build: Cardinal;
@@ -88,6 +99,9 @@ begin
   else if (Major = 6) and (Minor = 2) then Name := 'Windows 8'
   else if (Major = 6) and (Minor = 1) then Name := 'Windows 7'
   else if (Major = 6) and (Minor = 0) then Name := 'Windows Vista'
+  else if (Major = 5) and (Minor = 2) then Name := 'Windows XP x64 / Server 2003'
+  else if (Major = 5) and (Minor = 1) then Name := 'Windows XP'
+  else if (Major = 5) and (Minor = 0) then Name := 'Windows 2000'
   else Name := Format('Windows %d.%d', [Major, Minor]);
   ReadWindowsRelease(Release, Revision);
   if Release <> '' then Name := Name + ' ' + Release;

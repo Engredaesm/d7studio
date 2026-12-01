@@ -104,6 +104,9 @@ function ForceDirectoriesU(const Path: string): Boolean;
   <Sub>\ when that names another folder (the test instance), the program's folder's when there is no
   LOCALAPPDATA }
 function LocalDataDir(const Sub: string): string;
+{ the user's local application data folder (%LOCALAPPDATA%, on Windows XP Local Settings\Application Data), with its
+  backslash; '' when Windows does not give it }
+function LocalAppDataDir: string;
 { a folder's name for the file FileName in such data (the file's history, a project's profiles):
   '<file name>~<hash of the full name, any case>' - the name in ASCII, a dot and any other character '_' (no
   short 8.3 name of the folder looks like a source file's: *.pas finds no Unit1_pas~...), the hash tells
@@ -759,10 +762,20 @@ begin
   RemoveDir(Dir);
 end;
 
-function LocalDataDir(const Sub: string): string;
+function LocalAppDataDir: string;
+const
+  CSIDL_LOCAL_APPDATA = $001C;
 var
   W: array[0..MAX_PATH] of WideChar;
-  N: DWORD;
+begin
+  { the shell's folder, which Windows XP has too (it has no LOCALAPPDATA variable) }
+  if SHGetSpecialFolderPathW(0, W, CSIDL_LOCAL_APPDATA, True) then
+    Result := IncludeTrailingPathDelimiter(UsablePath(W))
+  else
+    Result := '';
+end;
+
+function LocalDataDir(const Sub: string): string;
 begin
   Result := GetEnvironmentVariable('D7S_HOME');
   if Result <> '' then
@@ -770,9 +783,9 @@ begin
     Result := IncludeTrailingPathDelimiter(Result) + Sub + '\';
     Exit;
   end;
-  N := GetEnvironmentVariableW(PWideChar(WideString('LOCALAPPDATA')), PWideChar(@W[0]), MAX_PATH);
-  if (N > 0) and (N < MAX_PATH) then
-    Result := IncludeTrailingPathDelimiter(UsablePath(W)) + 'D7Studio\' + Sub + '\'
+  Result := LocalAppDataDir;
+  if Result <> '' then
+    Result := Result + 'D7Studio\' + Sub + '\'
   else
     Result := ExtractFilePath(ParamStr(0)) + Sub + '\';
 end;

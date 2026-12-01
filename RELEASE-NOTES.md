@@ -11,6 +11,62 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.3.0.0] - 2026-12-01
+
+### Added
+
+- **Debugger**: Remote debugging. The program runs on another computer of the network - Windows XP or later - under
+  D7 Studio Remote Debugger (`D7RemoteDebugger.exe`), a single program that needs nothing else there: _Run ▸
+  Parameters ▸ Remote_ (the program's path there, the computer, *Debug project on remote machine*) debugs the project
+  there with every command, breakpoint and view of a local session - the program and the run-time packages it uses
+  sent there first, each only when the copy there differs -, and _Run ▸ Attach to Process_ lists that computer's
+  processes; its *Find* asks the network which computers run D7 Studio Remote Debugger. The debug information is
+  read here, from the files that are the same build as the ones running there. As with Delphi 7's Remote Debug
+  Server, whoever reaches its port can debug on that computer: a tool for a trusted network. If the connection
+  breaks, the program runs on there without the debugger - a function Evaluate/Modify was running in it ends first.
+- **Experts**: the AI assistant works with whole projects and runs and debugs their programs. It opens a project,
+  package or project group and closes them; it makes a new application, console application, library or package
+  and new forms, data modules, frames and units through the IDE's own wizards, with their `.res`, options and form
+  files; it gives a project without one its resource file; it takes files out of a project, deletes them (to the
+  Recycle Bin) and renames a unit with its form and the project's uses clause. It builds a project into its own
+  output folder as *Project ▸ Compile* and *Build* do, and runs the program on its own - waiting for its exit code
+  and console output if asked - or under the debugger as *Run ▸ Run* does: it sets breakpoints, steps, runs to a
+  line, pauses and resets the program, reads where it stopped with the call stack, the threads and the exception the
+  IDE reports, and evaluates expressions. Every build, run and step is shown to you first, like its changes.
+- **Setup**: Installs D7 Studio Remote Debugger, `D7RemoteDebugger.exe`, into Delphi 7's `Bin`, to be copied to the
+  computers programs are debugged on; uninstalling removes it, its settings and its *Start with Windows* entry.
+
+### Changed
+
+- **Debugger**: _Run ▸ Attach to Process_ is easier to use. Its *Computer* box offers this computer, the computers
+  reached before and the active project's remote host; the line under it names the computer the list is of, or
+  says in red why it could not be read. A *Filter* box narrows the list by name, process ID, window title or path
+  and chooses its first match, so that Enter attaches. The list shows each process's icon and its main window's
+  title - for a Delphi program the caption of its main form, not of a dialog box it shows; a program whose only
+  captioned window is a tool window, that window's -, on this computer and on a computer that D7 Studio Remote
+  Debugger runs on, and a *Help* button opens the dialog's help.
+- **Experts**: the AI assistant compiles a project file that is not open in the IDE, and when its work is done it
+  saves the files it changed itself - you approve it - instead of leaving *File ▸ Save All* to you.
+- **IDE**: a project an expert makes through the Tools API gets its `.res` with it, as *File ▸ New* makes one,
+  instead of the message "Cannot find resource file ... Recreated.".
+- **IDE**: the Markdown preview's text is larger - 11 points by default, in the font of menus and dialogs - and its
+  font and size are set in _Editor Options ▸ Display_, whose group *Fonts* now holds the editor's font and the
+  preview's. Every font and size box there is a list that begins with *(Default)*, as on _Environment Options ▸
+  Preferences_.
+- **IDE**: the Components view's letter bar is at the right of the list by default; its menu or _Environment Options
+  ▸ Components_ puts it at the left.
+- **RTL/VCL**: `crHandPoint` is Windows' own link pointer instead of the VCL's old hand, so it follows the pointer
+  scheme and size chosen in Windows and is sharp at every scale - in D7 Studio, Delphi 7's IDE, the experts and the
+  programs they build (with run-time packages at once, others when compiled again).
+- **Demos**: the OTA demo's self-test also checks the data module an expert's creator makes, and expects each IDE's
+  way with the `.res` of a project an expert makes.
+
+### Fixed
+
+- **IDE**: a data module or frame an expert makes through the Tools API, without a text of its own, is a data module
+  or frame - with its class, its form file and a name such as `DataModule2` -, no longer a form's unit and form file,
+  which did not load.
+
 ## [1.2.1.0] - 2026-12-01
 
 ### Added
@@ -1009,7 +1065,8 @@ The first release.
   its settings. It also installs Microsoft's WinHelp viewer, which shows Delphi 7's help on
   Windows 10 and 11.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.2.1.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.3.0.0...HEAD
+[1.3.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.2.1.0...v1.3.0.0
 [1.2.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.2.0.0...v1.2.1.0
 [1.2.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.1.1.0...v1.2.0.0
 [1.1.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.5...v1.1.1.0

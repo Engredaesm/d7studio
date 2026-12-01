@@ -1,0 +1,2 @@
+/* the remote debugger agent's resources: its icon (D7 Studio's) */
+MAINICON ICON "..\\D7Studio.ico"

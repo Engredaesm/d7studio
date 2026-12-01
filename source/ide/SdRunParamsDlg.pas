@@ -10,8 +10,9 @@
 unit SdRunParamsDlg;
 
 { D7 Studio - Run | Parameters: Delphi 7's dialog. Local: host
-  application, parameters, working directory (launcher application: stored); Remote: stored for
-  the .dof (D7 Studio has no remote debugger); Environment Block: the environment of the program
+  application, parameters, working directory (launcher application: stored); Remote: the program's
+  path and parameters on another machine and that machine (D7 Studio Remote Debugger runs there),
+  Debug project on remote machine (Run debugs it there; the launcher: stored); Environment Block: the environment of the program
   (system variables or not, and overrides). Load starts the program under the debugger and
   stops at its entry point, as Delphi does. The values live in the .dof ([Parameters], Delphi's
   keys and history lists; the environment block in D7 Studio's own section). }

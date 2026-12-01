@@ -200,6 +200,7 @@
 2 Add Module dialog box=add_module
 2 Run Parameters dialog box=run_parameters
 2 Attach to Process dialog box=attach_process
+2 Remote debugging=remote_debugging
 2 Call Stack window=call_stack
 2 Inline values=inline_values
 2 Debugger visualizers=debug_visualizers

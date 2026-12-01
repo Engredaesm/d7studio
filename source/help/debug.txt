@@ -650,7 +650,7 @@ D7 Studio's own experts, the AI Assistant and Git, are expert packages in Delphi
 @f1 TAiChatWindow
 @see ai_settings; ai_approve; ai_providers; experts
 
-Choose View|AI Assistant to display the AI Assistant, a chat with an AI model that works with your code in the IDE: it reads and searches the code, edits it in the Code editor, compiles it, changes forms in the Form Designer and reads and sets the project's options. It asks you before every change. The AI Assistant is an expert of D7 Studio's that Setup installs; it uses only Delphi 7's Tools API, so it works in Delphi 7's IDE too.
+Choose View|AI Assistant to display the AI Assistant, a chat with an AI model that works with your code in the IDE: it reads and searches the code, edits it in the Code editor, compiles it, changes forms in the Form Designer and reads and sets the project's options. It also opens, creates, builds and runs projects, and debugs their programs with the integrated debugger. It asks you before every change, build and run. The AI Assistant is an expert of D7 Studio's that Setup installs; it uses only Delphi 7's Tools API, so it works in Delphi 7's IDE too.
 
 Before the first chat, choose **Settings** and enter the API key of your provider ([[ai_settings]]), or set the provider's environment variable. Local servers (Ollama, LM Studio) need no key.
 
@@ -659,8 +659,8 @@ Before the first chat, choose **Settings** and enter the API key of your provide
 - Type a message in the box at the bottom. **Enter** sends it; **Shift+Enter** starts a new line.
 - Each message carries the IDE's state: the active project, the file in the Code editor with the cursor's line and column, and the selected text. So "this", "here" and "the selection" mean what you see.
 - The answer appears under **Assistant** as it streams in, formatted: code in the Code editor's font, bold text, headings, lists. The model's reasoning is grey. Each tool the assistant uses is shown in grey with its outcome.
-- Every change is shown before it is made, in the dialog box Allow this change? ([[ai_approve]]). Reading and searching never ask.
-- Edits go into the editor: you can undo them, and nothing is saved unless you allow it.
+- Every change, build and run is shown before it is made, in the dialog box Allow this change? ([[ai_approve]]). Reading and searching never ask, nor do opening a project, setting breakpoints, reading the debugger's state and pausing the program.
+- Edits go into the editor: you can undo them, and nothing is saved unless you allow it. When its work is done, the assistant saves the files it changed itself, which you allow as any change.
 - The status line counts the tokens of the chat, a rough cost, and how full the model's context window is. Long chats are summarized when the prompt reaches **Summarize at**, so a chat can go on past the context window.
 
 # Commands
@@ -687,13 +687,21 @@ The box at the right end of the tool bar chooses the provider and model of the n
 | edit_file, insert_text | Change text in the editor | Yes |
 | create_file | Creates a file, optionally added to the project | Yes |
 | save_files | Saves files with unsaved changes | Yes |
-| compile_project | Compiles the project with unsaved changes into a scratch folder and lists the messages in the Messages view | No |
+| compile_project | Compiles the project with unsaved changes into a scratch folder and lists the messages in the Messages view; a project file that is not open is compiled from disk | No |
+| build_project | Builds the project into its own output folder, as Project\|Compile or Project\|Build | Yes |
+| run_program | Builds and runs the program, on its own or under the integrated debugger (Run\|Run) | Yes |
+| debug_control | Continues, steps over, traces into, runs to a line, pauses or resets the program | Yes, but pausing |
+| debug_state, debug_breakpoint, debug_evaluate | Where the program stopped, with its call stack and threads; source breakpoints; an expression evaluated | No, but an evaluation that calls code in the program |
+| open_project, close_project | Open a project or project group, close the projects | Closing |
+| new_project, new_module | Create a project, form, data module, frame or unit as File\|New does, and save them | Yes |
+| add_project_resource | Gives a project its resource file (the icon and version information) | Yes |
+| remove_from_project, delete_file, rename_file | Take a file out of a project, delete it, rename a unit with its form | Yes |
 | form_list_components, form_get_properties | Read a form's components and properties | No |
 | form_set_property, form_add_component, form_delete_component | Change a form | Yes |
 | get_settings | Reads the project's, the IDE's and the Code editor's options | No |
 | set_project_option | Sets one option of a project | Yes |
 
-`compile_project` never writes the project's own output: it compiles into a folder under `%TEMP%\D7AiHarness`.
+`compile_project` never writes the project's own output: it compiles into a folder under `%TEMP%\D7AiHarness`. `build_project` and `run_program` build with the IDE, into the project's output folder.
 
 Note: The form tools do not set event handlers, and conversations are not saved.
 
@@ -1290,25 +1298,61 @@ The breakpoint appears in the Breakpoint List with the module's name ([[breakpoi
 @topic attach_process
 @title Attach to Process dialog box
 @where Run|Attach to Process
-@keywords Attach to Process dialog box; attaching to a process; processes, debugging running; Show System Processes check box
+@keywords Attach to Process dialog box; attaching to a process; processes, debugging running; Show System Processes check box; Computer (Attach to Process); Find (Attach to Process); filtering processes
 @f1 TAttachDlg
-@see debugger; modules_window
+@see debugger; modules_window; remote_debugging
 
 Use the Attach to Process dialog box to put a program that is already running under the integrated debugger. Choose Run|Attach to Process to open it; the command is available while no program is being debugged.
 
 | Option | Description |
 |---|---|
-| Remote Machine | Not available: D7 Studio debugs programs on this computer only. |
-| Running Processes | The processes you can attach to, with their Image Name, PID (process ID) and Path. Click a column header to sort by it. Only 32-bit processes are listed. |
-| Show System Processes | Lists every 32-bit process. Unchecked, the list holds only your own programs: those of your Windows session, outside the Windows folder, whose file D7 Studio can read. |
+| Computer | The computer whose processes are listed. Its list offers *This computer*, the computers of D7 Studio Remote Debugger you reached before - for a Run on a remote machine or here - and the Remote Host of the active project's Run Parameters. You can also type a computer's name or IP address, followed by `:port` when D7 Studio Remote Debugger there does not listen on port 64711. The list of processes is read when you choose a computer, press Enter, leave the box or choose Refresh, and the box keeps the computer of your last attach. See [[remote_debugging]]. |
+| *(the line under Computer)* | Which computer the list is of - its name, its Windows version and where it was reached - or, in red, why it could not be read. |
+| Find | Asks the network which computers run D7 Studio Remote Debugger. Each one that answers within a second is shown in a menu with its name, Windows version and address; choose one to list its processes. A computer whose D7 Studio Remote Debugger is in use by another copy of D7 Studio is shown but cannot be chosen. |
+| Filter | Shows only the processes whose name, process ID, window title or path contain what you type, and chooses the first of them, so that Enter attaches to it. The arrow keys move on to the list. |
+| *(the list)* | The processes you can attach to: their icon (on another computer the same icon for all), Process name, PID (process ID), the Title of their main window and Path. Click a column header to sort by it. Only 32-bit processes are listed. |
+| Show System Processes | Lists every 32-bit process. Unchecked, the list holds only your own programs: those of your Windows session, outside the Windows folder, whose file D7 Studio can read. The debugger itself - D7 Studio, or D7 Studio Remote Debugger on the other computer - is never listed. |
 
 | Button | Description |
 |---|---|
 | Refresh | Reads the list of processes again. |
 | Attach | Attaches the debugger to the chosen process. Double-clicking a process does the same. |
 | Cancel | Closes the dialog box. |
-
+| Help | Shows this topic. |
 After the attach the program runs on. Use Program Pause to stop it, breakpoints in its source when the debugger finds its debug information, Detach From Program to let it go on alone, or Program Reset to end it.
+
+@topic remote_debugging
+@title Remote debugging
+@where Run|Parameters (Remote page); Run|Attach to Process
+@keywords remote debugging; D7 Studio Remote Debugger; D7RemoteDebugger.exe; debugging on another computer; Windows XP, debugging on
+@see run_parameters; attach_process; debugger
+@link run_parameters Run Parameters dialog box
+@link attach_process Attach to Process dialog box
+
+The integrated debugger can debug a program on another computer of your network, with the same commands, breakpoints and windows as on this one. On the other computer runs **D7 Studio Remote Debugger**, `D7RemoteDebugger.exe`, from Delphi 7's Bin folder. It needs nothing else there: no Delphi 7, no D7 Studio, and Windows XP or later.
+
+# Setting up the other computer
+
+1. Copy `D7RemoteDebugger.exe` into any folder of the other computer and start it. Its window shows the address and the port it listens on - port 64711 by default - and a log of what it does.
+2. When Windows Firewall asks, let it accept connections from your network. D7 Studio's Find reaches it through UDP port 64711; on Windows XP, an exception for the program covers it.
+3. To debug programs that run as administrator, start it as administrator; its window says so when it does not run that way.
+
+As with Delphi 7's Remote Debug Server, whoever can reach its port can debug programs on that computer with its rights: use it on a network you trust. Only one copy of D7 Studio can use it at a time.
+
+**Listen on** chooses one of the computer's addresses or all of them, **Port** the port; **Apply** takes both. **Start with Windows** starts it at sign-in, in the notification area. **Hide**, the window's close button and minimizing put it into the notification area, whose icon shows a balloon when D7 Studio connects; double-click the icon to show the window again. **Exit** ends it; a program it is debugging runs on without the debugger. On a command line it takes `-Minimized`, `-Hidden` (no window and no icon), `-Address` and `-Port`.
+
+# Debugging a program there
+
+1. On the Remote page of Run|Parameters, enter the path the program is to have there as **Remote Path** and the computer as **Remote Host**, and check **Debug project on remote machine**.
+2. Choose Run|Run, or step into the program. The Event Log names the computer and its Windows version.
+
+Before the program starts there, D7 Studio sends it to **Remote Path**, with the run-time packages it uses when it is built with them (and `borlndmm.dll` for `ShareMem`) beside it: each file only when the one there differs, so a second Run sends nothing that did not change. For a DLL or package project, the host application goes to Remote Path and the project's DLL or package beside it. The Event Log lists what was sent. The packages are the ones the program would load here: from the project's output folder, its packages' output folder, Delphi 7's Bin folder or Windows' system folder. A file that is in use there - the program still running - cannot be replaced: D7 Studio says so and does not start the program.
+
+To debug a program that already runs there, choose the computer in the **Computer** box of Run|Attach to Process, or let **Find** look for it on the network.
+
+The debug information comes from this computer: from the program you built, and for its DLLs and packages from the same files in its output folder, its packages' output folder and Delphi 7's Bin folder. The debugger uses a file only when it is the same build as the one running there. When the program there is another build, the Event Log says *No debug information*, and the debugger still shows its threads, modules, the CPU window and the call stack by the modules' exported names.
+
+If the connection breaks, the debugging session ends, and the program runs on there without the debugger: the debugger's breakpoints are taken out first, and a function Evaluate/Modify was running in it ends before its thread goes on from where it stood.
 
 @topic add_exception_range
 @title Add Exception Range dialog box
@@ -1330,9 +1374,9 @@ OK checks both codes and says what is wrong when one is not a hexadecimal number
 @topic run_parameters
 @title Run Parameters dialog box
 @where Run|Parameters
-@keywords Run Parameters dialog box; command line, program; host application; working directory, debugging; environment variables, program; Load button (Run Parameters)
+@keywords Run Parameters dialog box; command line, program; host application; working directory, debugging; environment variables, program; Load button (Run Parameters); Remote page (Run Parameters)
 @f1 TRunParamsDlg
-@see debugger; attach_process
+@see debugger; attach_process; remote_debugging
 @link debugger The integrated debugger
 
 Choose Run|Parameters to open the Run Parameters dialog box, where you set how the active project's program is started by Run, Run Without Debugging and the profiler: its command line, the program to start for a library or package, the folder it starts in and its environment. The settings are saved with the project's options.
@@ -1348,7 +1392,15 @@ Choose Run|Parameters to open the Run Parameters dialog box, where you set how t
 
 # Remote page
 
-**Remote Path**, **Remote Host**, **Parameters** and **Debug project on remote machine** are kept with the project for Delphi 7. D7 Studio debugs on this computer only and does not use them.
+Debugs the program on another computer, through D7 Studio Remote Debugger running there ([[remote_debugging]]).
+
+| Option | Description |
+|---|---|
+| Remote Path | The path of the program on the other computer, as that computer sees it: `C:\Test\Project1.exe`. For a DLL or package project, the path of the host application there. D7 Studio sends the program there, with its run-time packages, when the copy there differs. |
+| Remote Host | The other computer's name or IP address, followed by `:port` when D7 Studio Remote Debugger does not listen on port 64711. |
+| Parameters | The command line the program gets there. |
+| Debug project on remote machine | Run, Step Over, Trace Into, Run to Cursor and Load debug the program on the other computer. It starts in its own folder there. |
+| Remote launcher | Kept with the project for Delphi 7. |
 
 # Environment Block page
 

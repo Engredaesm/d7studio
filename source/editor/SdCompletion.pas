@@ -176,7 +176,7 @@ const
 implementation
 
 uses
-  Math, UxTheme, SdSciDefs, SdEditorOptions;
+  Math, UxTheme, Forms, SdSciDefs, SdEditorOptions;
 
 const
   VisibleRows = 8;
@@ -805,7 +805,7 @@ begin
   if Row <> FLinkRow then
   begin
     FLinkRow := Row;
-    if Row >= 0 then Windows.SetCursor(LoadCursor(0, IDC_HAND))
+    if Row >= 0 then Windows.SetCursor(Screen.Cursors[crHandPoint])
     else Windows.SetCursor(LoadCursor(0, IDC_ARROW));
   end;
 end;
@@ -832,7 +832,7 @@ procedure TCompletionPopup.WMSetCursor(var Message: TWMSetCursor);
 begin
   if FActive and (FSource <> nil) and (FLinkRow >= 0) and (Message.HitTest = HTCLIENT) then
   begin
-    Windows.SetCursor(LoadCursor(0, IDC_HAND));
+    Windows.SetCursor(Screen.Cursors[crHandPoint]);
     Message.Result := 1;
   end
   else

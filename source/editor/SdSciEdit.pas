@@ -2757,12 +2757,8 @@ end;
 
 { the pointer is the link hand }
 procedure TSciEdit.HandCursor;
-var
-  Hand: HCURSOR;
 begin
-  Hand := LoadCursor(0, IDC_HAND);
-  if Hand = 0 then Hand := Screen.Cursors[crHandPoint];
-  Windows.SetCursor(Hand);
+  Windows.SetCursor(Screen.Cursors[crHandPoint]);
 end;
 
 { a press of the left button on a sample, for OnSampleClick: its margin by the margins' widths

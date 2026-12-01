@@ -42,7 +42,7 @@ unit SdProfSampler;
 interface
 
 uses
-  Windows, SysUtils, Classes, SdDbgTD32, SdDbgModules, SdProfile, SdHash;
+  Windows, SysUtils, Classes, SdDbgTD32, SdDbgModules, SdDbgTarget, SdProfile, SdHash;
 
 const
   ProfileMaxDepth = 256;       // frames of a stack at most

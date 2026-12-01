@@ -1204,6 +1204,7 @@ type
     pmTmRun: TMenuItem;
     pmTmDebug: TMenuItem;
     pmTmCover: TMenuItem;
+    N17: TMenuItem;
     procedure FormCreate(Sender: TObject);
     procedure UnitIndexTimerTick(Sender: TObject);
     procedure TestTimerTick(Sender: TObject);
@@ -1646,8 +1647,10 @@ type
     function SaveDocAs(P: TEditorPage): Boolean;
     { before the debugger runs or attaches: the breakpoints of the open pages into the engine, the
       folders of the sources into Dirs, the event log shown }
+    procedure ModuleFolders(Dirs: TStrings);
+    function DeployToRemote(const Exe, RemoteExe: string): Boolean;
     procedure PrepareDebug(Dirs: TStrings);
-    procedure AttachTo(Pid: Cardinal);
+    procedure AttachTo(Pid: Cardinal; const Machine: string = '');
     function StartArrangement: string;
     procedure ClearSearchResults;
     procedure InitialFindText(var FindText: string);
@@ -2257,7 +2260,7 @@ uses
   SdPrintDlg, SdPasLex, SdWatchEditDlg, TypInfo, FileCtrl, CommCtrl, PropertyCategories,
   SdFormatter, SdFormatterOptions, SdPEHeader, ToolsAPI, SdOtaModules, SdOtaServices,
   SdOtaDesktop, SdOtaCodeInsight, SdOtaEditWindow, SdDesignMenus, SdHints, Dialogs, SdUpdateDlg,
-  SdImportDlg, SdRichDoc, SdHelp;
+  SdImportDlg, SdRichDoc, SdHelp, SdDbgRemote, SdRemoteDeploy;
 
 {$R *.dfm}
 
@@ -2370,8 +2373,8 @@ type
     procedure ClearSearchResults; override;
     function Debug: TDebugController; override;
     procedure DebugSourceDirs(Dirs: TStrings); override;
-    procedure DebugRun(const Exe, Params: string); override;
-    procedure DebugAttach(Pid: Cardinal); override;
+    procedure DebugRun(const Exe, Params, Machine: string); override;
+    procedure DebugAttach(Pid: Cardinal; const Machine: string); override;
     procedure BreakpointsChanged; override;
     procedure ResourcesWritten(const ResFile: string); override;
     procedure EditorOptionsChanged; override;
@@ -2782,11 +2785,14 @@ end;
 
 { Delphi 7's IOTADebuggerServices.CreateProcess (measured): the program loaded and stopped at its main
   block's begin - the entry, when its line has debug information }
-procedure TOtaMainHost.DebugRun(const Exe, Params: string);
+procedure TOtaMainHost.DebugRun(const Exe, Params, Machine: string);
 var
   Dirs: TStringList;
+  Error: string;
 begin
   if FMain.FDebug.Active then Exit;
+  { on another machine Exe is its path there (Delphi 7's RemoteHost) }
+  if (Machine <> '') and not FMain.FDebug.UseMachine(Machine, Exe, Error) then Exit;
   Dirs := TStringList.Create;
   try
     FMain.PrepareDebug(Dirs);
@@ -2796,9 +2802,9 @@ begin
   end;
 end;
 
-procedure TOtaMainHost.DebugAttach(Pid: Cardinal);
+procedure TOtaMainHost.DebugAttach(Pid: Cardinal; const Machine: string);
 begin
-  FMain.AttachTo(Pid);
+  FMain.AttachTo(Pid, Machine);
 end;
 
 procedure TOtaMainHost.BreakpointsChanged;
@@ -3655,6 +3661,8 @@ var
   WinHost: TDesignWindowHost;
 begin
   UIApplyFont(Self);
+  { the dialogs' Help buttons: what F1 shows }
+  ContextHelpHandler := ContextHelp;
   FPages := TList.Create;
   FDocs := TList.Create;
   FLockedPages := TList.Create;
@@ -15053,10 +15061,49 @@ end;
 
 { Run | Attach to Process: a running program (Delphi's dialog); its breakpoints are the open
   project's }
+{ where a program's modules lie here: the project's output, its packages', Delphi 7's Bin (the run-time
+  packages) - the debug information of a remote program's modules, the files a remote Run sends }
+procedure TAppBuilder.ModuleFolders(Dirs: TStrings);
+begin
+  Dirs.Clear;
+  if FProject <> nil then
+  begin
+    Dirs.Add(ExtractFileDir(FProject.ExeName));
+    Dirs.Add(FProject.PackageOutputDir);
+  end;
+  Dirs.Add(ExcludeTrailingPathDelimiter(DelphiBin));
+end;
+
+{ before a remote Run: the program (Exe, here) at RemoteExe there, the project's output beside it when Exe is its
+  host, and the run-time packages they import, each when the one there differs. False, said in a box, when one
+  cannot be sent }
+function TAppBuilder.DeployToRemote(const Exe, RemoteExe: string): Boolean;
+var
+  Dirs, Local, Remote: TStringList;
+  Error: string;
+begin
+  Dirs := TStringList.Create;
+  Local := TStringList.Create;
+  Remote := TStringList.Create;
+  try
+    ModuleFolders(Dirs);
+    DeployFiles(Exe, RemoteExe, FProject.ExeName, Dirs, Local, Remote);
+    Result := DeployRemote(FDebug.Debugger.Target as TDbgRemoteTarget, Local, Remote, FDebug.AddLog, Error);
+    if not Result then
+      MessageBox(Handle, PChar('Unable to send the program to the remote machine:'#13#10 + Error), 'Error',
+        MB_OK or MB_ICONERROR);
+  finally
+    Remote.Free;
+    Local.Free;
+    Dirs.Free;
+  end;
+end;
+
 procedure TAppBuilder.PrepareDebug(Dirs: TStrings);
 begin
   SyncAllBreakpoints;
   DebugSourceDirs(Dirs);
+  ModuleFolders(FDebug.Debugger.ModuleDirs);
   ShowBottom(BT_LOG);
   { the leaks of the run before go; the active project's option asks for this run's }
   FLeaksView.Clear;
@@ -15138,12 +15185,20 @@ begin
   RunRunCommand.Execute;
 end;
 
-{ the debugger attached to process Pid (Run | Attach to Process, an expert's AttachProcess) }
-procedure TAppBuilder.AttachTo(Pid: Cardinal);
+{ the debugger attached to process Pid of the machine Machine ('' this one; else D7 Studio Remote Debugger's
+  there) - Run | Attach to Process, an expert's AttachProcess }
+procedure TAppBuilder.AttachTo(Pid: Cardinal; const Machine: string);
 var
   Dirs: TStringList;
+  Error: string;
 begin
   if FDebug.Active then Exit;
+  if not FDebug.UseMachine(Machine, '', Error) then
+  begin
+    MessageBox(Handle, PChar(Format('Unable to connect to D7 Studio Remote Debugger on %s:'#13#10'%s', [Machine, Error])),
+      'Error', MB_OK or MB_ICONERROR);
+    Exit;
+  end;
   Dirs := TStringList.Create;
   try
     PrepareDebug(Dirs);
@@ -15153,17 +15208,23 @@ begin
   end;
 end;
 
+{ Run | Attach to Process: the active project's remote host (Run | Parameters | Remote) offered among the computers }
 procedure TAppBuilder.AttachToProcess;
 var
   Pid: Cardinal;
+  Machine, Suggested: string;
 begin
-  if not FDebug.Active and AttachDialog(Self, Pid) then AttachTo(Pid);
+  if FDebug.Active then Exit;
+  Suggested := '';
+  if FProject <> nil then Suggested := Trim(FProject.OptStr('Parameters', 'RemoteHost', ''));
+  if AttachDialog(Self, FDebug.MachineProcesses, Suggested, Pid, Machine) then AttachTo(Pid, Machine);
 end;
 
 function TAppBuilder.StartDebug(StopAtEntry: Boolean): Boolean;
 var
   Dirs: TStringList;
-  Host, WorkDir: string;
+  Host, WorkDir, Params, Env, Machine, RemoteExe, Error: string;
+  Remote: Boolean;
   P: TSdProject;
 begin
   Result := False;
@@ -15174,18 +15235,56 @@ begin
     Result := RunWithoutDebugging;
     Exit;
   end;
+  { Run | Parameters | Remote: Debug project on remote machine - the program's path there, the machine of
+    D7 Studio Remote Debugger }
+  Remote := FProject.OptInt('Parameters', 'RemoteDebug', 0) <> 0;
+  Machine := '';
+  RemoteExe := '';
+  if Remote then
+  begin
+    Machine := Trim(FProject.OptStr('Parameters', 'RemoteHost', ''));
+    RemoteExe := Trim(FProject.OptStr('Parameters', 'RemotePath', ''));
+    if (Machine = '') or (RemoteExe = '') then
+    begin
+      MessageBox(Handle, 'To debug on a remote machine, Run | Parameters | Remote needs the remote path of the ' +
+        'program and the remote host.', AppTitle, MB_OK or MB_ICONINFORMATION);
+      Exit;
+    end;
+  end;
   P := FProject;
   if not DoCompile(False, True, False) or (FProject <> P) then Exit;
+  if not FDebug.UseMachine(Machine, RemoteExe, Error) then
+  begin
+    MessageBox(Handle, PChar(Format('Unable to connect to D7 Studio Remote Debugger on %s:'#13#10'%s'#13#10#13#10 +
+      'It must run there and the firewall let its port through.', [Machine, Error])), 'Error', MB_OK or MB_ICONERROR);
+    Exit;
+  end;
+  if Remote and not DeployToRemote(Host, RemoteExe) then
+  begin
+    FDebug.ForgetMachine;
+    Exit;
+  end;
   { the session's project: its folders are the debugger's, another project may become active
     while it runs }
   FDebugProject := P;
   Dirs := TStringList.Create;
   try
     PrepareDebug(Dirs);
-    WorkDir := FProject.OptStr('Parameters', 'DebugCWD', '');
-    if WorkDir = '' then WorkDir := FolderArg(FProject.OutputDir);
-    Result := FDebug.Run(Host, FProject.OptStr('Parameters', 'RunParams', ''), WorkDir, Dirs, StopAtEntry,
-      ProjectEnvironment(FProject));
+    if Remote then
+    begin
+      { there: its parameters, its folder (else the program's), its machine's environment }
+      Params := FProject.OptStr('Parameters', 'RemoteParams', '');
+      WorkDir := FProject.OptStr('Parameters', 'RemoteCWD', '');
+      Env := '';
+    end
+    else
+    begin
+      Params := FProject.OptStr('Parameters', 'RunParams', '');
+      WorkDir := FProject.OptStr('Parameters', 'DebugCWD', '');
+      if WorkDir = '' then WorkDir := FolderArg(FProject.OutputDir);
+      Env := ProjectEnvironment(FProject);
+    end;
+    Result := FDebug.Run(Host, Params, WorkDir, Dirs, StopAtEntry, Env);
   finally
     Dirs.Free;
     if Result and FDebug.Active then FDebugProject := P else FDebugProject := nil;

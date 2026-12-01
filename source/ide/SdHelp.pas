@@ -57,6 +57,13 @@ function HelpTargetFor(Control: TControl; var Context: Integer; var Keyword: str
 { the entry of a key, False when the map has none }
 function FindHelpEntry(const Key: string; var Entry: THelpMapEntry): Boolean;
 
+var
+  { what F1 does in a window of the IDE (the main form sets it): the help of the window's control }
+  ContextHelpHandler: function(Wnd: HWND): Boolean of object;
+
+{ a dialog's Help button: the help F1 gives in Control }
+procedure ShowHelpFor(Control: TWinControl);
+
 { WinHelp's macro that shows the index entry Keyword of a file the contents file links (Delphi
   7's help files): KLink, as the topics' links into Delphi 7's help }
 function KeywordMacro(const Keyword: string): string;
@@ -86,6 +93,11 @@ uses
   SysUtils, ComCtrls;
 
 {$I SdHelpMap.inc}
+
+procedure ShowHelpFor(Control: TWinControl);
+begin
+  if Assigned(ContextHelpHandler) and Control.HandleAllocated then ContextHelpHandler(Control.Handle);
+end;
 
 const
   HelpFile = 'D7Studio.hlp';

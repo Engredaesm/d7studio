@@ -735,7 +735,7 @@ A map file is a text file beside the program that lists where the code of each u
 |---|---|
 | Generate console application | The program is a console program: Windows gives it a console window, and Write and ReadLn work with it. Same as `{$APPTYPE CONSOLE}`. |
 | Include TD32 debug info | The debug information of the units goes into the program file itself, in the format external debuggers and profilers read. The file gets much larger. |
-| Include remote debug symbols | A `.rsm` file of symbols is written beside the program, for debugging it on another computer. |
+| Include remote debug symbols | A `.rsm` file of symbols is written beside the program, for Delphi 7's remote debugger. D7 Studio's remote debugging reads the debug information of the program here and does not need it. |
 | Modern program header (DEP, ASLR) | Gives a Win32 program a current program header after it is linked: Windows version 6.0, DEP, ASLR, terminal-server aware and its checksum. On by default. See [[modern_header]]. |
 
 # Memory sizes
@@ -1297,7 +1297,7 @@ Use the Components page of Environment Options to set the look and the behaviour
 | Show the category under each name | Shows each component's category under its name. On by default. |
 | Show the tool bar | Shows the view's tool bar. Off by default. |
 | Show the letter bar | Shows the letters beside the list. On by default. |
-| Letter bar on the left side | The letter bar at the list's left; off, at its right. On by default. |
+| Letter bar on the left side | The letter bar at the list's left; off, at its right. Off by default. |
 
 # Component Bar
 
