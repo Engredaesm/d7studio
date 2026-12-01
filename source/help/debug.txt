@@ -685,7 +685,7 @@ The box at the right end of the tool bar chooses the provider and model of the n
 | list_project_files, read_file, search_code, list_folder | Read the project's files and folders; an open file from its editor | No |
 | open_file | Shows a file at a line in the Code editor | No |
 | edit_file, insert_text | Change text in the editor | Yes |
-| create_file | Creates a file, optionally added to the project | Yes |
+| create_file | Creates a file, optionally added to the project. Not a project or form file: new_project and new_module make those | Yes |
 | save_files | Saves files with unsaved changes | Yes |
 | compile_project | Compiles the project with unsaved changes into a scratch folder and lists the messages in the Messages view; a project file that is not open is compiled from disk | No |
 | build_project | Builds the project into its own output folder, as Project\|Compile or Project\|Build | Yes |

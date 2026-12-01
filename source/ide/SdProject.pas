@@ -241,6 +241,9 @@ type
     FLineCounts: TStringList;      // file name -> highest line reported so far
     FTotalLines: Integer;
     FNotes: TStringList;           // Note
+    FFinishExe: string;            // FinishNextRun: the program ('' none) ...
+    FFinishMajor, FFinishMinor: Word;   // ... its header's version (0: the header stays)
+    FFinishMoveDebug: Boolean;     // ... Run's debug information moved out
     function GetMessage(Index: Integer): TCompilerMessage;
     procedure ParseLine(const Line, WorkDir, SearchPath: string);
     procedure Progress(const Segment: string);
@@ -249,6 +252,9 @@ type
     destructor Destroy; override;
     { without -Q in Args dcc32 reports its position continuously (OnProgress) }
     function Run(const Dcc32, Args, WorkDir, SearchPath: string): Boolean;
+    { the next Run only: when it succeeds, FinishProgram(Exe, Major, Minor, MoveDebug) before it returns -
+      part of the compile, so the progress dialog stays until the program is finished }
+    procedure FinishNextRun(const Exe: string; Major, Minor: Word; MoveDebug: Boolean);
     { what D7 Studio found about the sources it gives dcc32: Lines (as dcc32 writes its
       messages, with full file names) are the first messages of the next Run }
     procedure Note(Lines: TStrings);
@@ -345,6 +351,9 @@ type
   Bytes = the text in UTF-8 (a code-page file converted; nothing is lost, no warning) }
 function CodePageSource(const FileName, Text: string; const E: TSdEncoding; Warnings: TStrings;
   out Bytes: string; Utf8: Boolean = False): Boolean;
+{ the value of a key of the default options (Delphi 7's defproj.dof, or D7 Studio's own after Project
+  Options | Default), else Default: what a project's option is while its .dof does not have the key }
+function DefaultOptStr(const Section, Key, Default: string): string;
 { a string literal of the Pascal text has characters beyond ASCII (comments do not count) }
 function HasHighLiteral(const Text: string): Boolean;
 { a text form file has text beyond ASCII: bytes, or character codes from #128 on }
@@ -435,6 +444,12 @@ function ManifestMisses(Dpi: TSdDpiAwareness; Utf8: Boolean; Level: TSdExecution
   the same link time into every program), '' when there is none. }
 function MoveDebugInfo(const ExeName: string): Boolean;
 function DebugInfoFile(const ExeName: string): string;
+{ the same in ExeName's bytes B (the block written, B cut short; the file stays as it is) }
+function CutDebugInfo(const ExeName: string; var B: string): Boolean;
+{ what is done to a program the linker wrote, in one pass over the file (read once, only its header
+  and its end written back): its header modernized (ModernizeHeader with Major.Minor; Major 0: not)
+  and Run's debug information moved out (MoveDebug) }
+function FinishProgram(const ExeName: string; Major, Minor: Word; MoveDebug: Boolean): Boolean;
 { Project Options | Application | Icon: the icon group MAINICON of a project's .res, replaced
   by the images of an .ico stream (other resources stay) / written to Ico as an .ico file }
 function SetProjectIcon(const ResFile: string; Ico: TStream): Boolean;
@@ -486,6 +501,9 @@ const
   ReportLeaksKey = 'ReportMemoryLeaks';
   DpiKey = 'DpiAwareness';
   PlatformKey = 'Platform';
+  { the beginning of the names of the .dof's sections of the build configurations (SdBuildConfigs):
+    they belong to one project - the default options neither give nor take them }
+  BuildConfigSections = 'Build Configuration';
   { the DPI awareness as the .dof keeps it, and as Messages names it }
   DpiAwarenessKeys: array[TSdDpiAwareness] of string = ('Unaware', 'SystemAware', 'PerMonitor', 'PerMonitorV2');
   DpiAwarenessTexts: array[TSdDpiAwareness] of string = ('unaware', 'system aware', 'per monitor', 'per monitor v2');
@@ -1490,9 +1508,9 @@ begin
   Result := Stem + IntToHex(ContentHash(B), 8) + '.tds';
   if not FileExists(Result) then Result := '';
 end;
-function MoveDebugInfo(const ExeName: string): Boolean;
+function CutDebugInfo(const ExeName: string; var B: string): Boolean;
 var
-  B, Stem, Block: string;
+  Stem, Block: string;
   PE, Opt, Sec, N, Last, Raw, Size, Base: Integer;
   Init: Cardinal;
   SR: TSearchRec;
@@ -1515,7 +1533,6 @@ var
 begin
   Result := False;
   try
-    B := ReadFileU(ExeName);
     Size := Length(B);
     if Size < 1024 then Exit;
     if (D(Size - 8) <> TD32Sig09) and (D(Size - 8) <> TD32Sig0A) then Exit;
@@ -1560,11 +1577,43 @@ begin
     if D(Opt + 64) <> 0 then SetPEChecksum(B, PE);
     { named after the program as it is from now on }
     WriteFileU(DebugInfoDir + Stem + IntToHex(ContentHash(B), 8) + '.tds', Block);
-    WriteFileU(ExeName, B);
     Result := True;
   except
     Result := False;
   end;
+end;
+
+function FinishProgram(const ExeName: string; Major, Minor: Word; MoveDebug: Boolean): Boolean;
+var
+  H: THandle;
+  B: string;
+  PE: Integer;
+begin
+  Result := False;
+  try
+    B := ReadProgram(ExeName, H);
+    try
+      PE := PEOffset(B);
+      if PE = 0 then Exit;
+      if (Major <> 0) and ModernizeHeader(B, Major, Minor) then
+      begin
+        SetPEChecksum(B, PE);
+        Result := True;
+      end;
+      { the checksum made right again for the bytes that stay }
+      if MoveDebug and CutDebugInfo(ExeName, B) then Result := True;
+      if Result then WriteProgramBack(H, B);
+    finally
+      CloseHandle(H);
+    end;
+  except
+    Result := False;
+  end;
+end;
+
+function MoveDebugInfo(const ExeName: string): Boolean;
+begin
+  Result := FinishProgram(ExeName, 0, 0, True);
 end;
 function EnsureProjectRes(const ProjectFile, Source: string; Themes: Boolean; Dpi: TSdDpiAwareness;
   Utf8: Boolean; Level: TSdExecutionLevel; var Note: string): Boolean;
@@ -2004,7 +2053,7 @@ begin
     From.ReadSections(Secs);
     for I := 0 to Secs.Count - 1 do
     begin
-      if Pos('HistoryLists', Secs[I]) = 1 then Continue;
+      if (Pos('HistoryLists', Secs[I]) = 1) or (Pos(BuildConfigSections, Secs[I]) = 1) then Continue;
       From.ReadSection(Secs[I], Keys);
       for J := 0 to Keys.Count - 1 do ToIni.WriteString(Secs[I], Keys[J], From.ReadString(Secs[I], Keys[J], ''));
     end;
@@ -2622,7 +2671,12 @@ begin
   { a key that is there answers its value (also an empty one), else the default #1: the
     ini file's ValueExists would read the names of the whole section first (asked at every idle) }
   if FDof <> nil then Result := FDof.ReadString(Section, Key, #1) else Result := #1;
-  if Result = #1 then Result := DefaultOptions.ReadString(Section, Key, Default);
+  if Result = #1 then Result := DefaultOptStr(Section, Key, Default);
+end;
+
+function DefaultOptStr(const Section, Key, Default: string): string;
+begin
+  Result := DefaultOptions.ReadString(Section, Key, Default);
 end;
 
 function TSdProject.Conditionals: string;
@@ -3176,11 +3230,19 @@ begin
   end;
 end;
 
+procedure TSdCompiler.FinishNextRun(const Exe: string; Major, Minor: Word; MoveDebug: Boolean);
+begin
+  FFinishExe := Exe;
+  FFinishMajor := Major;
+  FFinishMinor := Minor;
+  FFinishMoveDebug := MoveDebug;
+end;
+
 function TSdCompiler.Run(const Dcc32, Args, WorkDir, SearchPath: string): Boolean;
 var
   ReadPipe: THandle;
   PI: TProcessInformation;
-  Cmd, Buf, Pending, Line: string;
+  Cmd, Buf, Pending, Line, Exe: string;
   Avail, Got: DWORD;
   P, I: Integer;
   Done: Boolean;
@@ -3224,6 +3286,9 @@ var
 
 begin
   Result := False;
+  { FinishNextRun's program is this Run's alone }
+  Exe := FFinishExe;
+  FFinishExe := '';
   FMessages.Clear;
   FErrors := 0;
   FWarnings := 0;
@@ -3279,6 +3344,8 @@ begin
   P := Pos(' lines, ', FSummary);
   if P > 1 then FTotalLines := StrToIntDef(Trim(Copy(FSummary, 1, P - 1)), FTotalLines);
   Result := (FExitCode = 0) and (FErrors = 0) and not FCancelled;
+  if Result and (Exe <> '') and ((FFinishMajor <> 0) or FFinishMoveDebug) then
+    FinishProgram(Exe, FFinishMajor, FFinishMinor, FFinishMoveDebug);
 end;
 
 { ---------------------------------------------------------------- resource scripts }

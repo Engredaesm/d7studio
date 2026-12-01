@@ -46,6 +46,7 @@ type
     cbWarnPackageRebuild: TCheckBox;
     cbMinimizeOnRun: TCheckBox;
     cbRunTestsOnSave: TCheckBox;
+    cbNewProjectConfigs: TCheckBox;
     gbUserInterface: TGroupBox;
     lblUIFont: TLabel;
     cbUIFont: TComboBox;
@@ -423,6 +424,7 @@ begin
   cbWarnPackageRebuild.Checked := E.WarnPackageRebuild;
   cbMinimizeOnRun.Checked := E.MinimizeOnRun;
   cbRunTestsOnSave.Checked := E.RunTestsOnSave;
+  cbNewProjectConfigs.Checked := E.NewProjectConfigs;
   LoadFontChoice(cbUIFont, cbUIFontSize, 'FontName', 'FontSize');
   LoadFontChoice(cbFixedFont, cbFixedFontSize, UIFixedFontNameKey, UIFixedFontSizeKey);
   cbZoomKey.ItemIndex := Ord(WheelZoomKeyOf(Settings.ReadString('UI', 'ZoomKey', '')));
@@ -551,6 +553,7 @@ begin
   E.WarnPackageRebuild := cbWarnPackageRebuild.Checked;
   E.MinimizeOnRun := cbMinimizeOnRun.Checked;
   E.RunTestsOnSave := cbRunTestsOnSave.Checked;
+  E.NewProjectConfigs := cbNewProjectConfigs.Checked;
   SaveFontChoice(cbUIFont, cbUIFontSize, 'FontName', 'FontSize');
   SaveFontChoice(cbFixedFont, cbFixedFontSize, UIFixedFontNameKey, UIFixedFontSizeKey);
   if cbZoomKey.ItemIndex >= 0 then

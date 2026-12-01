@@ -1016,8 +1016,9 @@ function TCreateFileTool.Description: string;
 begin
   Result := 'Creates a new file with the given content (in the system code page, with CR LF line ends) and opens ' +
     'it in the editor; with add_to_project it is added to the active project (a unit then appears in the ' +
-    'project''s uses clause). It fails when the file exists: change existing files with edit_file. The user is ' +
-    'asked to approve it.';
+    'project''s uses clause). It fails when the file exists: change existing files with edit_file. Not for ' +
+    'project files (.dpr, .dpk) or forms (.dfm): new_project and new_module make those as the IDE does. The user ' +
+    'is asked to approve it.';
 end;
 
 procedure TCreateFileTool.DefineInput(Schema: TJson);
@@ -1029,13 +1030,28 @@ end;
 
 function TCreateFileTool.Preview(Input: TJson; Change: TAiChangePreview; Res: TAiToolResult): Boolean;
 var
-  F: string;
+  F, Ext: string;
 begin
   Result := False;
   F := ArgPath(Input, 'path');
   if F = '' then
   begin
     Res.Fail('The path is empty.');
+    Exit;
+  end;
+  { a project or a form written as text lacks what the IDE's creators give it: the project's resource file
+    ($R *.res: the manifest, the icon, the version information) and options, the form's unit wiring }
+  Ext := LowerCase(ExtractFileExt(F));
+  if (Ext = '.dpr') or (Ext = '.dpk') then
+  begin
+    Res.Fail(IdeToUtf8(F) + ' is a project file: make a new project with new_project, which writes its source, ' +
+      'its .res and its options as the IDE does.');
+    Exit;
+  end;
+  if Ext = '.dfm' then
+  begin
+    Res.Fail(IdeToUtf8(F) + ' is a form file: make a new form with new_module, which writes its unit and its ' +
+      '.dfm as the IDE does; change a form with the form tools.');
     Exit;
   end;
   if FileExists(F) or (FindSourceEditor(F) <> nil) then

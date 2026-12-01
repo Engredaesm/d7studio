@@ -50,6 +50,7 @@ type
     AutosaveEditor, AutosaveDesktop, DesktopSymbols, AutoDragDocking: Boolean;
     WarnPackageRebuild, MinimizeOnRun: Boolean;
     RunTestsOnSave: Boolean;          // Compiling and running: a test project's tests run after a save of its units
+    NewProjectConfigs: Boolean;       // ... a project File | New makes gets Debug and Release build configurations (SdBuildConfigs)
     ShowCompilerProgress: Boolean;    // the modal "Compiling" dialog
     AutoCloseCompilerProgress: Boolean;   // ... closes by itself after every successful compile
     RepositoryDir: string;
@@ -419,6 +420,7 @@ begin
       OptFlag('WarnPackageRebuild', WarnPackageRebuild),
       OptFlag('MinimizeOnRun', MinimizeOnRun),
       OptFlag('RunTestsOnSave', RunTestsOnSave),
+      OptFlag('NewProjectConfigs', NewProjectConfigs),
       OptFlag('ShowCompilerProgress', ShowCompilerProgress),
       OptFlag('AutoCloseCompilerProgress', AutoCloseCompilerProgress),
       OptStr('RepositoryDir', RepositoryDir),
@@ -503,6 +505,7 @@ begin
   WarnPackageRebuild := False;
   MinimizeOnRun := False;
   RunTestsOnSave := False;
+  NewProjectConfigs := False;
   ShowCompilerProgress := True;
   { Delphi 7's dialog waits for OK after Compile, Build and Syntax Check }
   AutoCloseCompilerProgress := False;

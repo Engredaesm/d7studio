@@ -140,7 +140,9 @@ type
     iiTestRunFailed, iiTestCoverage, iiTestCoverageView, iiTestCoverageShow, iiTestProject, iiTestCase, iiGutterRun,
     iiGutterPassed, iiGutterFailed, iiGutterError, iiTestDebug,
     { Help | About's personal note }
-    iiHeart);
+    iiHeart,
+    { Project | Configuration Manager, the Project Manager's Build Configuration }
+    iiBuildConfig);
 
 const
   { the icons that also come at 32 x 32 (ICONS32, in this order): File | New | Other's items, and the

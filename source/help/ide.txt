@@ -80,6 +80,7 @@ D7 Studio keeps what your hands know from Delphi 7's IDE: its menus, its default
 
 # Projects and compiling
 - The File Explorer; files dropped on the Project Manager; packages open beside the project group. See [[file_explorer|File Explorer]], [[project_manager|Project Manager]] and [[packages_beside_group|Packages beside the group]].
+- Build configurations: named sets of a project's compiler, linker and directory options - for debugging and for a release, say -, each project its own, chosen in the Project Manager. See [[build_configurations|Build configurations]].
 - Sources in UTF-8 or UTF-16 compile; resource scripts are compiled by brcc32.
 - Programs are per-monitor DPI aware by default, get a current manifest and a modern program header, and can target Windows 10 in UTF-8, Vista or XP. See [[target_windows|Target Windows]], [[dpi_awareness|DPI awareness]] and [[modern_header|Modern program header]].
 
@@ -120,6 +121,7 @@ D7 Studio's help is the file `D7Studio.hlp`, which Setup puts in Delphi 7's Help
 | Windows SDK | Opens Microsoft's Win32 Programmer's Reference, when Delphi 7 installed it. |
 | Check for Updates | Looks for a newer release of D7 Studio. See [[updates]]. |
 | Create Bug Report | Writes a report of the errors D7 Studio logged. See [[bug_report]]. |
+| D7 Studio in a Nutshell | Opens `FEATURES.md`, the list of what D7 Studio's IDE has that Delphi 7's IDE does not, on its Preview tab. |
 | Release Notes | Opens the release notes of D7 Studio on their Preview tab, at the heading of the version you have. See [[updates]]. |
 | About | Shows the version of D7 Studio, of Windows and of Delphi 7, and the licenses. See [[about_box]]. |
 
@@ -733,7 +735,7 @@ The messages themselves go to the Messages view.
 | Cancel | While the compiler runs, stops it; the dialog box then closes, and the project does not run. Esc and Alt+F4 do the same. |
 | OK | Takes the place of Cancel when the compile has ended: closes the dialog box. |
 
-The dialog box closes by itself after a compile without errors when the compile comes before a run or a debug session, and after every successful compile while **Auto close on successful compile** is checked on the Preferences page. After a compile with errors it stays open until you close it.
+The dialog box closes by itself after a compile without errors when the compile comes before a run or a debug session, after each project of Compile All Projects and Build All Projects and each configuration of Build All Configurations when they compile more than one (a message box then says when all of them compiled without errors), and after every successful compile while **Auto close on successful compile** is checked on the Preferences page. After a compile with errors it stays open until you close it. It stays open until the program is finished too: its modern program header set and, before a debug session, its debug information moved out.
 
 @topic bug_report
 @title Help|Create Bug Report

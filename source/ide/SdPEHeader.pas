@@ -36,10 +36,20 @@ procedure SetPEChecksum(var Data: string; PE: Integer);
   written. }
 function ModernizeProgramHeader(const ExeName: string; Major: Word = 6; Minor: Word = 0): Boolean;
 
+{ the same in a program's bytes B, its checksum left as it is; False: not a 32-bit program }
+function ModernizeHeader(var B: string; Major: Word = 6; Minor: Word = 0): Boolean;
+
+{ A program changed in place - its header, and perhaps cut short at its end - without writing it
+  whole again (a virus scanner checks a file written anew): ReadProgram gives its bytes and the
+  file open for writing (H: the caller closes it, also after an exception), WriteProgramBack
+  writes B, the bytes as they are to be, into it - the header (SizeOfHeaders) and the end }
+function ReadProgram(const ExeName: string; out H: THandle): string;
+procedure WriteProgramBack(H: THandle; const B: string);
+
 implementation
 
 uses
-  Windows, SdFileNames;
+  Windows, SysUtils, SdFileNames;
 
 const
   IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE_ = $0040;
@@ -82,9 +92,8 @@ begin
   Move(Sum, Data[Field + 1], 4);
 end;
 
-function ModernizeProgramHeader(const ExeName: string; Major: Word = 6; Minor: Word = 0): Boolean;
+function ModernizeHeader(var B: string; Major: Word = 6; Minor: Word = 0): Boolean;
 var
-  B: string;
   PE, Opt: Integer;
   Dll: Word;
   Relocs: Cardinal;
@@ -101,28 +110,71 @@ var
 
 begin
   Result := False;
+  PE := PEOffset(B);
+  if PE = 0 then Exit;
+  Opt := PE + 24;
+  { a 32-bit program with the data directories up to the relocations' }
+  if (Length(B) < Opt + 96 + 6 * 8) or (W(Opt) <> $10B) or (W(PE + 22) and IMAGE_FILE_DLL <> 0) then Exit;
+  SetW(Opt + 40, Major);                   // operating system version
+  SetW(Opt + 42, Minor);
+  SetW(Opt + 48, Major);                   // subsystem version
+  SetW(Opt + 50, Minor);
+  Dll := W(Opt + 70) or IMAGE_DLLCHARACTERISTICS_NX_COMPAT_ or IMAGE_DLLCHARACTERISTICS_TERMINAL_SERVER_AWARE_;
+  Move(B[Opt + 96 + 5 * 8 + 4 + 1], Relocs, 4);
+  if (Relocs <> 0) and (W(PE + 22) and IMAGE_FILE_RELOCS_STRIPPED = 0) then
+    Dll := Dll or IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE_;
+  SetW(Opt + 70, Dll);
+  Result := True;
+end;
+
+function ReadProgram(const ExeName: string; out H: THandle): string;
+var
+  Size, Done: DWORD;
+begin
+  H := OpenU(ExeName, GENERIC_READ or GENERIC_WRITE, OPEN_EXISTING);
   try
-    B := ReadFileU(ExeName);
-    PE := PEOffset(B);
-    if PE = 0 then Exit;
-    Opt := PE + 24;
-    { a 32-bit program with the data directories up to the relocations' }
-    if (Length(B) < Opt + 96 + 6 * 8) or (W(Opt) <> $10B) or (W(PE + 22) and IMAGE_FILE_DLL <> 0) then Exit;
-    SetW(Opt + 40, Major);                   // operating system version
-    SetW(Opt + 42, Minor);
-    SetW(Opt + 48, Major);                   // subsystem version
-    SetW(Opt + 50, Minor);
-    Dll := W(Opt + 70) or IMAGE_DLLCHARACTERISTICS_NX_COMPAT_ or IMAGE_DLLCHARACTERISTICS_TERMINAL_SERVER_AWARE_;
-    Move(B[Opt + 96 + 5 * 8 + 4 + 1], Relocs, 4);
-    if (Relocs <> 0) and (W(PE + 22) and IMAGE_FILE_RELOCS_STRIPPED = 0) then
-      Dll := Dll or IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE_;
-    SetW(Opt + 70, Dll);
-    SetPEChecksum(B, PE);
-    WriteFileU(ExeName, B);
-    Result := True;
+    Size := GetFileSize(H, nil);
+    SetLength(Result, Size);
+    if (Size > 0) and not (ReadFile(H, Result[1], Size, Done, nil) and (Done = Size)) then RaiseLastOSError;
+  except
+    CloseHandle(H);
+    H := INVALID_HANDLE_VALUE;
+    raise;
+  end;
+end;
+
+procedure WriteProgramBack(H: THandle; const B: string);
+var
+  PE, Size: Integer;
+  Done: DWORD;
+begin
+  PE := PEOffset(B);
+  if PE = 0 then Exit;
+  Move(B[PE + 24 + 60 + 1], Size, 4);      // OptionalHeader.SizeOfHeaders
+  if (Size <= 0) or (Size > Length(B)) then Size := Length(B);
+  if (SetFilePointer(H, 0, nil, FILE_BEGIN) = $FFFFFFFF) or not WriteFile(H, B[1], Size, Done, nil) or
+    (Integer(Done) <> Size) or (SetFilePointer(H, Length(B), nil, FILE_BEGIN) = $FFFFFFFF) or not SetEndOfFile(H) then
+    RaiseLastOSError;
+end;
+
+function ModernizeProgramHeader(const ExeName: string; Major: Word = 6; Minor: Word = 0): Boolean;
+var
+  H: THandle;
+  B: string;
+begin
+  Result := False;
+  try
+    B := ReadProgram(ExeName, H);
+    try
+      if not ModernizeHeader(B, Major, Minor) then Exit;
+      SetPEChecksum(B, PEOffset(B));
+      WriteProgramBack(H, B);
+      Result := True;
+    finally
+      CloseHandle(H);
+    end;
   except
     Result := False;
   end;
 end;
-
 end.

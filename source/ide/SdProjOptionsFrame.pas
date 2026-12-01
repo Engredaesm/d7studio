@@ -276,7 +276,8 @@ type
       project and DprSource }
     procedure LoadOptions(Project: TSdProject; const DprSource: string);
     procedure SaveOptions(var DprSource: string);
-    { the dialog's caption: Project Options for <program>, Default Project Options }
+    { the dialog's caption: Project Options for <program> (with ' - <name> configuration' when the project
+      has build configurations of its own), Default Project Options }
     property Title: string read FTitle;
   end;
 
@@ -289,7 +290,7 @@ implementation
 uses
   {$WARN UNIT_PLATFORM OFF} FileCtrl, {$WARN UNIT_PLATFORM ON}
   Graphics, SdUI, SdFormSrc, SdSettings, SdFileNames, SdDesignHost, SdDelphiDir, SdDialogs, SdEnvOptions,
-  SdFormDesigner;
+  SdFormDesigner, SdBuildConfigs;
 
 {$R *.dfm}
 
@@ -942,6 +943,9 @@ begin
     HasSource := not P.IsDefaults;
     if HasSource then FTitle := 'Project Options for ' + ExtractFileName(P.ExeName)
     else FTitle := 'Default Project Options';
+    { the Compiler, Compiler Messages, Linker and Directories/Conditionals pages are the active build
+      configuration's }
+    if HasBuildConfigs(P) then FTitle := FTitle + ' - ' + ActiveBuildConfig(P) + ' configuration';
     { Forms }
     if HasSource then
     begin

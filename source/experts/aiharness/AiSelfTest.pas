@@ -408,6 +408,10 @@ begin
     'function Twice(X: Integer): Integer;\n\nimplementation\n\nfunction Twice(X: Integer): Integer;\nbegin\n' +
     '  Result := 2 * X;\nend;\n\nend.\n"}') and FileExists(FDir + 'Unit2.pas'), 'create_file');
   Check(not Tool('create_file', '{"path":"Unit2.pas","content":"x"}') and Has('exists already'), 'create_file existing');
+  Check(not Tool('create_file', '{"path":"Other.dpr","content":"program Other;\n\nbegin\nend.\n"}') and
+    Has('new_project') and not FileExists(FDir + 'Other.dpr'), 'create_file refuses a project file');
+  Check(not Tool('create_file', '{"path":"Other.dfm","content":"object Form2: TForm2\nend\n"}') and
+    Has('new_module') and not FileExists(FDir + 'Other.dfm'), 'create_file refuses a form file');
   Check(Tool('list_project_files', '{}') and Has('Unit2.pas'), 'create_file added to the project');
   Check(Tool('compile_project', '{}') and Has('successfully'), 'compile_project with the new unit');
   { saving }

@@ -47,6 +47,8 @@ type
     aPMOptions: TAction;
     aPMCompile: TAction;
     aPMBuild: TAction;
+    aPMBuildConfigs: TAction;
+    aPMBuildAllConfigs: TAction;
     aPMViewSource: TAction;
     aPMPackageEditor: TAction;
     aPMStatusBar: TAction;
@@ -61,10 +63,14 @@ type
     pmProjG5: TMenuItem;
     pmProjP1: TMenuItem;
     pmProjP2: TMenuItem;
+    pmProjConfigSep: TMenuItem;
+    pmProjConfigs: TMenuItem;
+    pmProjConfigManager: TMenuItem;
     pmProjP3: TMenuItem;
     pmProjG6: TMenuItem;
     pmProjP4: TMenuItem;
     pmProjP5: TMenuItem;
+    pmProjBuildAllConfigs: TMenuItem;
     pmProjP6: TMenuItem;
     pmProjP7: TMenuItem;
     pmProjG7: TMenuItem;
@@ -122,6 +128,9 @@ type
   end;
 
 implementation
+
+uses
+  SdBuildConfigs;
 
 {$R *.dfm}
 
@@ -293,6 +302,8 @@ var
     { a closed project (IOTAModule.CloseModule): its node alone, greyed (TreeCustomDrawItem) }
     if P = nil then Exit;
     if P.Platform = spWin64 then PN.Text := PN.Text + ' (Win64)';
+    { the active build configuration of a project that has configurations of its own }
+    if HasBuildConfigs(P) then PN.Text := PN.Text + ' [' + ActiveBuildConfig(P) + ']';
     ByName.Clear;
     for I := 0 to P.UnitCount - 1 do ByName.AddObject(P.Units[I].Name, P.Units[I]);
     for I := 0 to ByName.Count - 1 do
@@ -428,6 +439,10 @@ begin
   aPMViewSource.Enabled := aPMSave.Enabled;
   aPMCompile.Enabled := aPMSave.Enabled and not Debugging and not Compiling;
   aPMBuild.Enabled := aPMCompile.Enabled;
+  { its build configurations: listed (the IDE fills Build Configuration as the menu opens), managed and built }
+  aPMBuildConfigs.Enabled := aPMSave.Enabled and not Compiling;
+  pmProjConfigs.Enabled := aPMBuildConfigs.Enabled;
+  aPMBuildAllConfigs.Enabled := aPMCompile.Enabled;
   { a package's editor: a closed package of the group is loaded for it (not while a compile runs) }
   aPMPackageEditor.Enabled := (S <> '') and IsPackageFile(S) and (aPMSave.Enabled or not Compiling);
 end;

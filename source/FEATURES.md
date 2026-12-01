@@ -1,4 +1,4 @@
-# D7 Studio compared with Delphi 7's IDE
+# D7 Studio in a nutshell
 
 D7 Studio takes the place of Delphi 7's own IDE for Delphi 7 projects. It compiles with Delphi 7's
 compiler, loads Delphi 7's design packages and experts, and keeps what your hands know: Delphi 7's
@@ -153,7 +153,9 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
 - **Tools ▸ Configure Tools** exports the tools to a file and imports them from one, adding those
   the list does not have.
 - **Auto close on successful compile** (_Tools ▸ Environment Options ▸ Preferences_, under _Show
-  compiler progress_) closes the Compiling dialog after a compile without errors.
+  compiler progress_) closes the Compiling dialog after a compile without errors. _Compile All Projects_, _Build All
+  Projects_ and _Build All Configurations_, when they compile more than one project or configuration, always close it
+  after each compile without errors and say in a message box when all of them succeeded.
 
 ## The code editor
 
@@ -519,6 +521,18 @@ Delphi 7 has none of them.
 - **Win64.** _Project ▸ Options ▸ Application ▸ Target platform_ Win64 builds the project with the
   dcc64 of the newest RAD Studio installed (XE2 or later), into folders named `Win64`; Run starts
   it, without the debugger.
+- **Build configurations.** A project keeps named sets of its Compiler, Compiler Messages, Linker and
+  Directories/Conditionals options - one for debugging and one for a release, say -, each project its own, also in a
+  project group. Right-click a project in the Project Manager: _Build Configuration_ switches it to another, _Configuration
+  Manager_ adds them - as they are, for debugging or for a release -, activates, renames and deletes them, and _Build All
+  Configurations_ builds it in each of them; the _Project_ menu has all three for the active project, and the status bar
+  shows its configuration - a click switches it. The Project Manager shows each project's configuration after its name,
+  and _Project ▸ Options_ edits the active one. A new configuration gets output folders of its own (_Release_,
+  _Release\dcu_) unless you decline them: each keeps its program, and a switch needs no full rebuild; configurations that
+  share a unit output folder compile every unit again after a switch, so that no unit of another one is linked.
+  Compiles name the configuration in the status bar and in Messages, and _Environment Options ▸ Preferences ▸ New
+  projects get Debug and Release configurations_ gives every new project both. The options stay where Delphi 7 reads
+  them, so Delphi 7 builds the project as it is. Delphi 7 has one set of options per project.
 - **A hint about antivirus programs**: when one blocks or removes the program you have just built,
   the message says so and suggests excluding the output folder.
 
@@ -645,7 +659,7 @@ Delphi 7 has none of them.
   version the release notes open in a tab at what changed (_Show release notes after an update_, on the same
   page); _Help ▸ Release Notes_ opens them there at any time.
 - **Its own help, in the style of Delphi 7's**: _Help ▸ D7 Studio Help_ opens a WinHelp file about the whole IDE, and F1
-  in every dialog, Options page and view opens its topic. Delphi 7's own help stays for the language: the Help menu
+  in every dialog, Options page and view opens its topic. _Help ▸ D7 Studio in a Nutshell_ opens this file. Delphi 7's own help stays for the language: the Help menu
   opens its language reference, compiler messages and directives, VCL and object references and developer's guides,
   and F1 in the code editor finds the word at the cursor in them.
 

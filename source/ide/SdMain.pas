@@ -371,6 +371,7 @@ type
     aCheckUpdates: TAction;
     aBugReport: TAction;
     aReleaseNotes: TAction;
+    aFeatures: TAction;
     aPaneLeft: TAction;
     aPaneFloat: TAction;
     aPaneRight: TAction;
@@ -455,6 +456,8 @@ type
     ProjectInformationCommand: TAction;
     ProjectCompileAllCommand: TAction;
     ProjectBuildAllCommand: TAction;
+    aBuildConfigManager: TAction;
+    aBuildAllConfigs: TAction;
     RunAttachCommand: TAction;
     RunRegisterComCommand: TAction;
     RunUnregisterComCommand: TAction;
@@ -501,6 +504,7 @@ type
     WatchGroupActions: TActionList;
     InspCategoryActions: TActionList;
     HistoryActions: TActionList;
+    BuildConfigActions: TActionList;
     DesktopActions: TActionList;
     WizardActions: TActionList;
     QuickFixActions: TActionList;
@@ -699,10 +703,14 @@ type
     N1: TMenuItem;
     ProjectCompileAllItem: TMenuItem;
     ProjectBuildAllItem: TMenuItem;
+    miBuildAllConfigs: TMenuItem;
     N22: TMenuItem;
     miInstallPackage: TMenuItem;
     miUninstallPackage: TMenuItem;
     ProjectSeparator2: TMenuItem;
+    miBuildConfigs: TMenuItem;
+    miBuildConfigManager: TMenuItem;
+    miBuildConfigSep: TMenuItem;
     ProjectOptionsItem: TMenuItem;
     RunMenu: TMenuItem;
     RunRunItem: TMenuItem;
@@ -738,7 +746,6 @@ type
     ComponentImportAXCItem: TMenuItem;
     ComponentInstallCompositeItem: TMenuItem;
     ComponentInstallPackagesItem: TMenuItem;
-    ComponentPaletteItem: TMenuItem;
     ToolsMenu: TMenuItem;
     ToolsOptionsItem: TMenuItem;
     ToolsEditorOptionsItem: TMenuItem;
@@ -777,10 +784,12 @@ type
     miCheckUpdates: TMenuItem;
     miBugReport: TMenuItem;
     miAboutSeparator: TMenuItem;
+    miFeatures: TMenuItem;
     miReleaseNotes: TMenuItem;
     miReleaseNotesSeparator: TMenuItem;
     ClosedFilesPopup: TPopupMenu;
     ProcessMenu: TPopupMenu;
+    StatusConfigMenu: TPopupMenu;
     DesktopsMenu: TPopupMenu;
     FlipChildrenPopup: TPopupMenu;
     SelectionPopup: TPopupMenu;
@@ -1205,6 +1214,7 @@ type
     pmTmDebug: TMenuItem;
     pmTmCover: TMenuItem;
     N17: TMenuItem;
+    N16: TMenuItem;
     procedure FormCreate(Sender: TObject);
     procedure UnitIndexTimerTick(Sender: TObject);
     procedure TestTimerTick(Sender: TObject);
@@ -1227,6 +1237,7 @@ type
     procedure MessagesKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure ErrorListDblClick(Sender: TObject);
     procedure StatusBarMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure StatusConfigMenuPopup(Sender: TObject);
     procedure StatusBarDrawPanel(StatusBar: TStatusBar; Panel: TStatusPanel; const Rect: TRect);
     procedure ViewDblClick(Sender: TObject);
     procedure PaneMenuPopup(Sender: TObject);
@@ -1358,6 +1369,7 @@ type
     FDebugProject: TSdProject;       // the project whose program the debug session runs (nil: none, an attach)
     FCIProject: TSdProject;          // the project code insight is configured for (the page shown's)
     FCompiler: TSdCompiler;
+    FCompileBatch: Integer;          // the batches of compiles under way (BeginCompileBatch); > 0: in one
     FScratch: TSdScratchBuild;        // the unsaved files of a compile
     FRunHidden, FRunMinimized: Boolean;   // Minimize on run: the session ran / it minimized the IDE
     FLockedPages: TList;             // the pages Mark buffers read-only on run locked
@@ -1451,6 +1463,7 @@ type
     FFileExpPanel: TSdDockPanel;     // ... its view of the dock
     FMetricsView: TMetricsView;      // Project | Metrics: the results (SdMetricsView)
     FMetricsPanel: TSdDockPanel;     // ... its view of the dock
+    FBuildConfigFile: string;        // the project whose configurations the Project Manager's Build Configuration lists
     FBookmarkView: TBookmarksView;   // View | Code Tools | Bookmarks: the open files' bookmarks (SdBookmarksView)
     FBookmarkPanel: TSdDockPanel;    // ... its view of the dock
     FBookmarkHost: TBookmarkHost;    // ... what it asks of the IDE
@@ -1683,6 +1696,8 @@ type
     procedure FileExpRenamed(const OldName, NewName: string; Folder: Boolean);
     procedure UpdateActionStates;
     procedure UpdateStatus;
+    procedure FitStatusPanel(Index, MinWidth: Integer);
+    procedure UpdateStatusConfig;
     procedure UpdateErrorInsight;
     procedure UpdateCaption;
     procedure UpdateReopenMenu;
@@ -2024,6 +2039,16 @@ type
     function CloseProjectDocs(Docs: TList): Boolean;
     procedure GroupEmptied;
     function CompileAllProjects(Build: Boolean): Boolean;
+    function GroupProject(I: Integer; out Temp: Boolean): TSdProject;
+    { a project's build configurations: Build Configuration (the Project menu's, the Project Manager's), one
+      activated, the Configuration Manager, Build All Configurations }
+    procedure UpdateBuildConfigItems(Menu: TMenuItem; P: TSdProject);
+    procedure BuildConfigExecute(Sender: TObject);
+    procedure ActivateBuildConfigOf(P: TSdProject; const Name: string);
+    procedure BuildConfigChanged;
+    procedure OpenNewProject(const FileName: string);
+    procedure ShowBuildConfigs(P: TSdProject);
+    function BuildAllConfigsOf(P: TSdProject): Boolean;
     { breakpoints are kept per project (the settings' Breakpoints:<project file>): a breakpoint
       belongs to the first loaded project whose file it is in, else to the active project }
     function BreakpointProject(BP: TDbgBreakpoint): TSdProject;
@@ -2076,6 +2101,14 @@ type
     function CompileProject(P: TSdProject; Build, ForDebug, SyntaxOnly: Boolean; ForRun: Boolean = False): Boolean;
     function CompileNow(P: TSdProject; Build, ForDebug, SyntaxOnly, ForRun: Boolean;
       out Cancelled: Boolean): Boolean;
+    { a batch of Count compiles - Compile / Build All Projects, Build All Configurations. More than one
+      is a batch (the result): until EndCompileBatch (nested too) the "Compiling" dialog closes by
+      itself after each compile that succeeds; one alone is a compile as any other }
+    function BeginCompileBatch(Count: Integer): Boolean;
+    procedure EndCompileBatch(Batch: Boolean);
+    { a batch (BeginCompileBatch's result) whose every compile succeeded: Text in a box captioned
+      Command - not inside an outer batch, which tells its own }
+    procedure CompileBatchSucceeded(Batch: Boolean; const Command, Text: string);
     procedure AddMessage(const Text: string; Obj: TObject);
     procedure ShowBottom(Index: Integer; Slide: Boolean = True);
     procedure ClearErrorLine;
@@ -2238,10 +2271,14 @@ type
     { the release notes FileName on their Preview tab, at the heading of Version ('## [<version>] - <date>';
       none: the top); nil: not opened }
     function ShowReleaseNotes(const FileName, Version: string): TEditorPage;
+    { the document Name that Setup installs beside the EXE }
+    function InstalledDocument(const Name: string): string;
     { the release notes Setup installs beside the EXE }
     function ReleaseNotesFile: string;
     { Help | Release Notes: they on their Preview tab at this version's heading }
     procedure OpenReleaseNotes;
+    { Help | D7 Studio in a Nutshell: FEATURES.md beside the EXE on its Preview tab }
+    procedure OpenFeatures;
     { a file Setup installs beside the EXE is not there: an error box that says so }
     procedure ReportMissingFile(const FileName: string);
     { Help | Create Bug Report: bugreport.txt of the crash log, opened in the editor }
@@ -2258,9 +2295,9 @@ implementation
 uses
   ShlObj, WindowsEx, SdDbgTD32, SdCompInfoDlg, SdNewItemsDlg, SdNewThreadDlg,
   SdPrintDlg, SdPasLex, SdWatchEditDlg, TypInfo, FileCtrl, CommCtrl, PropertyCategories,
-  SdFormatter, SdFormatterOptions, SdPEHeader, ToolsAPI, SdOtaModules, SdOtaServices,
+  SdFormatter, SdFormatterOptions, ToolsAPI, SdOtaModules, SdOtaServices,
   SdOtaDesktop, SdOtaCodeInsight, SdOtaEditWindow, SdDesignMenus, SdHints, Dialogs, SdUpdateDlg,
-  SdImportDlg, SdRichDoc, SdHelp, SdDbgRemote, SdRemoteDeploy;
+  SdImportDlg, SdRichDoc, SdHelp, SdDbgRemote, SdRemoteDeploy, SdBuildConfigs;
 
 {$R *.dfm}
 
@@ -2285,8 +2322,9 @@ const
   spModified = 1;               // Modified, Recording
   spMode = 2;                   // Insert, Overwrite
   spErrors = 3;                 // Error Insight's errors of the file shown
-  spEncoding = 4;               // the encoding, the zoom
-  spMessage = 5;                // hints, the compiler's and the debugger's state
+  spConfig = 4;                 // the active project's build configuration (none: no text, no width)
+  spEncoding = 5;               // the encoding, the zoom
+  spMessage = 6;                // hints, the compiler's and the debugger's state
   PaneSection = 'Panes';        // TSdDock.Save / Load
   CompSection = 'Components';   // the Components view: its look, the components added from it
   ToolbarSection = 'Toolbars';  // Customize | Options: ShowTooltips, ShowShortcuts
@@ -4992,9 +5030,16 @@ var
   E: TSdDockEdge;
   Dockable, InCenter: Boolean;
 begin
+  { the idle update's states first: a right click chose the node under it just now (PkgTreeMouseDown)
+    and the menu opens before the next idle pass - the Project Manager's and the package editors'
+    commands would still be those of the node chosen before }
+  UpdateActionStates;
   C := TPopupMenu(Sender).PopupComponent;
   FMenuPanel := FDock.PanelOf(C);
   FMenuGroup := C is TSdDockCaption;
+  { the Project Manager's Build Configuration: the configurations of the project chosen }
+  if Sender = FProjView.ProjPopup then
+    UpdateBuildConfigItems(FProjView.pmProjConfigs, FGroup.LoadedProjectOf(FProjView.SelectedProject));
   { Show Captions: opened on a view's tool bar (or a button of it) }
   if (C is TToolButton) and (TToolButton(C).Parent is TToolBar) then FMenuBar := TToolBar(TToolButton(C).Parent)
   else if C is TToolBar then FMenuBar := TToolBar(C)
@@ -5408,9 +5453,14 @@ begin
   if FileExistsU(Notes) then ShowReleaseNotes(Notes, Version);
 end;
 
+function TAppBuilder.InstalledDocument(const Name: string): string;
+begin
+  Result := ExtractFilePath(ParamStr(0)) + Name;
+end;
+
 function TAppBuilder.ReleaseNotesFile: string;
 begin
-  Result := ExtractFilePath(ParamStr(0)) + 'RELEASE-NOTES.md';
+  Result := InstalledDocument('RELEASE-NOTES.md');
 end;
 
 procedure TAppBuilder.OpenReleaseNotes;
@@ -5420,6 +5470,15 @@ begin
   Notes := ReleaseNotesFile;
   if FileExistsU(Notes) then ShowReleaseNotes(Notes, CurrentVersion)
   else ReportMissingFile(Notes);
+end;
+
+procedure TAppBuilder.OpenFeatures;
+var
+  Features: string;
+begin
+  Features := InstalledDocument('FEATURES.md');
+  if FileExistsU(Features) then OpenPreview(Features, '')
+  else ReportMissingFile(Features);
 end;
 
 procedure TAppBuilder.ReportMissingFile(const FileName: string);
@@ -6283,6 +6342,7 @@ begin
     L.Add('status=' + StatusBar.Panels[spPosition].Text + '|' + StatusBar.Panels[spModified].Text + '|' +
       StatusBar.Panels[spMode].Text + '|' + StatusBar.Panels[spErrors].Text + '|' + StatusBar.Panels[spEncoding].Text + '|' +
       StatusBar.Panels[spMessage].Text);
+    L.Add('statusconfig=' + StatusBar.Panels[spConfig].Text + '|' + IntToStr(StatusBar.Panels[spConfig].Width));
     { Error Insight: the page shown's errors (line:col message; ...), its list's rows }
     S := '';
     if ActivePage <> nil then
@@ -7270,6 +7330,10 @@ begin
   aPreviousTab.Enabled := ViewNextWindow.Enabled;
   ProjectCompileAllCommand.Enabled := ProjectCompileCommand.Enabled;
   ProjectBuildAllCommand.Enabled := ProjectCompileCommand.Enabled;
+  aBuildAllConfigs.Enabled := ProjectCompileCommand.Enabled;
+  aBuildConfigManager.Enabled := HasProj and not FCompiler.Running;
+  miBuildConfigs.Enabled := aBuildConfigManager.Enabled;
+  UpdateStatusConfig;
   RunRegisterComCommand.Enabled := ProjectCompileCommand.Enabled and FProject.IsLibrary and (FProject.Platform = spWin32);
   RunUnregisterComCommand.Enabled := RunRegisterComCommand.Enabled;
   RunShowCSIPCommand.Enabled := Paused;
@@ -7373,7 +7437,6 @@ procedure TAppBuilder.UpdateStatus;
 var
   P: TEditorPage;
   ZV: ISdZoomView;
-  W: Integer;
 begin
   if StatusBar = nil then Exit;
   P := ActivePage;
@@ -7402,16 +7465,36 @@ begin
       StatusBar.Panels[spEncoding].Text := StatusBar.Panels[spEncoding].Text + '  ';
     StatusBar.Panels[spEncoding].Text := StatusBar.Panels[spEncoding].Text + ZoomText(ZV.ZoomPercent);
   end;
-  { the panel as wide as its text, at least as wide as the form file has it }
+  { the encoding's panel at least as wide as the form file has it }
   if FEncodingWidth = 0 then FEncodingWidth := StatusBar.Panels[spEncoding].Width;
-  if StatusBar.HandleAllocated then
-  begin
-    StatusBar.Canvas.Font := StatusBar.Font;
-    W := StatusBar.Canvas.TextWidth(StatusBar.Panels[spEncoding].Text) + 16;
-    if W < FEncodingWidth then W := FEncodingWidth;
-    if StatusBar.Panels[spEncoding].Width <> W then StatusBar.Panels[spEncoding].Width := W;
-  end;
+  FitStatusPanel(spEncoding, FEncodingWidth);
   UpdateErrorInsight;
+end;
+
+{ the status bar's build configuration: the active project's, while it has configurations of its own (a
+  click lists them) - at every idle (UpdateActionStates): a switch, a project activated, opened or closed;
+  laid out only when it changes }
+procedure TAppBuilder.UpdateStatusConfig;
+var
+  S: string;
+begin
+  if (FProject <> nil) and HasBuildConfigs(FProject) then S := ActiveBuildConfig(FProject) else S := '';
+  if (StatusBar.Panels[spConfig].Text = S) and ((S = '') = (StatusBar.Panels[spConfig].Width = 0)) then Exit;
+  StatusBar.Panels[spConfig].Text := S;
+  FitStatusPanel(spConfig, 0);
+end;
+
+{ the status bar's panel Index as wide as its text, MinWidth at least (no text: MinWidth) }
+procedure TAppBuilder.FitStatusPanel(Index, MinWidth: Integer);
+var
+  W: Integer;
+begin
+  if not StatusBar.HandleAllocated then Exit;
+  StatusBar.Canvas.Font := StatusBar.Font;
+  if StatusBar.Panels[Index].Text = '' then W := 0
+  else W := StatusBar.Canvas.TextWidth(StatusBar.Panels[Index].Text) + 16;
+  if W < MinWidth then W := MinWidth;
+  if StatusBar.Panels[Index].Width <> W then StatusBar.Panels[Index].Width := W;
 end;
 
 { Error Insight's errors of the page shown: their number in the status bar, their list in the
@@ -7485,15 +7568,33 @@ begin
   UIText(StatusBar.Canvas.Handle, S, R, DT_LEFT or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX or DT_END_ELLIPSIS, Color);
 end;
 
-{ a click on the status bar's count of errors shows the Error List }
+{ a click on the status bar: on the count of errors it shows the Error List, on the build configuration
+  the active project's configurations to choose another (StatusConfigMenu, at the pointer) }
 procedure TAppBuilder.StatusBarMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
-  I, Right: Integer;
+  I, Left: Integer;
+  Pt: TPoint;
 begin
-  if (Button <> mbLeft) or (StatusBar.Panels[spErrors].Text = '') then Exit;
-  Right := 0;
-  for I := 0 to spErrors do Inc(Right, StatusBar.Panels[I].Width);
-  if (X >= Right - StatusBar.Panels[spErrors].Width) and (X < Right) then ShowBottom(BT_ERRORS);
+  if Button <> mbLeft then Exit;
+  Left := 0;
+  I := 0;
+  while (I < StatusBar.Panels.Count - 1) and (X >= Left + StatusBar.Panels[I].Width) do
+  begin
+    Inc(Left, StatusBar.Panels[I].Width);
+    Inc(I);
+  end;
+  if StatusBar.Panels[I].Text = '' then Exit;
+  if I = spErrors then ShowBottom(BT_ERRORS)
+  else if I = spConfig then
+  begin
+    Pt := StatusBar.ClientToScreen(Point(X, Y));
+    StatusConfigMenu.Popup(Pt.X, Pt.Y);
+  end;
+end;
+
+procedure TAppBuilder.StatusConfigMenuPopup(Sender: TObject);
+begin
+  UpdateBuildConfigItems(StatusConfigMenu.Items, FProject);
 end;
 
 { an error of the list: its place in the page shown (the list is the page's) }
@@ -7677,7 +7778,8 @@ begin
     Exit;
   end;
   if Message.MenuPopup = WindowsMenu.Handle then UpdatePageItems(WindowsMenu, False)
-  else if Message.MenuPopup = ToolsMenu.Handle then UpdateToolsMenu;
+  else if Message.MenuPopup = ToolsMenu.Handle then UpdateToolsMenu
+  else if Message.MenuPopup = ProjectMenu.Handle then UpdateBuildConfigItems(miBuildConfigs, FProject);
   Item := Menu.FindItem(Message.MenuPopup, fkHandle);
   { a submenu filled when its menu opened is not clicked again: its OnClick would make its items
     anew while Windows opens it - and the VCL then makes its parent menu anew too, which takes the
@@ -9785,7 +9887,8 @@ end;
 
 { project groups: Project | Add New / Existing Project, the Project Manager's Save Project Group
   (As), Activate, Remove Project, and the commands of the chosen project node - Save, Options,
-  Compile, Build, View Source, Package Editor act on that project, active or not (Delphi's TStdProjectContainer) }
+  Compile, Build, View Source, Package Editor - and D7 Studio's Configuration Manager and Build All Configurations -
+  act on that project, active or not (Delphi's TStdProjectContainer) }
 procedure TAppBuilder.ActGroup(Sender: TObject);
 var
   P: TSdProject;
@@ -9805,6 +9908,8 @@ begin
     else if Sender = FProjView.aPMOptions then ShowProjectOptionsOf(P, 0)
     else if Sender = FProjView.aPMCompile then CompileProject(P, False, False, False)
     else if Sender = FProjView.aPMBuild then CompileProject(P, True, False, False)
+    else if Sender = FProjView.aPMBuildConfigs then ShowBuildConfigs(P)
+    else if Sender = FProjView.aPMBuildAllConfigs then BuildAllConfigsOf(P)
     else if Sender = FProjView.aPMViewSource then ViewProjectSource(P);
   end;
 end;
@@ -13152,8 +13257,8 @@ end;
   not there or cannot be read leaves the group with Delphi's message (the group is modified
   then), one an expert refuses stays in it closed. The experts are told of the group's file and
   of each project as of every file opened (they may refuse them). The group's desktop (<group>.dsk)
-  opens its files and names the active project; without one no file opens and the last project
-  loaded is the active one (Delphi's). }
+  opens its files and names the active project; without one the last project loaded is the active
+  one (Delphi's) and shows its main form (DisplayProject). }
 procedure TAppBuilder.OpenProjectGroup(const FileName: string);
 var
   I: Integer;
@@ -13203,11 +13308,13 @@ begin
   end;
   { the active project: the group desktop's (Delphi's [ActiveProject]), else the last one loaded -
     Delphi activates each project as it joins the group; the files and the package editors: the
-    desktop's only, and the active package's editor }
+    desktop's - without one (Autosave options | Project desktop off, a group never closed) the
+    active project's main form, as a project opened on its own shows it -, and the active
+    package's editor }
   P := DesktopActiveProject;
   if P = nil then P := Last;
   SetActiveProject(P);
-  LoadDesktop;
+  if not LoadDesktop and not P.IsPackage then DisplayProject(P);
   if P.IsPackage then ShowPackageEditor(P);
 end;
 
@@ -13522,30 +13629,51 @@ end;
 { Project | Compile / Build All Projects: each project of the group in its order (as the editor
   has its files); the first that fails ends it. A closed project is read for its compile. }
 function TAppBuilder.CompileAllProjects(Build: Boolean): Boolean;
+const
+  Commands: array[Boolean] of string = ('Compile All Projects', 'Build All Projects');
+  Done: array[Boolean] of string = ('compiled', 'built');
 var
   I: Integer;
   P: TSdProject;
+  Temp, Batch: Boolean;
 begin
   Result := True;
-  for I := 0 to FGroup.Count - 1 do
-  begin
-    P := FGroup.Project(I);
-    if P <> nil then
-      Result := CompileProject(P, Build, False, False, False)
-    else
+  Batch := BeginCompileBatch(FGroup.Count);
+  try
+    for I := 0 to FGroup.Count - 1 do
     begin
-      P := LoadProjectOrSay(FGroup.Projects[I]);
+      P := GroupProject(I, Temp);
       if P = nil then
         Result := False
       else
         try
           Result := CompileProject(P, Build, False, False, False);
         finally
-          P.Free;
+          if Temp then P.Free;
         end;
+      if not Result then Exit;
     end;
-    if not Result then Exit;
+  finally
+    EndCompileBatch(Batch);
   end;
+  CompileBatchSucceeded(Batch, Commands[Build], Format('All %d projects of %s were %s without errors.',
+    [FGroup.Count, FGroup.Name, Done[Build]]));
+end;
+
+function TAppBuilder.BeginCompileBatch(Count: Integer): Boolean;
+begin
+  Result := Count > 1;
+  if Result then Inc(FCompileBatch);
+end;
+
+procedure TAppBuilder.EndCompileBatch(Batch: Boolean);
+begin
+  if Batch and (FCompileBatch > 0) then Dec(FCompileBatch);
+end;
+
+procedure TAppBuilder.CompileBatchSucceeded(Batch: Boolean; const Command, Text: string);
+begin
+  if Batch and (FCompileBatch = 0) then MessageBox(Handle, PChar(Text), PChar(Command), MB_OK or MB_ICONINFORMATION);
 end;
 
 { a double click in the Project Manager }
@@ -14322,12 +14450,13 @@ const
   ManifestUnitDpi: array[0..2] of TSdDpiAwareness = (daPerMonitorV2, daPerMonitorV2, daUnaware);
   ManifestUnitUtf8: array[0..2] of Boolean = (True, False, False);
 var
-  Args, ResNote, DpiNote, TargetNote, CfgNote, VerNote, UnitDir, Dcc, Utf8Exe, Dir, Err: string;
-  I, FirstErr: Integer;
+  Args, ResNote, DpiNote, TargetNote, CfgNote, VerNote, ConfigNote, ConfigText, UnitDir, Dcc, Utf8Exe, Dir, Err: string;
+  I, FirstErr, QuietLines: Integer;
   Hinted: TList;
   M: TCompilerMessage;
   Utf8, Utf8Dcc, HighText: Boolean;
   Missing, ProjSrc, Data, Whose, Exe: string;
+  Major, Minor: Word;
   Dpi, OwnDpi: TSdDpiAwareness;
   Level, OwnLevel: TSdExecutionLevel;
   Themes, OwnUtf8, HasOwn: Boolean;
@@ -14364,6 +14493,25 @@ begin
     Refuse('The target platform is Win64, and no RAD Studio with dcc64.exe (Delphi XE2 or later) is ' +
       'installed (Project | Options | Compiler | Target platform).', 'no 64-bit compiler.');
     Exit;
+  end;
+  { the build configuration of a project that has configurations of its own: in the status bar's texts
+    and as the first line of Messages, which does not bring the view forward by itself (QuietLines). When
+    the unit output folder holds another configuration's units - dcc32's make, which compares only times,
+    would link them as they are - every unit is compiled again, and the line, a hint then, says so }
+  ConfigText := BuildConfigSuffix(P);
+  ConfigNote := '';
+  QuietLines := 0;
+  if ConfigText <> '' then
+  begin
+    ConfigNote := Format('%s: build configuration %s', [ExtractFileName(P.FileName), ActiveBuildConfig(P)]);
+    QuietLines := 1;
+  end;
+  if not SyntaxOnly and not Build and BuildConfigStale(P) then
+  begin
+    Build := True;
+    ConfigNote := '[Hint] ' + ConfigNote + ' - every unit is compiled again: the units were compiled last ' +
+      'under another one';
+    QuietLines := 0;
   end;
   { an installed package is loaded in D7 Studio, and Windows keeps a loaded .bpl from being
     written: it is taken out for the compile and loaded again afterwards }
@@ -14491,6 +14639,7 @@ begin
             [ExtractFileName(ChangeFileExt(P.FileName, '.dof')), E.Message]);
       end;
     if FResPanel.Showing then RefreshResourceView;
+    if ConfigNote <> '' then AddMessage(ConfigNote, nil);
     if CfgNote <> '' then AddMessage(CfgNote, nil);
     if ResNote <> '' then AddMessage(ResNote, nil);
     if DpiNote <> '' then AddMessage(DpiNote, nil);
@@ -14520,7 +14669,7 @@ begin
     end
     else
       UnitDir := P.UnitOutputDir;
-    StatusBar.Panels[spMessage].Text := 'Compiling ' + ExtractFileName(P.FileName) + '...';
+    StatusBar.Panels[spMessage].Text := 'Compiling ' + ExtractFileName(P.FileName) + ConfigText + '...';
     StatusBar.Update;
     { the project's resource scripts ($R 'x.res' 'x.rc'): Delphi 7's brcc32 compiles the ones whose
       .res is out of date - every one for a Build - before the compiler links them.
@@ -14546,11 +14695,31 @@ begin
           [ExtractFileName(P.FileName)]), nil);
       { what the sources dcc32 is given hold that it cannot take: its first messages }
       FCompiler.Note(Notes);
+      { after the linker, as part of the compile: the program's header as for Windows Vista and later
+        (Project | Options | Linker | Modern program header), or with version 5.1 for one whose Target
+        Windows is Windows XP (Project | Options | Application); Run's TD32 information into D7
+        Studio's Debug folder, not into the program, unless the project asks for it there (Linker |
+        Include TD32 debug info) }
+      if not SyntaxOnly then
+      begin
+        if FTestHostDir <> '' then Exe := TestHostExe(P) else Exe := P.ExeName;
+        Major := 0;
+        Minor := 0;
+        if P.ModernHeader then
+          if P.WindowsXP then
+          begin
+            Major := 5;
+            Minor := 1;
+          end
+          else
+            Major := 6;
+        FCompiler.FinishNextRun(Exe, Major, Minor, ForDebug and (P.OptInt('Linker', 'DebugInfo', 0) = 0));
+      end;
       if EnvOptions.ShowCompilerProgress then
-        { Delphi's "Compiling" dialog; before a run, and after any compile with Auto close on
-          successful compile, it closes by itself when all went well }
-        Result := CompileWithProgress(Self, FCompiler, P.FileName, Dcc, Args,
-          FolderArg(P.Dir), P.SearchPathList, ForDebug or ForRun or EnvOptions.AutoCloseCompilerProgress)
+        { Delphi's "Compiling" dialog; before a run, in a batch of compiles and after any compile
+          with Auto close on successful compile, it closes by itself when all went well }
+        Result := CompileWithProgress(Self, FCompiler, P.FileName, Dcc, Args, FolderArg(P.Dir),
+          P.SearchPathList, ForDebug or ForRun or (FCompileBatch > 0) or EnvOptions.AutoCloseCompilerProgress)
       else
       begin
         Screen.Cursor := crHourGlass;
@@ -14581,18 +14750,8 @@ begin
     if (Reload <> nil) and not DesignHost.EnablePackage(Reload, True, Err) then
       AddMessage(Format('[Error] %s could not be loaded again: %s', [ExtractFileName(Reload.FileName), Err]), nil);
   end;
-  { the program's header as for Windows Vista and later (Project | Options | Linker | Modern
-    program header), or with version 5.1 for one whose Target Windows is Windows XP (Project |
-    Options | Application) - before MoveDebugInfo, which names the debug information after the
-    program's final bytes }
-  if FTestHostDir <> '' then Exe := TestHostExe(P) else Exe := P.ExeName;
-  if Result and not SyntaxOnly and P.ModernHeader then
-    if P.WindowsXP then ModernizeProgramHeader(Exe, 5, 1)
-    else ModernizeProgramHeader(Exe);
-  { Run's TD32 information goes into D7 Studio's Debug folder, not into the program, unless the
-    project asks for it there (Linker | Include TD32 debug info) }
-  if Result and ForDebug and not SyntaxOnly and (P.OptInt('Linker', 'DebugInfo', 0) = 0) then
-    MoveDebugInfo(Exe);
+  { the units are the active build configuration's now }
+  if Result and not SyntaxOnly then BuildConfigBuilt(P);
   if FCompiler.Cancelled then
   begin
     StatusBar.Panels[spMessage].Text := 'Compile cancelled.';
@@ -14624,17 +14783,18 @@ begin
   if Result then
   begin
     if FCompiler.Summary <> '' then
-      StatusBar.Panels[spMessage].Text := Format('Done: %s  (%d hints, %d warnings)', [FCompiler.Summary, FCompiler.Hints, FCompiler.Warnings])
+      StatusBar.Panels[spMessage].Text := Format('Done%s: %s  (%d hints, %d warnings)', [ConfigText, FCompiler.Summary,
+        FCompiler.Hints, FCompiler.Warnings])
     else
-      StatusBar.Panels[spMessage].Text := 'Done.';
-    { hints and warnings: Messages shown, but a view hidden at the edge stays there - an error
-      slides it out }
-    if MessageList.Items.Count > 0 then ShowBottom(BT_MESSAGES, False);
+      StatusBar.Panels[spMessage].Text := 'Done' + ConfigText + '.';
+    { hints and warnings: Messages shown - not for the build configuration's line alone -, but a view hidden
+      at the edge stays there - an error slides it out }
+    if MessageList.Items.Count > QuietLines then ShowBottom(BT_MESSAGES, False);
   end
   else
   begin
-    if FCompiler.Errors = 1 then StatusBar.Panels[spMessage].Text := 'Compile failed: 1 error'
-    else StatusBar.Panels[spMessage].Text := Format('Compile failed: %d errors', [FCompiler.Errors]);
+    if FCompiler.Errors = 1 then StatusBar.Panels[spMessage].Text := 'Compile failed' + ConfigText + ': 1 error'
+    else StatusBar.Panels[spMessage].Text := Format('Compile failed%s: %d errors', [ConfigText, FCompiler.Errors]);
     ShowBottom(BT_MESSAGES);
     if FirstErr >= 0 then
     begin
@@ -17543,7 +17703,7 @@ begin
   if Def <> '' then DprRenameCreateForm(Src, '', FormName, Cls, FormName);
   WriteFileU(Dir + ProjName + '.dpr', Src);
   NewProjectRes(Dir + ProjName + '.dpr');
-  OpenProject(Dir + ProjName + '.dpr', FNewProjectMode);
+  OpenNewProject(Dir + ProjName + '.dpr');
 end;
 
 procedure TAppBuilder.ActNewConsole(Sender: TObject);
@@ -17596,7 +17756,7 @@ begin
   else
     WriteFileU(FileName, 'library ' + ProjName + ';'#13#10#13#10 + DllSource);
   end;
-  OpenProject(FileName, FNewProjectMode);
+  OpenNewProject(FileName);
 end;
 
 procedure TAppBuilder.ActNewUnit(Sender: TObject);
@@ -17802,7 +17962,7 @@ begin
     There.Free;
     Names.Free;
   end;
-  if FileExists(Dir + ExtractFileName(Path) + '.dpr') then OpenProject(Dir + ExtractFileName(Path) + '.dpr', FNewProjectMode);
+  if FileExists(Dir + ExtractFileName(Path) + '.dpr') then OpenNewProject(Dir + ExtractFileName(Path) + '.dpr');
 end;
 
 { the .dfm of a new form, data module or frame: text, or binary when Environment Options |
@@ -21299,8 +21459,175 @@ begin
   else if Sender = ProjectInformationCommand then ShowProjectInfo
   else if Sender = aInstallPackage then InstallPackageProject(FProject)
   else if Sender = aUninstallPackage then UninstallPackageOf(FProject)
+  else if Sender = aBuildAllConfigs then BuildAllConfigsOf(FProject)
+  else if Sender = aBuildConfigManager then ShowBuildConfigs(FProject)
   else if Sender = ProjectOptionsCommand then
     ShowProjectOptions(0);
+end;
+
+{ the lists of a project's build configurations - the Project menu's Build Configuration and the status bar's
+  (P the active project), the Project Manager's (P the project of the node chosen): P's configurations, the
+  active one checked. They share their actions (BuildConfigActions; FBuildConfigFile: P's file, which choosing
+  one acts on): the menu that opens gets the items, the others lose them and are made again when they open }
+procedure TAppBuilder.UpdateBuildConfigItems(Menu: TMenuItem; P: TSdProject);
+var
+  L: TStringList;
+  I: Integer;
+  A: TAction;
+  Active: string;
+begin
+  miBuildConfigs.Clear;
+  FProjView.pmProjConfigs.Clear;
+  StatusConfigMenu.Items.Clear;
+  ClearActions(BuildConfigActions);
+  FBuildConfigFile := '';
+  if P = nil then Exit;
+  FBuildConfigFile := P.FileName;
+  Active := ActiveBuildConfig(P);
+  L := TStringList.Create;
+  try
+    BuildConfigNames(P, L);
+    for I := 0 to L.Count - 1 do
+    begin
+      A := NewAction(BuildConfigActions, UINoAccel(L[I]), L[I], I, BuildConfigExecute);
+      A.Checked := L[I] = Active;
+      A.Enabled := not FCompiler.Running;
+      NewActionItem(Menu, A);
+    end;
+  finally
+    L.Free;
+  end;
+end;
+
+procedure TAppBuilder.BuildConfigExecute(Sender: TObject);
+var
+  S: string;
+begin
+  { a copy of the name: activating makes the Project Manager's tree anew }
+  S := TAction(Sender).Hint;
+  ActivateBuildConfigOf(FGroup.LoadedProjectOf(FBuildConfigFile), S);
+end;
+
+{ the project I of the group: the one loaded, else one read from its file (Temp: the caller frees it) - a
+  project closed in the group (IOTAModule.CloseModule) too; nil when it cannot be read (said) }
+function TAppBuilder.GroupProject(I: Integer; out Temp: Boolean): TSdProject;
+begin
+  Result := FGroup.Project(I);
+  Temp := Result = nil;
+  if Temp then Result := LoadProjectOrSay(FGroup.Projects[I]);
+end;
+
+{ Name becomes the active configuration of P (a project of the group, or a package beside it) - not while
+  a compile reads the options; code insight takes its conditional defines, the Project Manager shows it,
+  the status bar names it }
+procedure TAppBuilder.ActivateBuildConfigOf(P: TSdProject; const Name: string);
+begin
+  if (P = nil) or CompileBusy then Exit;
+  try
+    ActivateBuildConfig(P, Name);
+  except
+    on E: EInOutError do OptionsNotSaved(Self, E);
+  end;
+  BuildConfigChanged;
+  StatusBar.Panels[spMessage].Text := Format('Build configuration of %s: %s', [ExtractFileName(P.FileName),
+    ActiveBuildConfig(P)]);
+end;
+
+{ Project | Configuration Manager and the Project Manager's: the configurations of P; code insight takes
+  the conditional defines of one activated, the Project Manager names it }
+procedure TAppBuilder.ShowBuildConfigs(P: TSdProject);
+var
+  Old: string;
+begin
+  if (P = nil) or CompileBusy then Exit;
+  Old := ActiveBuildConfig(P);
+  BuildConfigsDialog(Self, P);
+  if Old <> ActiveBuildConfig(P) then BuildConfigChanged else RefreshProjectTree;
+end;
+
+{ a project's active build configuration changed: code insight takes its conditional defines and search
+  path (when it is the project code insight works for), the Project Manager names it }
+procedure TAppBuilder.BuildConfigChanged;
+begin
+  ConfigureCodeInsight;
+  RefreshProjectTree;
+end;
+
+{ a project File | New made (New Application, a project of one file, a project template of the
+  repository), opened as FNewProjectMode says; with Environment Options | Preferences | New projects get
+  Debug and Release configurations it gets them }
+procedure TAppBuilder.OpenNewProject(const FileName: string);
+var
+  P: TSdProject;
+begin
+  OpenProject(FileName, FNewProjectMode);
+  P := FGroup.LoadedProjectOf(FileName);
+  if (P = nil) or not EnvOptions.NewProjectConfigs then Exit;
+  try
+    AddDebugAndRelease(P);
+  except
+    on E: EInOutError do OptionsNotSaved(Self, E);
+  end;
+  BuildConfigChanged;
+end;
+
+{ Build All Configurations - of the Project menu (the active project) and of the Project Manager (the
+  project of the node chosen): P built in each of its configurations - the active one last, so that the
+  units are its own afterwards -, the active one active again at the end. It stops at the first build
+  that fails, whose messages stay in Messages }
+function TAppBuilder.BuildAllConfigsOf(P: TSdProject): Boolean;
+var
+  L: TStringList;
+  I: Integer;
+  Active, Failed: string;
+  Batch: Boolean;
+begin
+  Result := False;
+  if (P = nil) or CompileBusy then Exit;
+  Failed := '';
+  Active := ActiveBuildConfig(P);
+  L := TStringList.Create;
+  try
+    BuildConfigNames(P, L);
+    L.Delete(L.IndexOf(Active));
+    L.Add(Active);
+    Batch := BeginCompileBatch(L.Count);
+    try
+      try
+        for I := 0 to L.Count - 1 do
+        begin
+          ActivateBuildConfig(P, L[I]);
+          Result := CompileProject(P, True, False, False, False);
+          if not Result then
+          begin
+            Failed := L[I];
+            Break;
+          end;
+        end;
+      finally
+        EndCompileBatch(Batch);
+        ActivateBuildConfig(P, Active);
+      end;
+    except
+      on E: EInOutError do
+      begin
+        Result := False;
+        OptionsNotSaved(Self, E);
+      end;
+    end;
+    if Result then
+    begin
+      StatusBar.Panels[spMessage].Text := Format('Built %s in %d build configurations.', [ExtractFileName(P.FileName),
+        L.Count]);
+      CompileBatchSucceeded(Batch, 'Build All Configurations', Format('%s was built in each of its %d build configurations ' +
+        'without errors.', [ExtractFileName(P.FileName), L.Count]));
+    end
+    else if Failed <> '' then
+      StatusBar.Panels[spMessage].Text := Format('The build of %s failed in the configuration %s.',
+        [ExtractFileName(P.FileName), Failed]);
+  finally
+    L.Free;
+  end;
 end;
 
 { Project | Options (and Component | Install Packages: its Packages page); without a project
@@ -21844,7 +22171,9 @@ begin
   else if Sender = aBugReport then
     CreateBugReport
   else if Sender = aReleaseNotes then
-    OpenReleaseNotes;
+    OpenReleaseNotes
+  else if Sender = aFeatures then
+    OpenFeatures;
 end;
 
 { Edit | Format Source (Ctrl+D) and Project | Format Project Sources }

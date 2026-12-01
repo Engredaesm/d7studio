@@ -90,6 +90,8 @@ function FileAgeU(const Path: string): Integer;                  // as FileAge, 
   seconds and misses a rewrite within them) and its size; Exists False when it is not there }
 function FileStampU(const Path: string): TSdFileStamp;
 function SameFileStamp(const A, B: TSdFileStamp): Boolean;
+{ the file opened by its Unicode name (CreateFileW, shared for reading and writing); EInOutError when it cannot be }
+function OpenU(const Path: string; Access, Disposition: DWORD): THandle;
 function ReadFileU(const Path: string): string;                  // the bytes of the file
 procedure WriteFileU(const Path, Data: string);
 { a file under another name (not over a file there), a file gone: False - Windows' error in

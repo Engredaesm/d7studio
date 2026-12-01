@@ -222,7 +222,7 @@ The format (`"format": 1`; a list of another format is not read):
 | `open_file` | Shows a file at a line in the code editor | no |
 | `edit_file` | Replaces text that occurs once (or every occurrence) in the editor buffer | yes |
 | `insert_text` | Inserts at a line, at the cursor, or in place of the selection | yes |
-| `create_file` | A new file (system code page, CR LF), opened, optionally added to the project | yes |
+| `create_file` | A new file (system code page, CR LF), opened, optionally added to the project; not a project file (`.dpr`, `.dpk`) or a form (`.dfm`) - those come from `new_project` / `new_module`, which give them their `.res`, options and unit as the IDE does | yes |
 | `save_files` | Saves files with unsaved changes | yes |
 | `compile_project` | Compiles with dcc32, unsaved changes included, into a scratch folder; returns the messages with file and line and lists them in the Messages view (group "AI Harness"). A project file that is not open is compiled from disk | no |
 | `build_project` | Builds an open project with the IDE's own compiler into its own output folder, as Project \| Compile (make) or Project \| Build; when that fails, the messages of the scratch compile | yes |

@@ -3,7 +3,7 @@
   D7Studio.hlp's context number, or 0 with Keyword '-': F1 there is the IDE's own command }
 
 const
-  HelpMapCount = 155;
+  HelpMapCount = 156;
   HelpMap: array[0..HelpMapCount - 1] of THelpMapEntry = (
     (Key: 'TAboutDlg'; Context: 9211082; Keyword: ''),
     (Key: 'TAddCodeTemplateDlg'; Context: 8772405; Keyword: ''),
@@ -27,6 +27,7 @@ const
     (Key: 'TBookmarksView'; Context: 11204345; Keyword: ''),
     (Key: 'TBreakpointsView'; Context: 6687658; Keyword: ''),
     (Key: 'TBrowseSymbolDlg'; Context: 10345090; Keyword: ''),
+    (Key: 'TBuildConfigsDlg'; Context: 12607915; Keyword: ''),
     (Key: 'TChangeParamsDlg'; Context: 7765737; Keyword: ''),
     (Key: 'TCodeExplorerView'; Context: 3154166; Keyword: ''),
     (Key: 'TCodeTemplatesDlg'; Context: 1866369; Keyword: ''),

@@ -42,6 +42,7 @@ unit SdDialogs;
       SdMacroPlayDlg                               Edit | Macros | Play Macro Repeatedly
       SdWindowListDlg, SdDesktopDlg,               View | Window List, Desktops (save, debug, delete)
         SdDesktopDeleteDlg, SdDesktopsDlg          ... and the Desktops button (all in one)
+      SdBuildConfigsDlg                            Project | Configuration Manager
       SdTransferDlg, SdTransEditDlg                Tools | Configure Tools
       SdFindErrorDlg, SdBrowseSymbolDlg            Search | Find Error, Browse Symbol
       SdWatchEditDlg                               Watch Properties (the Watch List's Add / Edit Watch)
@@ -219,6 +220,10 @@ procedure DesktopsDialog(AOwner: TComponent; const Handlers: TDesktopHandlers);
 { what is wrong with a desktop's name ('': nothing): empty, a leading period (D7 Studio's own), a
   character the settings file cannot keep in a key or a section's name }
 function DesktopNameError(const Name: string): string;
+{ Project | Configuration Manager: the build configurations of Project, changed in its .dof at once }
+procedure BuildConfigsDialog(AOwner: TComponent; Project: TSdProject);
+{ a project's options could not be saved (E: why, TSdProject.SaveOptions' EInOutError): an error box on Form }
+procedure OptionsNotSaved(Form: TCustomForm; E: Exception);
 { the question before D7 Studio's default layout replaces the one on screen (True: OK) }
 function ConfirmResetLayout(Wnd: HWND): Boolean;
 procedure ConfigureToolsDialog(AOwner: TComponent);
@@ -377,6 +382,7 @@ uses
   SdFindDlg, SdReplaceDlg, SdFindInFilesDlg, SdListDlg,
   SdInstallCompDlg, SdAboutDlg, SdCompileDlg, SdVarEntryDlg, SdListEditDlg, SdUI,
   SdAlignDlg, SdSizeDlg, SdScaleDlg, SdMacroPlayDlg, SdTabOrderDlg, SdWindowListDlg, SdDesktopDlg, SdDesktopDeleteDlg, SdDesktopsDlg,
+  SdBuildConfigsDlg,
   SdTransferDlg, SdTransEditDlg, SdFindErrorDlg, SdBrowseSymbolDlg, SdNewCompDlg, SdNewItemsDlg, SdNewThreadDlg, SdPrintDlg,
   SdSettings, SdEnvOptions, SdEditorOptions, SdCodeTemplatesDlg,
   SdAddCodeTemplateDlg, SdExceptRangeDlg, SdCustomizeDlg, SdAddModuleDlg, SdAttachDlg,
@@ -465,6 +471,17 @@ end;
 procedure DesktopsDialog(AOwner: TComponent; const Handlers: TDesktopHandlers);
 begin
   TDesktopsDlg.Execute(AOwner, Handlers);
+end;
+
+procedure BuildConfigsDialog(AOwner: TComponent; Project: TSdProject);
+begin
+  TBuildConfigsDlg.Execute(AOwner, Project);
+end;
+
+procedure OptionsNotSaved(Form: TCustomForm; E: Exception);
+begin
+  MessageBox(Form.Handle, PChar('The project''s options cannot be saved: ' + E.Message), PChar(Form.Caption),
+    MB_OK or MB_ICONERROR);
 end;
 
 function ConfirmResetLayout(Wnd: HWND): Boolean;

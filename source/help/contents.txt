@@ -175,6 +175,8 @@
 2 Version Info=prj_versioninfo
 2 Packages=prj_packages
 2 Path list editor=path_list_editor
+2 Build configurations=build_configurations
+2 Configuration Manager dialog box=build_configs_dialog
 2 What the options do to your program
 3 Target Windows=target_windows
 3 DPI awareness=dpi_awareness

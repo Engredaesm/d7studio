@@ -270,7 +270,7 @@ The tool bar is hidden at first: choose *Tool Bar* in the view's menu, or check 
 @see packages_beside_group; package_editor; file_explorer; resources
 @f1 TProjectManagerView
 
-Choose View|Project Manager (Ctrl+Alt+F11) to display the Project Manager. It shows the project group as a tree: the group, its projects, and under each project its units in alphabetical order - a unit with a form has the form's icon -, and for a package the packages it requires in a *Requires* folder. It is a view of the main window. The active project - the one the Project menu, Run and code insight work with - is bold.
+Choose View|Project Manager (Ctrl+Alt+F11) to display the Project Manager. It shows the project group as a tree: the group, its projects, and under each project its units in alphabetical order - a unit with a form has the form's icon -, and for a package the packages it requires in a *Requires* folder. It is a view of the main window. The active project - the one the Project menu, Run and code insight work with - is bold. A project with build configurations of its own shows its active configuration after its name, such as *Project1.exe [Release]*.
 
 - Packages opened beside the group are listed after it, each a node of its own; see [[packages_beside_group]].
 - Resource scripts (`{$R 'x.res' 'x.rc'}`) are listed after the units; a double click opens the script.
@@ -294,11 +294,14 @@ A right click chooses the node under the mouse first.
 | Add New Project... | Adds a new project, from the New Items dialog box. |
 | Add Existing Project... | Adds a project file to the group. |
 | Save Project Group, Save Project Group As... | Save the group's `.bpg` file. |
-| Compile All Projects, Build All Projects | Compile or build every project in the group's order, stopping at the first that fails. |
+| Compile All Projects, Build All Projects | Compile or build every project in the group's order, stopping at the first that fails. When a group of more than one project compiles without errors, a message box says so. |
 | Save | Saves the selected project. |
 | Options... | Opens the Project Options of the selected project. |
+| Build Configuration | Lists the selected project's build configurations, the active one checked; choose one to make it the project's active configuration. See [[build_configurations]]. |
+| Configuration Manager... | Opens the Configuration Manager for the selected project. |
 | Activate | Makes the selected project the active one. |
 | Compile, Build | Compile or build the selected project, active or not. |
+| Build All Configurations | Builds the selected project in each of its build configurations. |
 | View Source | Opens the selected project's source. |
 | Package Editor | Shows the package editor of the selected package again, without activating it. |
 | Remove Project | Takes the selected project out of the group, after asking. |
@@ -557,10 +560,10 @@ The view reads type libraries; it does not edit them. To make a unit of a regist
 @topic project_options
 @title Project|Options
 @keywords Project Options dialog box; Project Options command; Install Packages command; options, project; Default check box (Project Options)
-@see prj_application; prj_compiler; prj_linker; prj_packages; env_options
+@see prj_application; prj_compiler; prj_linker; prj_packages; build_configurations; env_options
 @f1
 
-Choose Project|Options (Shift+Ctrl+F11) to change the options of the active project. The command opens the Options dialog box with one section, Project Options: its pages are in the tree at the left, and the page chosen is shown at the right under its title. The dialog's caption names the program, such as *Project Options for Project1.exe*. Component|Install Packages opens it at the Packages page.
+Choose Project|Options (Shift+Ctrl+F11) to change the options of the active project. The command opens the Options dialog box with one section, Project Options: its pages are in the tree at the left, and the page chosen is shown at the right under its title. The dialog's caption names the program, such as *Project Options for Project1.exe*, and the active build configuration when the project has configurations of its own: the Compiler, Compiler Messages, Linker and Directories/Conditionals pages belong to it ([[build_configurations]]). Component|Install Packages opens it at the Packages page.
 
 The pages are those of Delphi 7, and D7 Studio's own options sit on the page that holds related ones:
 
@@ -940,6 +943,68 @@ Note: Turn the option off for a program that runs code from data memory - its ow
 
 Delphi 7 has no 64-bit compiler, so a Win64 program is built against RAD Studio's units: Delphi 7's unit names are found through its unit scopes, and string is a Unicode string there. The program and its units go to a subfolder `Win64` of the output folders. Run starts a Win64 program without the debugger, which is a 32-bit debugger. Without RAD Studio a Win64 compile fails with a message that says so.
 
+@topic build_configurations
+@title Build configurations
+@keywords build configurations; configurations, build; Debug configuration; Release configuration; Build Configuration command; Build All Configurations command; Project Manager, build configurations; output folders, configurations; status bar, build configuration; New projects get Debug and Release configurations
+@see build_configs_dialog; project_options; prj_compiler; prj_linker; prj_directories; project_manager
+@link build_configs_dialog Configuration Manager
+
+A build configuration is a named set of a project's options: the Compiler, Compiler Messages, Linker and Directories/Conditionals pages of Project Options. A project can have a configuration for debugging and one for a release, say, and you switch between them without changing options by hand. The other pages - Forms, Application, Version Info, Packages - and Run|Parameters are the same in every configuration.
+
+A project has one configuration, *Default*, until you add another in the [[build_configs_dialog]] dialog box.
+
+Each project has configurations of its own, also in a project group, and you change them in the Project Manager. Right-click a project there:
+
+| Command | Description |
+|---|---|
+| Build Configuration | Lists the project's configurations, the active one checked. Choose one to make it the project's active configuration. |
+| Configuration Manager | Opens the Configuration Manager for the project. |
+| Build All Configurations | Builds the project in each of its configurations. |
+
+These act on the project you right-clicked, whether it is the active project or not. Project|Build Configuration, Project|Configuration Manager and Project|Build All Configurations do the same for the active project, and so does the status bar: it shows the active project's configuration, left of the encoding, and a click on it lists the configurations to choose another. The Project Manager shows a project's active configuration after its name, such as *Project1.exe [Release]*, once the project has configurations of its own. Compile All Projects and Build All Projects compile each project in its active configuration.
+
+Project|Options edits the active configuration: its caption names it, such as *Project Options for Project1.exe - Release configuration*.
+
+# Switching configurations
+The active configuration's options are the project's: Delphi 7 reads them from the project's `.dof` file as always, and compiles the project as D7 Studio does. The other configurations are kept in sections of their own in the same file, which Delphi 7 ignores.
+
+Each compile names the configuration: in the status bar (*Compiling Project1.exe (Release)...*, *Done (Release)*) and in the first line of Messages.
+
+The compiler's make compiles only the units whose sources changed, so units compiled under another configuration would be linked as they are. When a configuration has a unit output directory of its own, its units stay apart and a switch needs nothing more. When two configurations share one, the next Compile after a switch compiles every unit again, and Messages says why; the compiles after it are makes again.
+
+# Output folders of their own
+A configuration you add with *Output folders of its own* checked (the default) gets an output directory and a unit output directory of its own: Release under the project's output directory, and its units in Release\dcu - or Release under the unit output directory, when the project has one. Made from a configuration with folders of its own, it takes their place: Final made from Release gets Final and Final\dcu. You can change them on the Directories/Conditionals page like any option of the configuration.
+
+To give every new project Debug and Release configurations, each with folders of its own, check **New projects get Debug and Release configurations** under Compiling and running on the [[env_preferences|Preferences]] page of the Environment Options dialog box.
+
+# Building every configuration
+Build All Configurations builds the project in each of its configurations, the active one last, and makes it active again. It stops at the first build that fails, whose messages stay in Messages; when a project with more than one configuration builds in all of them without errors, a message box says so. Configurations with output folders of their own each keep their program.
+
+@topic build_configs_dialog
+@title Configuration Manager dialog box
+@where Project|Configuration Manager
+@keywords Configuration Manager dialog box; build configurations, adding; build configurations, renaming; build configurations, deleting; Activate (Configuration Manager)
+@see build_configurations; project_options
+@link build_configurations Build configurations
+@f1 TBuildConfigsDlg
+
+Use the Configuration Manager to add, activate, rename and delete the build configurations of a project. To open it for the active project, choose Project|Configuration Manager; for any project of the group, right-click it in the Project Manager and choose Configuration Manager. Its caption names the project.
+
+**Build configurations** lists every configuration of the project. The active one is bold and marked (active), and is chosen when the dialog box opens. The line under the list names the active configuration. The commands beside the list act on the configuration chosen, and every change is saved into the project's `.dof` file at once:
+
+| Button | Description |
+|---|---|
+| Activate | Makes the chosen configuration the active one: its options become the project's. Enter and a double click do the same. The dialog box stays open. Not available for the configuration that is active already. |
+| New | Adds a configuration with the options of the chosen one. Type its name, choose its options - *As they are*, *For debugging* or *For a release* - and whether it gets *Output folders of its own* (checked: see [[build_configurations]]). |
+| Rename | Gives the chosen configuration another name. |
+| Delete | Deletes the chosen configuration, after a question. The active configuration cannot be deleted. |
+| Close | Closes the dialog box. |
+
+*For debugging* turns optimization off and stack frames, debug information, local symbols, definitions-only reference info and assertions on, and defines `DEBUG` (in place of `RELEASE`). *For a release* turns optimization on and stack frames, debug information, local symbols, reference info, assertions, TD32 debug information and Debug DCUs off, and defines `RELEASE` (in place of `DEBUG`). The other options are those of the configuration chosen.
+
+When you delete every configuration but Default, the project is as it was before it had configurations.
+
+When the project's options cannot be saved - its `.dof` file is read-only, say - a message says why. D7 Studio keeps the change and writes it the next time it saves the project's options.
 @topic path_list_editor
 @title Path list editor
 @keywords path list editor; search path, editing; Edit as text (path list); Make Relative command; Make Absolute command; Delete Invalid Paths command
@@ -1006,7 +1071,7 @@ Use the Preferences page of Environment Options to set what the IDE saves for yo
 | Check box | When checked |
 |---|---|
 | Editor files | Before a compile, a build or a run, every file with unsaved changes is saved, so that a program that takes the IDE down does not take your edits with it. |
-| Project desktop | When a project closes, D7 Studio writes its desktop file (`.dsk`) beside it: the open files with their caret positions, the page shown and whether a form showed its code or its design, the active project of the group, the package editors and the resources' pages. Opening the project brings them back. |
+| Project desktop | When a project closes, D7 Studio writes its desktop file (`.dsk`) beside it: the open files with their caret positions, the page shown and whether a form showed its code or its design, the active project of the group, the package editors and the resources' pages. Opening the project brings them back. Without a desktop file, opening a project or a project group shows the active project's main form. |
 
 # Desktop contents
 
@@ -1035,10 +1100,11 @@ What the project desktop holds, when *Project desktop* is checked:
 | Check box | When checked |
 |---|---|
 | Show compiler progress | While a project compiles, the Compiling dialog box shows the project, the file being compiled, the current and total lines and the number of hints, warnings and errors; its Cancel stops the compiler. Unchecked, only the mouse pointer shows that the compiler works. |
-| Auto close on successful compile | The Compiling dialog box closes by itself after a compile without errors. Before a run it always does. |
+| Auto close on successful compile | The Compiling dialog box closes by itself after a compile without errors. Before a run, and in Compile All Projects, Build All Projects and Build All Configurations when they compile more than one project or configuration, it always does. |
 | Warn on package rebuild | Before an installed package that D7 Studio has loaded is compiled, a message asks whether to go on: the package is unloaded for the compile and loaded again afterwards. |
 | Minimize on run | The IDE's window is minimized while your program runs, and comes back when it ends. |
 | Run tests after a save | After a unit of a test project is saved, its tests run in the Test Explorer. |
+| New projects get Debug and Release configurations | A project made with File|New gets the build configurations Debug and Release, each with output folders of its own; Debug is active. See [[build_configurations]]. |
 
 The designers and the Object Inspector stay while a program runs: D7 Studio has no *Hide designers on run*.
 

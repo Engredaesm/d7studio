@@ -11,6 +11,47 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.4.0.0] - 2026-12-01
+
+### Added
+
+- **IDE**: Build configurations. A project keeps named sets of its Compiler, Compiler Messages, Linker and
+  Directories/Conditionals options - for debugging and for a release, say - and switches between them without changing
+  options by hand - each project its own, also in a project group. A project's menu in the Project Manager chooses its
+  configuration (_Build Configuration_), opens its _Configuration Manager_ - which adds them (as they are, for debugging
+  or for a release), activates, renames and deletes them - and builds it in each of them (_Build All Configurations_);
+  the Project Manager shows each project's configuration after its name, and the _Project_ menu has the three commands for
+  the active project, as has the status bar: it shows the active project's configuration, and a click switches it.
+  A new configuration gets output folders of its own by default (_Release_, _Release\dcu_), so each keeps its program
+  and a switch needs no full rebuild; configurations that share a unit output folder compile every unit again after
+  a switch. Compiles name the configuration in the status bar and in Messages; _Build All Configurations_ closes the
+  Compiling dialog after each configuration that builds without errors and says in a message box when all of them did.
+  _Project ▸ Options_ edits the active configuration and names it in its caption; its options stay where Delphi 7
+  reads them, so Delphi 7 builds the project as it is. _Tools ▸ Environment Options ▸ Preferences ▸ New projects get Debug and Release configurations_
+  gives every new project both.
+
+### Changed
+
+- **IDE**: _Compile All Projects_ and _Build All Projects_ of a group of several projects close the Compiling dialog after
+  each project that compiles without errors, so a group compiles without an OK for each project, and say in a message box
+  when all of them compiled; one with errors keeps the dialog open.
+- **IDE**: The Compiling dialog stays open until the program is finished - its modern program header set and, before a
+  debug session, its debug information moved out - and that step now writes only the program's header back instead
+  of the whole file, so it takes less time.
+- **Experts**: The AI assistant no longer writes a project file (.dpr, .dpk) or a form file (.dfm) as plain text: it
+  makes them with the IDE's own wizard, so a new program links its resource file - with the manifest that gives it the
+  Windows look, its icon and its version information - and gets its options as the IDE writes them.
+
+### Fixed
+
+- **IDE**: A right click on a project in the Project Manager, or on an item in a package editor, enables the menu's
+  commands for that item. After another item was chosen first - the project group, say - they kept that item's
+  states and were greyed out.
+- **IDE**: Opening a project group without a desktop file - with _Project desktop_ off in the Autosave options, say -
+  shows the active project's main form, as opening a single project does; no file opened before.
+- **Refactoring**: The questions of Encapsulate Field, Extract Constant and Introduce Variable have their check box clear
+  of the band of the buttons; it touched it.
+
 ## [1.3.0.0] - 2026-12-01
 
 ### Added
@@ -1065,7 +1106,8 @@ The first release.
   its settings. It also installs Microsoft's WinHelp viewer, which shows Delphi 7's help on
   Windows 10 and 11.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.3.0.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.4.0.0...HEAD
+[1.4.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.3.0.0...v1.4.0.0
 [1.3.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.2.1.0...v1.3.0.0
 [1.2.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.2.0.0...v1.2.1.0
 [1.2.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.1.1.0...v1.2.0.0

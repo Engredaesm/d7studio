@@ -77,7 +77,7 @@ While a program is being debugged, and **Rearrange editor local menu on run** is
 
 # The status bar
 
-While the Code editor has the keyboard, the status bar shows the caret's line and column; Modified when the file has unsaved changes (and Recording while a keystroke macro records); Insert or Overwrite (Ins switches them); the count of Error Insight's errors; and the file's encoding.
+While the Code editor has the keyboard, the status bar shows the caret's line and column; Modified when the file has unsaved changes (and Recording while a keystroke macro records); Insert or Overwrite (Ins switches them); the count of Error Insight's errors; the active project's build configuration, when it has configurations of its own (click it to choose another; see [[build_configurations]]); and the file's encoding.
 
 # Features
 

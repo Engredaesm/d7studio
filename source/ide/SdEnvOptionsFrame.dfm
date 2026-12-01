@@ -52,7 +52,7 @@ object EnvOptionsFrame: TEnvOptionsFrame
       end
       object Repository: TGroupBox
         Left = 9
-        Top = 332
+        Top = 350
         Width = 620
         Height = 54
         Caption = ' Shared repository '
@@ -84,7 +84,7 @@ object EnvOptionsFrame: TEnvOptionsFrame
       end
       object gbUpdates: TGroupBox
         Left = 9
-        Top = 256
+        Top = 260
         Width = 220
         Height = 70
         Caption = ' Updates '
@@ -110,7 +110,7 @@ object EnvOptionsFrame: TEnvOptionsFrame
       end
       object DockingBox: TGroupBox
         Left = 9
-        Top = 169
+        Top = 173
         Width = 220
         Height = 81
         Caption = ' Docking '
@@ -148,7 +148,7 @@ object EnvOptionsFrame: TEnvOptionsFrame
         Left = 243
         Top = 9
         Width = 386
-        Height = 136
+        Height = 158
         Caption = ' Compiling and running '
         TabOrder = 4
         object cbShowProgress: TCheckBox
@@ -197,10 +197,20 @@ object EnvOptionsFrame: TEnvOptionsFrame
           Caption = 'Run t&ests after a save'
           TabOrder = 4
         end
+        object cbNewProjectConfigs: TCheckBox
+          Left = 9
+          Top = 128
+          Width = 368
+          Height = 22
+          Hint = 'A project File | New makes gets the build configurations Debug and Release, each with output folders of its own'
+          TabStop = False
+          Caption = 'New &projects get Debug and Release configurations'
+          TabOrder = 5
+        end
       end
       object gbUserInterface: TGroupBox
         Left = 243
-        Top = 155
+        Top = 173
         Width = 386
         Height = 171
         Caption = ' User interface '

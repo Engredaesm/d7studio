@@ -21,11 +21,11 @@ object AttachDlg: TAttachDlg
   Position = poOwnerFormCenter
   OnCreate = FormCreate
   OnDestroy = FormDestroy
-  PixelsPerInch = 96
-  TextHeight = 15
   DesignSize = (
     700
     470)
+  PixelsPerInch = 96
+  TextHeight = 15
   object xLabel1: TLabel
     Left = 12
     Top = 15
@@ -46,7 +46,7 @@ object AttachDlg: TAttachDlg
   object xLabel3: TLabel
     Left = 12
     Top = 72
-    Width = 30
+    Width = 29
     Height = 15
     Caption = 'F&ilter:'
     FocusControl = FilterEdit
@@ -66,7 +66,7 @@ object AttachDlg: TAttachDlg
   end
   object FindButton: TButton
     Left = 600
-    Top = 12
+    Top = 11
     Width = 88
     Height = 26
     Action = aFind
@@ -127,37 +127,6 @@ object AttachDlg: TAttachDlg
     TabOrder = 4
     OnClick = cbShowSystemProcsClick
   end
-  object Actions: TActionList
-    Left = 24
-    Top = 132
-    object aRefresh: TAction
-      Caption = 'Re&fresh'
-      OnExecute = aRefreshExecute
-    end
-    object aAttach: TAction
-      Caption = '&Attach'
-      OnExecute = aAttachExecute
-      OnUpdate = aAttachUpdate
-    end
-    object aFind: TAction
-      Caption = 'Fi&nd...'
-      Hint = 'Finds the computers of the network that run D7 Studio Remote Debugger'
-      OnExecute = aFindExecute
-    end
-    object aHelp: TAction
-      Caption = '&Help'
-      OnExecute = aHelpExecute
-    end
-  end
-  object ProcessIcons: TImageList
-    Left = 64
-    Top = 132
-  end
-  object FindMenu: TPopupMenu
-    AutoHotkeys = maManual
-    Left = 104
-    Top = 132
-  end
   object pnlFooter: TPanel
     Left = 0
     Top = 419
@@ -165,7 +134,6 @@ object AttachDlg: TAttachDlg
     Height = 51
     Anchors = [akLeft, akRight, akBottom]
     BevelOuter = bvNone
-    Color = clBtnFace
     ParentBackground = False
     TabOrder = 5
     DesignSize = (
@@ -218,5 +186,38 @@ object AttachDlg: TAttachDlg
       Anchors = [akTop, akRight]
       TabOrder = 3
     end
+  end
+  object Actions: TActionList
+    Left = 24
+    Top = 132
+    object aRefresh: TAction
+      Caption = 'Re&fresh'
+      OnExecute = aRefreshExecute
+    end
+    object aAttach: TAction
+      Caption = '&Attach'
+      OnExecute = aAttachExecute
+      OnUpdate = aAttachUpdate
+    end
+    object aFind: TAction
+      Caption = 'Fi&nd...'
+      Hint = 
+        'Finds the computers of the network that run D7 Studio Remote Deb' +
+        'ugger'
+      OnExecute = aFindExecute
+    end
+    object aHelp: TAction
+      Caption = '&Help'
+      OnExecute = aHelpExecute
+    end
+  end
+  object ProcessIcons: TImageList
+    Left = 64
+    Top = 132
+  end
+  object FindMenu: TPopupMenu
+    AutoHotkeys = maManual
+    Left = 104
+    Top = 132
   end
 end
