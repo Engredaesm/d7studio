@@ -26,7 +26,7 @@ unit SdFileExplorer;
   Active File and Follow the Editor (the active file chosen in the tree as the file area changes).
   What reaches beyond the view the IDE does (TFileExplorerHost). A view made once (TSdView), docked by
   the IDE: its tool bar goes to its panel of the dock (TSdDockPanel.ToolBar), the dock's commands to the end
-  of its menu (TMainForm.AddDockItems); its settings in [File Explorer]. }
+  of its menu (TAppBuilder.AddDockItems); its settings in [File Explorer]. }
 
 interface
 

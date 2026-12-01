@@ -314,7 +314,7 @@ begin
   if GetCurrentDirectoryW(MAX_PATH, Dir) > 0 then StartFolder := Dir;
 end;
 
-{ D7 Studio started again (TMainForm.RestartWanted: a new UI font): its EXE without arguments, in
+{ D7 Studio started again (TAppBuilder.RestartWanted: a new UI font): its EXE without arguments, in
   the environment and folder it was started with (KeepStartState), so it opens the last project as
   every start does. The settings are saved and the experts shut down; this process ends right
   after, also when the new one could not be started (said in a message box) }
@@ -408,7 +408,7 @@ begin
     TSplashForm.Start;
     DesignHost.LoadInstalledPackages;
     TSplashForm.Status('Creating the main window...');
-    Application.CreateForm(TMainForm, MainForm);
+    Application.CreateForm(TAppBuilder, MainForm);
     { Delphi's edit window as experts find it past the Open Tools API, before the first expert is
       loaded (SdOtaEditWindow): the editor's menus move to it }
     CreateEditWindow(MainForm, MainForm.EditorLocalMenu, MainForm.BackMenu, MainForm.ForwardMenu,
@@ -429,7 +429,7 @@ begin
       as in Delphi's start (SdOtaDesktop) }
     DeskMainFormCreated(MainForm);
     { the window first: opening a project may ask questions; it appears laid out and painted,
-      in the state it was closed in (maximized: TMainForm.ApplyStartState) }
+      in the state it was closed in (maximized: TAppBuilder.ApplyStartState) }
     MainForm.ApplyStartState;
     UIShowPainted(MainForm);
     TSplashForm.Finish;

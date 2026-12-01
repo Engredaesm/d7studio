@@ -747,6 +747,7 @@ type
     function CallCode(Addr: Cardinal; const Regs, Stack: array of Cardinal; out EAX, EDX: Cardinal;
       out ST0: Extended; out Error: string): Boolean; override;
     function FindCode(const ClassName, Routine: string; out ExportName: string): Cardinal; override;
+    function HandleFile(Handle: Cardinal; out Path: string; out Size, Position: Int64): Boolean; override;
   end;
 
 var
@@ -976,6 +977,41 @@ end;
 function TEngineHost.FindCode(const ClassName, Routine: string; out ExportName: string): Cardinal;
 begin
   Result := FDbg.FindCode(ClassName, Routine, ExportName);
+end;
+
+{ the program's handle duplicated into the debugger: the same file object, so its position is the program's
+  (read with SetFilePointer, not moved) }
+function TEngineHost.HandleFile(Handle: Cardinal; out Path: string; out Size, Position: Int64): Boolean;
+var
+  H: THandle;
+  Buf: array[0..1023] of WideChar;
+  N: DWORD;
+  Hi: Longint;
+  Lo: DWORD;
+begin
+  Path := '';
+  Size := 0;
+  Position := 0;
+  Result := False;
+  if (Handle = 0) or (Handle = INVALID_HANDLE_VALUE) or (FDbg.FProcessHandle = 0) or
+    not DuplicateHandle(FDbg.FProcessHandle, Handle, GetCurrentProcess, @H, 0, False, DUPLICATE_SAME_ACCESS) then
+    Exit;
+  try
+    if GetFileType(H) <> FILE_TYPE_DISK then Exit;
+    N := GetFinalPathNameByHandleW(H, Buf, Length(Buf), 0);
+    if (N = 0) or (N >= DWORD(Length(Buf))) or not GetFileSizeEx(H, Size) then Exit;
+    Hi := 0;
+    Lo := SetFilePointer(H, 0, @Hi, FILE_CURRENT);
+    if (Lo = $FFFFFFFF) and (GetLastError <> NO_ERROR) then Exit;    // INVALID_SET_FILE_POINTER
+    Position := Int64(Hi) shl 32 or Lo;
+    Path := WideToAnsi(PWideChar(@Buf));
+    { the path in the "\\?\" form Windows gives: as the user writes it }
+    if Copy(Path, 1, 8) = '\\?\UNC\' then Path := '\\' + Copy(Path, 9, MaxInt)
+    else if Copy(Path, 1, 4) = '\\?\' then Path := Copy(Path, 5, MaxInt);
+    Result := True;
+  finally
+    CloseHandle(H);
+  end;
 end;
 
 function TEngineHost.AddrToSymbol(Addr: Cardinal): string;

@@ -128,7 +128,7 @@ type
 
   { The file tabs: Windows' tab control measures, scrolls and hit-tests the tabs and keeps their
     titles (also names outside the code page: SetTabTextW); it is the row of tabs only (the pages
-    lie below it, beside it Back and Forward: TMainForm's FTabRow), painted over with the tabs as
+    lie below it, beside it Back and Forward: TAppBuilder's FTabRow), painted over with the tabs as
     UIDrawTab's. A click on a tab's close box calls OnClose instead of choosing the tab. A tab
     pressed (and so chosen) and dragged along the row changes places with a neighbour the moment
     the pointer reaches it, in the direction the pointer moves (TabReorderStep, as the dock's tabs;

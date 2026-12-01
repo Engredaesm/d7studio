@@ -17,7 +17,7 @@ unit SdMacrosView;
   the list (F2), Delete (Del), Move Up and Move Down change the library, Import and Export read and
   write macro files (*.d7macros; files dropped on the list are imported); OnChange then lets the
   IDE keep the library. A view made once (TSdView), docked by the IDE: its tool bar goes to its panel
-  of the dock (TSdDockPanel.ToolBar), the dock's commands to the end of its menu (TMainForm.AddDockItems). }
+  of the dock (TSdDockPanel.ToolBar), the dock's commands to the end of its menu (TAppBuilder.AddDockItems). }
 
 interface
 

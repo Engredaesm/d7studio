@@ -11,7 +11,7 @@ unit SdInstallCompDlg;
 
 { D7 Studio - Component | Install Component: Delphi 7's dialog. A unit goes into an existing
   package or into a new one; the caller adds it to the package's contains clause, then builds
-  and installs the package (TMainForm.ActInstallComponent). }
+  and installs the package (TAppBuilder.ActInstallComponent). }
 
 interface
 

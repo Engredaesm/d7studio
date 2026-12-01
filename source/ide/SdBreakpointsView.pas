@@ -14,8 +14,8 @@ unit SdBreakpointsView;
   its OnChange and OnKeyDown), Delphi's two local menus - a breakpoint's on an item, the list's
   elsewhere - and the actions only those menus have. A view made once (TSdView: its list, menus and
   actions in the .dfm), docked by the IDE. The menus' Add items (Run | Add Breakpoint) and the dock's
-  commands at their end are the IDE's actions, given to them in code (TMainForm.CreatePanes,
-  AddDockItems). The list gets the fixed-size font from the IDE (TMainForm.ApplyFixedFont). }
+  commands at their end are the IDE's actions, given to them in code (TAppBuilder.CreatePanes,
+  AddDockItems). The list gets the fixed-size font from the IDE (TAppBuilder.ApplyFixedFont). }
 
 interface
 

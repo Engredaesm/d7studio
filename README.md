@@ -35,7 +35,8 @@ It needs:
 
 A newer setup updates an installed D7 Studio in place and keeps its settings; D7 Studio finds a
 newer release itself (*Help | Check for Updates*, and once a day at start-up), downloads its setup,
-checks its SHA-256 and starts it, and shows the release notes at the new version's first start. Uninstalling D7 Studio gives Delphi 7 its own files back.
+checks its SHA-256 and starts it, and shows the release notes at the new version's first start (and
+from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own files back.
 
 ## What you get
 
@@ -44,7 +45,7 @@ checks its SHA-256 and starts it, and shows the release notes at the new version
   File Explorer of the project's folders; IDE Insight (Ctrl+.), which finds any command, file,
   option page, component or desktop by name; a Markdown preview; a
   Scintilla code editor with code insight (completion that adds the unit to the uses clause), names coloured by kind, Error Insight with code inspections, quick fixes and unused code faded, Code Lens reference counts, a call hierarchy, a type hierarchy with override markers in the gutter, Go to Symbol, Peek Definition, parameter names inside the line, a minimap, sticky scroll, a bookmarks view,
-  refactorings (Rename, Extract Method, Change Parameters ...), code metrics, a unit dependency graph with its circular references and a source formatter; a sampling profiler with a call tree, a flame graph and the hot lines marked in the editor; a Test Explorer that runs the DUnit tests of your projects, debugs them and shows their code coverage beside the code; the debugger, with the values of a stop at the lines' ends, visualizers for dates, colours, string lists, Variants and sets, and the program's memory leaks in a view, with the stacks that allocated them; light and dark themes. It loads Delphi 7's experts and design packages.
+  refactorings (Rename, Extract Method, Change Parameters ...), code metrics, a unit dependency graph with its circular references and a source formatter; a sampling profiler with a call tree, a flame graph and the hot lines marked in the editor; a Test Explorer that runs the DUnit tests of your projects, debugs them and shows their code coverage beside the code; the debugger, with the values of a stop at the lines' ends, visualizers for dates, colours, string lists, Variants, sets, lists and collections, streams and files, components and controls, event handlers, exceptions, interfaces, fonts and pictures, threads, window handles and messages, tree and list items, registry keys and ini files, byte arrays, datasets, rectangles, GUIDs and HRESULTs, and the program's memory leaks in a view, with the stacks that allocated them; light and dark themes. It loads Delphi 7's experts and design packages.
 - **Help in Delphi 7's style**: a WinHelp file about the whole IDE, with F1 in every dialog, Options page and
   view; Delphi 7's own help stays for the language.
 - **Two experts of its own**: an AI assistant and Git, as docked views of the IDE.

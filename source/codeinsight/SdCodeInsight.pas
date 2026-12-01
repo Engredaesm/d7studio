@@ -390,9 +390,11 @@ type
       'string', 'TForm1' ...); '' unknown }
     function ExprTypeName(const FileName, Source: string; A, B: Integer): string;
     { the types of Exprs - expressions as if written at the 0-based offset Pos of a file's text -
-      as ExprTypeName names them, into Types in their order ('' unknown); the text with them is
-      parsed once (the debugger's visualizers: the declared types at the line stopped on) }
-    procedure ExprTypeNames(const FileName, Source: string; Pos: Integer; Exprs, Types: TStrings);
+      as ExprTypeName names them, into Types in their order ('' unknown); a type that is one of Bases
+      through its aliases (type TMyDate = TDateTime) as that one; the text with them is parsed once
+      (the debugger's visualizers: the declared types at the line stopped on) }
+    procedure ExprTypeNames(const FileName, Source: string; Pos: Integer; Exprs, Types: TStrings;
+      const Bases: array of string);
     { the units on the search path (and beside FromFile) whose interface declares Name: 'Unit=kind'
       (kind: 'type', 'routine', 'variable', 'constant'), sorted }
     procedure UnitsDeclaring(const Name, FromFile: string; Units: TStrings);
@@ -6003,11 +6005,56 @@ begin
   end;
 end;
 
-procedure TCodeInsight.ExprTypeNames(const FileName, Source: string; Pos: Integer; Exprs, Types: TStrings);
+{ the type the alias D names (type TMyDate = TDateTime: TDateTime's symbol), looked up where D is written;
+  nil: D is no alias, or names nothing known }
+function AliasTarget(Eng: TCIEngine; D: TTypeDesc): TSymbol;
+begin
+  Result := nil;
+  if (D = nil) or (D.Kind <> tyAlias) then Exit;
+  Result := Eng.FindQualified(D.RefName, D.UnitInfo, D.InImpl, D.OwnerRoutine);
+  if (Result <> nil) and ((Result.Kind <> skType) or (Result.TypeDesc = nil) or (Result.TypeDesc = D)) then
+    Result := nil;
+end;
+
+{ the index of Name in Names (letter case aside); -1: none }
+function IndexOfName(const Name: string; const Names: array of string): Integer;
+begin
+  for Result := Low(Names) to High(Names) do
+    if SameText(Name, Names[Result]) then Exit;
+  Result := -1;
+end;
+
+{ the first of Bases that the type named TypeText is, or names through its aliases, in the context Ctx;
+  '' none }
+function AliasBase(Eng: TCIEngine; Ctx: TCIContext; const TypeText: string; const Bases: array of string): string;
 var
-  Added: string;
+  S: TSymbol;
+  Depth, K: Integer;
+begin
+  Result := '';
+  S := Eng.FindQualified(Trim(TypeText), Ctx.U, Ctx.InImpl, Ctx.Routine);
+  Depth := 0;
+  while (S <> nil) and (Depth < 40) do
+  begin
+    Inc(Depth);
+    K := IndexOfName(S.Name, Bases);
+    if K >= 0 then
+    begin
+      Result := Bases[K];
+      Exit;
+    end;
+    if S.Kind <> skType then Exit;
+    S := AliasTarget(Eng, S.TypeDesc);
+  end;
+end;
+
+procedure TCodeInsight.ExprTypeNames(const FileName, Source: string; Pos: Integer; Exprs, Types: TStrings;
+  const Bases: array of string);
+var
+  Added, T, B: string;
   Starts: array of Integer;
   I: Integer;
+  Ctx: TCIContext;
 begin
   Types.Clear;
   if Exprs.Count = 0 then Exit;
@@ -6023,7 +6070,24 @@ begin
   EnterCriticalSection(FLock);
   try
     for I := 0 to Exprs.Count - 1 do
-      Types.Add(RangeTypeName(FileName, Added, Starts[I], Starts[I] + Length(Exprs[I])));
+    begin
+      T := RangeTypeName(FileName, Added, Starts[I], Starts[I] + Length(Exprs[I]));
+      { an alias is looked up only for a name that is none of the bases itself }
+      if (T <> '') and (Length(Bases) > 0) and (IndexOfName(T, Bases) < 0) then
+      try
+        Ctx := NewContext(FEng, FileName, Added, Starts[I]);
+        if Ctx <> nil then
+        try
+          B := AliasBase(FEng, Ctx, T, Bases);
+          if B <> '' then T := B;
+        finally
+          Ctx.Free;
+        end;
+      except
+        NoteExc;
+      end;
+      Types.Add(T);
+    end;
   finally
     LeaveCriticalSection(FLock);
   end;
@@ -6667,8 +6731,8 @@ begin
             else Result := tcOrdinal;
             Exit;
           end;
-          S := Eng.FindQualified(D.RefName, D.UnitInfo, D.InImpl, D.OwnerRoutine);
-          if (S = nil) or (S.Kind <> skType) or (S.TypeDesc = nil) or (S.TypeDesc = D) then Exit;
+          S := AliasTarget(Eng, D);
+          if S = nil then Exit;
           D := S.TypeDesc;
         end;
       tyClass, tyClassRef: Result := tcClass;

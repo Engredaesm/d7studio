@@ -72,6 +72,12 @@ type
     Group: Integer;                    // editor group of everything it registered
     Error: string;
     Deferred: Boolean;                 // an IDE expert waiting for the main window (LoadDeferredPackages)
+    { the components it registered as TDesignHost.PackageComponents last listed them, for the
+      host's palette version and the module they were listed for }
+    Components: TStringList;
+    ComponentsVersion: Integer;
+    ComponentsModule: HMODULE;
+    destructor Destroy; override;
   end;
 
   THostLogEvent = procedure(const Text: string) of object;
@@ -84,6 +90,7 @@ type
     FPages: TList;
     FTemplates: TList;               // the component templates' items (not in FItems)
     FItems: TStringList;
+    FPaletteVersion: Integer;          // raised whenever FItems or an item's page or module changes
     FPackages: TList;
     FRemovedPackages: TStringList;     // files taken out of the list since it was saved (SavePackageList)
     FBitmaps: TStringList;
@@ -144,6 +151,11 @@ type
     function PackageInUse(E: TPackageEntry): string;
     { the components a loaded package registered: "TClass=Page", the objects their classes }
     procedure GetPackageComponents(E: TPackageEntry; List: TStrings);
+    { the same list, the package's own: made again only after the palette changed, so that asking
+      for one component after another costs no scan of the palette each time (the Open Tools API's
+      GetComponentCount / GetComponentName, which experts call for every installed component);
+      valid until the palette changes next }
+    function PackageComponents(E: TPackageEntry): TStrings;
     { Environment Options | Palette, kept as Delphi keeps it: "<page>=TClass;TClass;..." per page
       in palette order (the Frames tool as Frames: TPaletteItem.LayoutName), "<page>.Hidden=..."
       for components taken off it ([Palette] of the
@@ -565,6 +577,14 @@ begin
   inherited;
 end;
 
+{ TPackageEntry }
+
+destructor TPackageEntry.Destroy;
+begin
+  Components.Free;
+  inherited;
+end;
+
 { TDesignHost }
 
 constructor TDesignHost.Create;
@@ -807,6 +827,7 @@ var
   P: TPalettePage;
 begin
   P := NeedPage(Page);
+  Inc(FPaletteVersion);
   for I := Low(Classes) to High(Classes) do
   begin
     if Classes[I] = nil then Continue;
@@ -1160,6 +1181,7 @@ var
   end;
 
 begin
+  Inc(FPaletteVersion);
   Order := TList.Create;
   try
     { every component back to its registered page, shown }
@@ -1538,18 +1560,32 @@ begin
 end;
 
 procedure TDesignHost.GetPackageComponents(E: TPackageEntry; List: TStrings);
+begin
+  List.Assign(PackageComponents(E));
+end;
+
+function TDesignHost.PackageComponents(E: TPackageEntry): TStrings;
 var
   I: Integer;
   Item: TPaletteItem;
 begin
-  List.Clear;
-  if not E.Loaded then Exit;
-  for I := 0 to FItems.Count - 1 do
+  if E.Components = nil then E.Components := TStringList.Create
+  else if E.Loaded and (E.ComponentsVersion = FPaletteVersion) and (E.ComponentsModule = E.Module) then
   begin
-    Item := TPaletteItem(FItems.Objects[I]);
-    if Item.Module = E.Module then
-      List.AddObject(Item.ComponentClass.ClassName + '=' + Item.Page, TObject(Item.ComponentClass));
+    Result := E.Components;
+    Exit;
   end;
+  E.Components.Clear;
+  if E.Loaded then
+    for I := 0 to FItems.Count - 1 do
+    begin
+      Item := TPaletteItem(FItems.Objects[I]);
+      if Item.Module = E.Module then
+        E.Components.AddObject(Item.ComponentClass.ClassName + '=' + Item.Page, TObject(Item.ComponentClass));
+    end;
+  E.ComponentsVersion := FPaletteVersion;
+  E.ComponentsModule := E.Module;
+  Result := E.Components;
 end;
 
 function TDesignHost.InstallReport(E: TPackageEntry): string;
@@ -1652,6 +1688,7 @@ begin
     RemovePaletteItem(Item);
   end;
   { palette }
+  Inc(FPaletteVersion);
   for I := FItems.Count - 1 downto 0 do
   begin
     Item := TPaletteItem(FItems.Objects[I]);
@@ -1979,6 +2016,7 @@ begin
   Item.RegPage := Item.Page;
   Item.Bitmap := LoadDelphiFramesBitmap;
   if Item.Bitmap = nil then Item.Bitmap := IconTile(iiFrameTool, 24, clWindow);
+  Inc(FPaletteVersion);
   FItems.AddObject(FramesToolName, Item);
   NeedPage(Item.Page).Items.Insert(0, Item);
 end;

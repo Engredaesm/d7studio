@@ -16,9 +16,9 @@ unit SdProjectManager;
   nodes. A view made once (TSdView: its tool bar, tree, menu and actions in the .dfm), docked by
   the IDE. The menu's
   group commands are the main form's actions: the IDE sets them when it makes the view
-  (TMainForm.CreatePanes), as a link to another module in the .dfm ("AppBuilder.ProjectBuildAll
+  (TAppBuilder.CreatePanes), as a link to another module in the .dfm ("AppBuilder.ProjectBuildAll
   Command") is bound by a designer to the running IDE's own main form, also named AppBuilder; the
-  dock's commands at the menu's end are the IDE's too (TMainForm.AddDockItems). The commands of
+  dock's commands at the menu's end are the IDE's too (TAppBuilder.AddDockItems). The commands of
   the view's own actions are carried out by the IDE (OnCommand). }
 
 interface

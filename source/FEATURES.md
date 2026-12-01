@@ -583,9 +583,28 @@ Delphi 7 has none of them.
   `$00FF8000`) with a swatch of the colour, a `TStringList` as `TStringList(3) ('alpha', 'beta', 'gamma')` - opened,
   its lines before its fields; another `TStrings` where function calls are allowed -, a Variant with its type
   (`'text' (varString)`, a date as a date, a variant array's element type and bounds), and a set opens into its
-  members, an enumeration's every value with True or False as the Object Inspector shows it. _Tools ▸ Debugger
-  Options ▸ Visualizers_ turns each on or off, Watch Properties' _Use visualizer_ one watch. Delphi 7 shows the
-  number, the class and address, the bare value.
+  members, an enumeration's every value with True or False as the Object Inspector shows it. A component shows its
+  name (`Button1: TButton`), a control its text, place and size too (`Button1: TButton 'OK' (10, 20, 75 x 25)`), a
+  menu item its caption, an exception its class and message (`EConvertError('...')`); an event its object's method
+  (`Form1.Button1Click`); a `TList`, `TObjectList`, `TCollection` or `TInterfaceList` its number of items and its first
+  items - opened, its items before its fields -, a `TBits` its set bits (`TBits(16) [1, 3, 8]`), a string list's line
+  the object it holds; a tree node its text and data (`TTreeNode('Root', Data $00000007)`), a list item its caption,
+  data and sub-items; a memory or string stream its size and position, a file stream its file too (another stream
+  where function calls are allowed); an interface the object behind it (`IShape -> TSquare($...)`), into whose fields
+  it opens; a `TFont` its name, size, style and colour with a swatch (`TFont(Tahoma, 9 pt, [fsBold], clRed)`), a `TPen`
+  and a `TBrush` theirs, a bitmap its size and bits (`TBitmap(32 x 16, 24 bits)`), an icon and a picture theirs; a
+  `TThread` its ID and state; an `HWND` its window's class and text (`$0001A2B3 (Button 'OK')`); a `TMessage`, `TMsg`
+  or `TWM...` record its message (`WM_LBUTTONDOWN (X 20, Y 16, MK_LBUTTON)`, the VCL's `CM_` / `CN_` and registered
+  messages by name); a `TRegistry` its key (`TRegistry(HKEY_CURRENT_USER\Software\MyApp)`), an ini file its name, a
+  `TMemIniFile` its sections; an array of `Byte` hexadecimal and text (`48 65 6C 6C 6F 00 |Hello.|`); a variant array
+  opens into its elements, one of more dimensions into its slices; a `TRect` its corners and size (`(10, 20)-(110, 70)
+  100 x 50`), a `TPoint` and a `TSize` their values; a `TGUID` its text with the name of the interface or class the
+  registry has for it; an `HRESULT` its name and Windows' message (`E_NOINTERFACE ($80004002): No such interface
+  supported`); a `TFileTime` its local time and UTC, a `TSystemTime` its date and time, an alias of `TDateTime`
+  (`TMyDate = TDateTime`) a date. Where function calls are allowed a dataset shows its record (`TClientDataSet(record
+  1 of 2)`) and opens into its fields, a field its value (`CustomerName = 'Smith'`). Expressions take `as` - `(Shape
+  as TSquare).FSide` reads the object behind an interface - and index a variant array (`V[2]`, `V[1, 2]`). _Tools ▸ Debugger Options ▸ Visualizers_ turns each on or off, Watch Properties' _Use visualizer_
+  one watch. Delphi 7 shows the number, the class and address, the bare value.
 - **Local Variables** opens objects and records as a tree, and the debug views keep what you opened
   and selected from one stop to the next.
 - **Copy from the CPU view**: its menu copies the selected lines, a number of lines from the selected one -
@@ -619,7 +638,7 @@ Delphi 7 has none of them.
   shows what's new: the release notes of every version since yours; _Update_ downloads the setup, checks its SHA-256, closes D7 Studio and
   starts the setup, which updates D7 Studio in place with its settings kept. At the first start of the new
   version the release notes open in a tab at what changed (_Show release notes after an update_, on the same
-  page).
+  page); _Help ▸ Release Notes_ opens them there at any time.
 - **Its own help, in the style of Delphi 7's**: _Help ▸ D7 Studio Help_ opens a WinHelp file about the whole IDE, and F1
   in every dialog, Options page and view opens its topic. Delphi 7's own help stays for the language: the Help menu
   opens its language reference, compiler messages and directives, VCL and object references and developer's guides,

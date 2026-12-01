@@ -15,7 +15,7 @@ unit SdNavHistory;
   adds where it came from - unless the list ends with that place - and where it went, which is
   then the one shown. Back and Forward show the place before and after it; their drop-down menus
   list the places before it (the nearest first) and after it. D7 Studio records more jumps than
-  Delphi's code browsing (TMainForm.NavMark) and keeps the last MaxPlaces places. }
+  Delphi's code browsing (TAppBuilder.NavMark) and keeps the last MaxPlaces places. }
 
 interface
 

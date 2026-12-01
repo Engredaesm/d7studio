@@ -120,6 +120,7 @@ D7 Studio's help is the file `D7Studio.hlp`, which Setup puts in Delphi 7's Help
 | Windows SDK | Opens Microsoft's Win32 Programmer's Reference, when Delphi 7 installed it. |
 | Check for Updates | Looks for a newer release of D7 Studio. See [[updates]]. |
 | Create Bug Report | Writes a report of the errors D7 Studio logged. See [[bug_report]]. |
+| Release Notes | Opens the release notes of D7 Studio on their Preview tab, at the heading of the version you have. See [[updates]]. |
 | About | Shows the version of D7 Studio, of Windows and of Delphi 7, and the licenses. See [[about_box]]. |
 
 This help describes the IDE. The commands between D7 Studio Help and Windows SDK open the reference files Delphi 7 installed in its Help folder, about the language, the compiler and the libraries your programs use.
@@ -193,7 +194,7 @@ It refuses, with Delphi 7 unchanged, while a program runs from Delphi 7's `Bin` 
 
 @topic updates
 @title Updating D7 Studio
-@keywords updates; Check for Updates command; D7 Studio, updating; release notes
+@keywords updates; Check for Updates command; D7 Studio, updating; release notes; Release Notes command
 @see setup; update_dialog
 @link env_preferences Preferences page
 
@@ -209,7 +210,7 @@ To update D7 Studio:
 3. Setup updates D7 Studio in place and keeps its settings. Its last page offers to start D7 Studio again.
 
 # The release notes after an update
-At the first start of a newer version, and at the first start of a new installation, D7 Studio opens its release notes in the file area, on their Preview tab, at the version's heading. Turn this off with **Show release notes after an update** on the Preferences page.
+At the first start of a newer version, and at the first start of a new installation, D7 Studio opens its release notes in the file area, on their Preview tab, at the version's heading. Turn this off with **Show release notes after an update** on the Preferences page. Choose Help|Release Notes to open them at any time.
 
 Note: The setup is not code-signed. The SHA-256 check shows that the download is whole and comes from the same release.
 
@@ -306,7 +307,7 @@ Either way the report goes to `import.log` beside `D7Studio.ini`. D7 Studio uses
 @title Main window
 @keywords main window; IDE, main window; tool bar; status bar; Tabs menu
 @see docking; file_area; desktops; customize_toolbars; page_bar_zoom
-@f1 TMainForm
+@f1 TAppBuilder
 
 D7 Studio has one main window. The code editor and the form designer are pages of its [[file_area|file area]], and every tool view - the Object Inspector, the Code Explorer, the Project Manager, Messages, the debugger's views and the views of experts - docks around it (see [[docking]]). There is no component palette: the [[components_view|Components view]] takes its place.
 

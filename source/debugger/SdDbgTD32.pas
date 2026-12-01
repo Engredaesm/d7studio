@@ -504,9 +504,9 @@ var
 begin
   Result := S;
   if Result = '' then Exit;
-  // C++ style decoration: cut at '$'
+  // C++ style decoration: cut at '$' - not a C++ operator's ('@$bnew$qui', operator new), which would be '@'
   P := Pos('$', Result);
-  if P > 1 then SetLength(Result, P - 1);
+  if (P > 1) and not ((P = 2) and (Result[1] = '@')) then SetLength(Result, P - 1);
   if (Result[1] = '@') and (Length(Result) > 1) then
   begin
     P := 0;
@@ -3196,6 +3196,8 @@ begin
               begin
                 Nm := Trim(Copy(S, 14, MaxInt));
                 if Nm = '' then Continue;
+                { a C++ name (a C library linked in, as MidasLib's): named as the TD32 information names it }
+                if (Nm[1] = '@') and (Pos('$q', Nm) > 0) then Nm := CleanProcName(Nm);
                 if Seg = 1 then
                 begin
                   FillChar(Pr, SizeOf(Pr), 0);

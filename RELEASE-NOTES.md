@@ -11,6 +11,51 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.2.1.0] - 2026-12-01
+
+### Added
+
+- **Debugger**: More visualizers. A component shows its name (`Button1: TButton`), a control its text, place and size
+  too and whether it is hidden (`Button1: TButton 'OK' (10, 20, 75 x 25)`), a menu item its caption, an exception its
+  class and message; an event its object's method (`Form1.Button1Click`); a `TList`, `TObjectList`, `TCollection` or
+  `TInterfaceList` its number of items and its first items, which come before its fields when it is opened, a `TBits`
+  the bits that are set, a string list's line the object it holds; a tree node its text and data, a list item its
+  caption, data and sub-items; a memory or string stream its size and position, a file stream its file too (another
+  stream where function calls are allowed); an interface the object behind it, into whose fields it opens; a `TFont`,
+  `TPen` or `TBrush` its name, size, style and colour, with a swatch of the colour, a bitmap its size and bits per
+  pixel, an icon its size, a picture its graphic; a `TThread` its ID and whether it runs, is suspended or has
+  finished; a window handle (`HWND`) its window's class and text; a `TMessage`, `TMsg` or `TWM...` record the
+  message's name and parameters (`WM_LBUTTONDOWN (X 20, Y 16, MK_LBUTTON)`), the VCL's `CM_` and `CN_` messages and
+  registered ones too; a `TRegistry` its root key and path, an `HKEY` its name, an ini file its name, a `TMemIniFile`
+  its sections; an array of `Byte` its bytes in hexadecimal and as text; a variant array opens into its elements - one
+  of more dimensions into its slices; a `TRect` its corners and size, a `TPoint` and a `TSize` their values; a `TGUID`
+  its text with the name of the interface or class the registry has for it; an `HRESULT` its name, its number and
+  Windows' message for it; a `TFileTime` its local time and UTC, a `TSystemTime` its date and time, and a type declared
+  as another name for `TDateTime` (`TMyDate = TDateTime`) a date too. Where function calls are allowed, a dataset shows
+  its record and number of records and opens into its fields, a field its name and value. Each has its check box on
+  *Tools ▸ Debugger Options ▸ Visualizers*. Expressions take `as` - `(Shape as TSquare).FSide` reads the object behind
+  an interface, `Obj as TDog` checks the object's class - and index a variant array: `V[2]`, `V[1, 2]`.
+- **Debugger**: The call stack and the crash report name the routines of C++ code linked into a program (MidasLib's)
+  alike, and C++ operators by their names instead of `@`.
+- **IDE**: *Help ▸ Release Notes* opens these release notes on their Preview tab, at the version you have.
+
+### Changed
+
+- **IDE**: The main window's class is Delphi 7's, `TAppBuilder`, so experts and programs that look for Delphi's IDE
+  window by its class find D7 Studio's. With CnWizards installed, the main window keeps its Windows title bar and the
+  desktop box on it: CnWizards no longer adds its roll-up and stay-on-top buttons there, as it does not on Delphi 7's.
+
+### Fixed
+
+- **Experts**: With CnPack's Form Design Wizard enabled, the IDE stopped for about a third of a second twice a second
+  while a form was open in the designer, the longer the more design packages were installed: experts that list the
+  installed components (`IOTAPackageServices`) get each one at once.
+- **Experts**: F1 on a message an expert added to the Messages view shows the expert's help for it, as in Delphi 7,
+  instead of the topic of the view.
+- **Code editor**: The inline values of a stop showed the letters a file's code page lacks as `?` and broke accented
+  letters when the file was saved in a single-byte code page such as Windows-1252 (a time's `μμ` in a Greek locale, a
+  string's `é`).
+
 ## [1.2.0.0] - 2026-12-01
 
 ### Added
@@ -964,7 +1009,8 @@ The first release.
   its settings. It also installs Microsoft's WinHelp viewer, which shows Delphi 7's help on
   Windows 10 and 11.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.2.0.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.2.1.0...HEAD
+[1.2.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.2.0.0...v1.2.1.0
 [1.2.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.1.1.0...v1.2.0.0
 [1.1.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.5...v1.1.1.0
 [1.1.0.5]: https://github.com/iznoguuud/d7studio/compare/v1.1.0.4...v1.1.0.5

@@ -381,6 +381,7 @@ type
     function LineNoteLeft(Line: Integer; out Style: Integer): Integer;
     { where the part of line Line's note after Before (its parts before it, '' none) begins }
     function NotePartLeft(Line: Integer; const Before: array of string; out Style: Integer): Integer;
+    function NoteWidth(Style: Integer; const S: string): Integer;
     function LineHeat(Line: Integer): string;
     function AnnotationOf(Msg: Cardinal; Line: Integer): string;
     { the control laid into the text, while it lies in the window that shows the editor: placed again /
@@ -7383,7 +7384,7 @@ begin
   V := LineValues(Line);
   if V = '' then Exit;
   XA := NotePartLeft(Line, [LineHeat(Line)], Style);
-  Result := (X >= XA) and (X < XA + SciS(SCI_TEXTWIDTH, Style, V));
+  Result := (X >= XA) and (X < XA + NoteWidth(Style, V));
 end;
 
 function TSciEdit.LineHeat(Line: Integer): string;
@@ -7400,7 +7401,20 @@ var
 begin
   Result := LineNoteLeft(Line, Style);
   for I := 0 to High(Before) do
-    if Before[I] <> '' then Inc(Result, SciS(SCI_TEXTWIDTH, Style, Before[I] + LineNoteGap));
+    if Before[I] <> '' then Inc(Result, NoteWidth(Style, Before[I] + LineNoteGap));
+end;
+
+{ the width of the text S of a note at a line's end in the style Style: Scintilla draws such a note as UTF-8,
+  SCI_TEXTWIDTH measures in the document's code page - S is measured converted to it, a character it lacks as
+  the '?' it becomes }
+function TSciEdit.NoteWidth(Style: Integer; const S: string): Integer;
+var
+  T: string;
+  Lost: Boolean;
+begin
+  if IsUnicodeEncoding(FEncoding) or not ConvertText(S, MakeEncoding(CP_UTF8, False), FEncoding, T, Lost) then
+    T := S;
+  Result := SciS(SCI_TEXTWIDTH, Style, T);
 end;
 
 function TSciEdit.LensAt(X, Y: Integer; out Line: Integer; out AtEnd: Boolean): Boolean;
@@ -7431,7 +7445,7 @@ begin
     if T = '' then Exit;
     AtEnd := True;
     XA := NotePartLeft(Line, [LineHeat(Line), LineValues(Line)], Style);
-    XB := XA + SciS(SCI_TEXTWIDTH, Style, T);
+    XB := XA + NoteWidth(Style, T);
   end
   else
     Exit;

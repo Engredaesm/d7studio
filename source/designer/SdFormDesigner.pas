@@ -6693,7 +6693,7 @@ begin
     raise EComponentError.CreateFmt('''%s'' is not a valid component name', [NewName]);
   if (AComponent = nil) or (AComponent = FRoot) then
   begin
-    { the form itself: Form1 -> MainForm also renames the class TForm1 -> TMainForm }
+    { the form itself: Form1 -> MainForm also renames the class TForm1 -> TAppBuilder }
     if (CurName <> '') and (NewName <> '') and not SameText(CurName, NewName) then
     begin
       if FRoot.FindComponent(NewName) <> nil then

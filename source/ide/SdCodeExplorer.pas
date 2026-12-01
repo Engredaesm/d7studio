@@ -14,7 +14,7 @@ unit SdCodeExplorer;
   categories, the order, the texts and the bold items follow Environment Options | Explorer
   (SdEnvOptions). What reaches beyond the view - the source shown in the editor, New and Rename
   writing it, the picture made again, View Editor, Properties - the IDE carries out (the On...
-  events); the dock's commands at the menu's end are the IDE's too (TMainForm.AddDockItems). }
+  events); the dock's commands at the menu's end are the IDE's too (TAppBuilder.AddDockItems). }
 
 interface
 

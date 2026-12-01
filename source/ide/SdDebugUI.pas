@@ -25,8 +25,9 @@ type
     shows no dialog }
   TEditBreakpointEvent = function(BP: TDbgBreakpoint; KeyChanges: Boolean): Boolean of object;
   { the types the source declares for Exprs at FileName's line Line (the frame shown): Types gets a
-    name for each, in their order ('' unknown) }
-  TDeclaredTypesEvent = procedure(const FileName: string; Line: Integer; Exprs, Types: TStrings) of object;
+    name for each, in their order ('' unknown) - one of Bases when the type is an alias of it }
+  TDeclaredTypesEvent = procedure(const FileName: string; Line: Integer; Exprs, Types: TStrings;
+    const Bases: array of string) of object;
 
   { what is behind a row of a tree: its expression, its value, the swatch before the value }
   TNodeText = record
@@ -227,7 +228,7 @@ type
     procedure AddBreakpoints(Ini: TStrings);
     { evaluation }
     { the text of Expr's value in the frame shown, without calls (the address of Goto Address and
-      of the address and data breakpoints, TMainForm.ParseAddress) }
+      of the address and data breakpoints, TAppBuilder.ParseAddress) }
     function EvalValue(const Expr: string; var Value: string): Boolean;
     { the editor's value tip (SdHints.TSdValueTip), in the frame shown, without calls: Expr's value,
       the rows of an item of it that is opened (its members, its elements, what it points to) }
@@ -2518,7 +2519,7 @@ begin
         Ask.Add(Vars[I].Expr);
     if Ask.Count > 0 then
     begin
-      FOnDeclaredTypes(F.FileName, F.Line, Ask, Types);
+      FOnDeclaredTypes(F.FileName, F.Line, Ask, Types, DateTypes);
       for I := 0 to Ask.Count - 1 do
       begin
         K := 0;

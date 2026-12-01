@@ -77,7 +77,7 @@ type
     { how well a name matches the text: 0 not at all, else twice its rank, plus 1 when the text's own
       case matches as well at rank 3 and above (MF: MainForm before miFold). The ranks, any case: 6 the name is the text,
       5 it starts with it, 4 the text's parts start the name's words in order from its first one -
-      CamelCase, 'TMF' and 'TMaFo' find TMainForm -, 3 the same from a later word ('MF', 'Form'), 2
+      CamelCase, 'TMF' and 'TMaFo' find TAppBuilder -, 3 the same from a later word ('MF', 'Form'), 2
       the name holds the text, 1 it holds its letters in order. A mask: 4 when it matches, else 0;
       no text: 2 }
     function Score(const Name: string): Integer;

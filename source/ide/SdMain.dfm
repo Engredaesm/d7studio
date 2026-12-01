@@ -1,4 +1,4 @@
-object AppBuilder: TMainForm
+object AppBuilder: TAppBuilder
   Left = 285
   Top = 153
   Width = 1000
@@ -898,8 +898,8 @@ object AppBuilder: TMainForm
     OnMouseUp = StatusBarMouseUp
   end
   object Icons: TImageList
-    Left = 760
-    Top = 80
+    Left = 288
+    Top = 104
     Bitmap = {
       494C010139014801080010001000FFFFFFFF2100FFFFFFFFFFFFFFFF424D3600
       000000000000360000002800000040000000F0040000010020000000000000F0
@@ -12924,6 +12924,12 @@ object AppBuilder: TMainForm
       ImageIndex = 252
       OnExecute = ActTools
     end
+    object aReleaseNotes: TAction
+      Caption = '&Release Notes'
+      Hint = 'Show what changed in each version of D7 Studio'
+      ImageIndex = 272
+      OnExecute = ActTools
+    end
     object aPaneLeft: TAction
       Category = 'Window'
       Caption = 'Dock &Left'
@@ -13856,31 +13862,31 @@ object AppBuilder: TMainForm
   end
   object VerbActions: TActionList
     Images = Icons
-    Left = 888
-    Top = 216
+    Left = 648
+    Top = 160
   end
   object WindowActions: TActionList
-    Left = 288
+    Left = 168
     Top = 160
   end
   object ToolActions: TActionList
-    Left = 408
+    Left = 288
     Top = 160
   end
   object WatchGroupActions: TActionList
-    Left = 528
-    Top = 272
-  end
-  object InspCategoryActions: TActionList
-    Left = 168
-    Top = 272
-  end
-  object HistoryActions: TActionList
-    Left = 408
+    Left = 48
     Top = 216
   end
+  object InspCategoryActions: TActionList
+    Left = 888
+    Top = 160
+  end
+  object HistoryActions: TActionList
+    Left = 768
+    Top = 160
+  end
   object DesktopActions: TActionList
-    Left = 648
+    Left = 408
     Top = 160
   end
   object WizardActions: TActionList
@@ -13890,18 +13896,18 @@ object AppBuilder: TMainForm
   end
   object QuickFixActions: TActionList
     Images = Icons
-    Left = 48
-    Top = 328
+    Left = 168
+    Top = 216
   end
   object QuickFixPopup: TPopupMenu
     Images = Icons
-    Left = 168
+    Left = 288
     Top = 328
   end
   object LensActions: TActionList
     Images = Icons
     Left = 288
-    Top = 328
+    Top = 216
   end
   object LensPopup: TPopupMenu
     Images = Icons
@@ -13911,8 +13917,8 @@ object AppBuilder: TMainForm
   object DiagramPopup: TPopupMenu
     Images = Icons
     OnPopup = DiagramPopupPopup
-    Left = 528
-    Top = 328
+    Left = 408
+    Top = 384
     object pmDiagWhyUses: TMenuItem
       Action = aDiagWhyUses
     end
@@ -14776,6 +14782,12 @@ object AppBuilder: TMainForm
       object miAboutSeparator: TMenuItem
         Caption = '-'
       end
+      object miReleaseNotes: TMenuItem
+        Action = aReleaseNotes
+      end
+      object miReleaseNotesSeparator: TMenuItem
+        Caption = '-'
+      end
       object HelpAboutItem: TMenuItem
         Action = HelpAboutCommand
       end
@@ -14783,14 +14795,14 @@ object AppBuilder: TMainForm
   end
   object ClosedFilesPopup: TPopupMenu
     Images = Icons
-    Left = 168
-    Top = 160
+    Left = 408
+    Top = 272
   end
   object ProcessMenu: TPopupMenu
     Images = Icons
     OnPopup = ProcessMenuPopup
-    Left = 768
-    Top = 104
+    Left = 48
+    Top = 440
     object miProcess: TMenuItem
       Action = aProcess
     end
@@ -14798,13 +14810,13 @@ object AppBuilder: TMainForm
   object DesktopsMenu: TPopupMenu
     Images = Icons
     OnPopup = DesktopsMenuPopup
-    Left = 768
-    Top = 160
+    Left = 888
+    Top = 272
   end
   object SelectionPopup: TPopupMenu
     Images = Icons
     Left = 168
-    Top = 216
+    Top = 384
     object selCut: TMenuItem
       Action = EditCutCommand
     end
@@ -14884,8 +14896,8 @@ object AppBuilder: TMainForm
   end
   object FlipChildrenPopup: TPopupMenu
     Images = Icons
-    Left = 888
-    Top = 160
+    Left = 288
+    Top = 384
     object FlipChildrenAllItem: TMenuItem
       Action = EditFlipChildrenAllCommand
     end
@@ -14895,8 +14907,8 @@ object AppBuilder: TMainForm
   end
   object RefactorPopup: TPopupMenu
     Images = Icons
-    Left = 888
-    Top = 208
+    Left = 168
+    Top = 328
     object rpRename: TMenuItem
       Action = aRefRename
     end
@@ -14987,8 +14999,8 @@ object AppBuilder: TMainForm
   end
   object MinimapPopup: TPopupMenu
     Images = Icons
-    Left = 920
-    Top = 208
+    Left = 528
+    Top = 328
     object mmShow: TMenuItem
       Action = aMinimapShow
     end
@@ -15010,8 +15022,8 @@ object AppBuilder: TMainForm
   end
   object MacroPopup: TPopupMenu
     Images = Icons
-    Left = 920
-    Top = 256
+    Left = 648
+    Top = 328
     object mcRecord: TMenuItem
       Action = aRecordMacro
     end
@@ -15031,8 +15043,8 @@ object AppBuilder: TMainForm
   object ToolbarsPopup: TPopupMenu
     Images = Icons
     OnPopup = ToolbarsPopupPopup
-    Left = 648
-    Top = 104
+    Left = 48
+    Top = 272
     object miPopTbCustomize: TMenuItem
       Action = ViewCustomizeCommand
     end
@@ -15046,8 +15058,8 @@ object AppBuilder: TMainForm
   object HistoryMenu: TPopupMenu
     Images = Icons
     OnPopup = HistoryMenuPopup
-    Left = 888
-    Top = 216
+    Left = 528
+    Top = 384
     object pmHistRestore: TMenuItem
       Tag = 1
       Action = aHistRestore
@@ -15101,7 +15113,7 @@ object AppBuilder: TMainForm
     Images = Icons
     OnPopup = PreviewMenuPopup
     Left = 888
-    Top = 104
+    Top = 328
     object pmPreviewOpenLink: TMenuItem
       Action = aPreviewOpenLink
     end
@@ -15127,14 +15139,14 @@ object AppBuilder: TMainForm
   object HistoryTimer: TTimer
     Interval = 300000
     OnTimer = HistoryTimerTick
-    Left = 288
+    Left = 528
     Top = 104
   end
   object EditorLocalMenu: TPopupMenu
     Images = Icons
     OnPopup = EditorLocalMenuPopup
-    Left = 648
-    Top = 216
+    Left = 48
+    Top = 328
     object pmEdDbgToggleBreak: TMenuItem
       Tag = 1
       Action = aEdToggleBreak
@@ -15453,8 +15465,8 @@ object AppBuilder: TMainForm
   object TabPopup: TPopupMenu
     Images = Icons
     OnPopup = TabPopupPopup
-    Left = 48
-    Top = 216
+    Left = 288
+    Top = 272
     object ecClosePageII: TMenuItem
       Action = FileCloseCommand
     end
@@ -15471,26 +15483,26 @@ object AppBuilder: TMainForm
   object BackMenu: TPopupMenu
     Images = Icons
     OnPopup = BrowseMenuPopup
-    Left = 168
-    Top = 216
+    Left = 528
+    Top = 272
   end
   object ForwardMenu: TPopupMenu
     Images = Icons
     OnPopup = BrowseMenuPopup
-    Left = 288
-    Top = 216
+    Left = 648
+    Top = 272
   end
   object FilesMenu: TPopupMenu
     Images = Icons
     OnPopup = FilesMenuPopup
-    Left = 528
-    Top = 216
+    Left = 768
+    Top = 272
   end
   object DesignPopup: TPopupMenu
     Images = Icons
     OnPopup = DesignPopupPopup
-    Left = 768
-    Top = 216
+    Left = 48
+    Top = 384
     object pmDesignVerbSep: TMenuItem
       Caption = '-'
     end
@@ -15579,8 +15591,8 @@ object AppBuilder: TMainForm
   object MsgPopup: TPopupMenu
     Images = Icons
     OnPopup = PaneMenuPopup
-    Left = 288
-    Top = 272
+    Left = 168
+    Top = 440
     object pmMsgInfo: TMenuItem
       Action = ViewAddlMsgInfoCommand
     end
@@ -15626,7 +15638,7 @@ object AppBuilder: TMainForm
     Images = Icons
     OnPopup = PaneMenuPopup
     Left = 408
-    Top = 272
+    Top = 440
     object pmStack1: TMenuItem
       Action = aStackViewSource
     end
@@ -15637,8 +15649,8 @@ object AppBuilder: TMainForm
   object LocalsPopup: TPopupMenu
     Images = Icons
     OnPopup = PaneMenuPopup
-    Left = 648
-    Top = 272
+    Left = 528
+    Top = 440
     object pmLocals1: TMenuItem
       Action = RunInspectCommand
     end
@@ -15646,8 +15658,8 @@ object AppBuilder: TMainForm
   object LogPopup: TPopupMenu
     Images = Icons
     OnPopup = PaneMenuPopup
-    Left = 768
-    Top = 272
+    Left = 648
+    Top = 440
     object pmLog1: TMenuItem
       Action = aLogClear
     end
@@ -15667,8 +15679,8 @@ object AppBuilder: TMainForm
   object MsgHintsPopup: TPopupMenu
     Images = Icons
     OnPopup = PaneMenuPopup
-    Left = 888
-    Top = 272
+    Left = 288
+    Top = 440
     object pmMh1: TMenuItem
       Action = aMhCopy
     end
@@ -15685,34 +15697,34 @@ object AppBuilder: TMainForm
   object DockPopup: TPopupMenu
     Images = Icons
     OnPopup = PaneMenuPopup
-    Left = 48
+    Left = 168
     Top = 272
   end
   object StructTimer: TTimer
     Enabled = False
     Interval = 600
     OnTimer = StructTimerTick
-    Left = 528
+    Left = 648
     Top = 104
   end
   object UnitIndexTimer: TTimer
     Enabled = False
     Interval = 20
     OnTimer = UnitIndexTimerTick
-    Left = 48
-    Top = 144
+    Left = 768
+    Top = 104
   end
   object TestTimer: TTimer
     Enabled = False
     Interval = 1500
     OnTimer = TestTimerTick
-    Left = 168
-    Top = 144
+    Left = 888
+    Top = 104
   end
   object TestMarkPopup: TPopupMenu
     Images = Icons
     Left = 768
-    Top = 216
+    Top = 328
     object pmTmRun: TMenuItem
       Action = aRunTest
     end

@@ -259,7 +259,7 @@ Turn it on or off with **Error Insight** on the Code Insight page of Editor Opti
 @title Error List
 @keywords Error List window; Error Insight, Error List; errors, list
 @see error_insight; quick_fixes; messages_view
-@f1 TMainForm.ErrorList
+@f1 TAppBuilder.ErrorList
 
 Choose View|Error List to display the Error List: the problems Error Insight found in the file shown, as rows like the compiler's messages:
 
@@ -613,13 +613,13 @@ The window is a tab beside Messages, and it comes to the front after a search. T
 @title Message view
 @keywords Message view; Messages window; View menu, Messages; compiler messages
 @see error_list; search_results
-@f1 TSdMessageView; TMainForm.MessageList
+@f1 TSdMessageView; TAppBuilder.MessageList
 
 Choose View|Messages to display the Message view. It holds the compiler's messages (Build) and the message groups that experts add, each group as a tab when there is more than one.
 
 In D7 Studio, the results of Find in Files have a window of their own, [[search_results]], and Error Insight's problems are listed in the [[error_list]]; both are tabs beside Messages. When a compile fails, Messages comes to the front, and slides out when its group is auto-hidden.
 
-Double-click a message, or press Enter, to go to its line. The context menu:
+Double-click a message, or press Enter, to go to its line. F1 on a message an expert added shows that expert's help for it; elsewhere in the view it shows this topic. The context menu:
 
 | Command | Description |
 |---|---|

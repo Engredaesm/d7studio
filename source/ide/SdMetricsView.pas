@@ -17,7 +17,7 @@ unit SdMetricsView;
   to compute them (OnRun), Options opens their page of Environment Options (OnOptions), Export
   writes them as HTML or CSV, Copy a row's values. A view made once (TSdView), docked by the IDE: its
   tool bar goes to its panel of the dock (TSdDockPanel.ToolBar), the dock's commands to the end of its
-  menu (TMainForm.AddDockItems). }
+  menu (TAppBuilder.AddDockItems). }
 
 interface
 

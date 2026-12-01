@@ -616,7 +616,7 @@ type
     procedure ApplyNavigationBar;          // ... the bar of the page shown follows a change
     { the page bar holds the zoom bar first, then what the view shown puts there - the navigation
       boxes over a Pascal file's code, the Diagram tab's buttons, the History tab's bar: the main
-      form's bars, lent to the page shown (TMainForm.ArrangePageBar, while nothing of the centre
+      form's bars, lent to the page shown (TAppBuilder.ArrangePageBar, while nothing of the centre
       reaches the screen) }
     procedure ArrangePageBar;
     property PageBar: TSdPageBar read FPageBar;
@@ -4369,7 +4369,8 @@ begin
       if Value = '' then Continue;
       Diff := Value[1] = #1;
       if Diff then Delete(Value, 1, 1);
-      Note := Names.Exprs[K] + ' = ' + AnsiToEditor(ValueNote(Value, MaxLen), Encoding);
+      { Scintilla measures and draws an end-of-line annotation as UTF-8 whatever the document's code page }
+      Note := AnsiToEditor(Expr + ' = ' + ValueNote(Value, MaxLen), MakeEncoding(CP_UTF8, False));
       if (N > 0) and (Lines[N - 1] = Names.Lines[K]) then
       begin
         Texts[N - 1] := Texts[N - 1] + ', ' + Note;

@@ -45,12 +45,12 @@ const
   WM_SDSHOWUPDATE = WM_APP + 93;       // a check for updates found a newer release: its dialog, out of the idle handler (WMShowUpdate)
 
 type
-  TMainForm = class;
+  TAppBuilder = class;
 
-  { the projects of one file that New makes (TMainForm.NewProjectOfKind) }
+  { the projects of one file that New makes (TAppBuilder.NewProjectOfKind) }
   TNewProjectKind = (npConsole, npPackage, npDll, npTests);
 
-  { how a project opens (TMainForm.OpenProject): a group of its own - the group before is closed
+  { how a project opens (TAppBuilder.OpenProject): a group of its own - the group before is closed
     (an expert's OpenProject with NewProjGroup True) -, into the open group, which keeps its
     projects and files (Add Existing / New Project, an expert's OpenProject with NewProjGroup
     False, a project creator owned by the group, Install Component), or as Delphi's File | Open,
@@ -68,7 +68,7 @@ type
     ...) get from the shell; see SdDesignEnv. }
   TDesignWindowHost = class(TInterfacedObject, ISdDesignHost)
   private
-    FMain: TMainForm;
+    FMain: TAppBuilder;
   public
     function MainWindowRect: TRect;
     function WorkspaceOrigin: TPoint;
@@ -82,7 +82,7 @@ type
 
   TMainServices = class(TIDEServices)
   private
-    FMain: TMainForm;
+    FMain: TAppBuilder;
   public
     function CodeInsight: TCodeInsight; override;
     function ProjectExeBase: string; override;
@@ -141,7 +141,7 @@ type
     procedure ShowPlaces(Page: TEditorPage; Places: TList; const ScreenPt: TPoint; Routine: Integer); override;
   end;
 
-  TMainForm = class(TForm)
+  TAppBuilder = class(TForm)
     ToolRow: TPanel;
     MainBar: TToolBar;
     tbNewOther: TToolButton;
@@ -370,6 +370,7 @@ type
     HelpAboutCommand: TAction;
     aCheckUpdates: TAction;
     aBugReport: TAction;
+    aReleaseNotes: TAction;
     aPaneLeft: TAction;
     aPaneFloat: TAction;
     aPaneRight: TAction;
@@ -776,6 +777,8 @@ type
     miCheckUpdates: TMenuItem;
     miBugReport: TMenuItem;
     miAboutSeparator: TMenuItem;
+    miReleaseNotes: TMenuItem;
+    miReleaseNotesSeparator: TMenuItem;
     ClosedFilesPopup: TPopupMenu;
     ProcessMenu: TPopupMenu;
     DesktopsMenu: TPopupMenu;
@@ -2094,7 +2097,8 @@ type
     function RunWithoutDebugging: Boolean;
     { debugger callbacks }
     procedure DebugLocation(const FileName: string; Line: Integer);
-    procedure DebugDeclaredTypes(const FileName: string; Line: Integer; Exprs, Types: TStrings);
+    procedure DebugDeclaredTypes(const FileName: string; Line: Integer; Exprs, Types: TStrings;
+      const Bases: array of string);
     procedure DebugRunning(Sender: TObject);
     procedure DebugLeaks(Sender: TObject; Report: TDbgLeakNode);
     procedure LeaksChanged(Sender: TObject);
@@ -2231,6 +2235,12 @@ type
     { the release notes FileName on their Preview tab, at the heading of Version ('## [<version>] - <date>';
       none: the top); nil: not opened }
     function ShowReleaseNotes(const FileName, Version: string): TEditorPage;
+    { the release notes Setup installs beside the EXE }
+    function ReleaseNotesFile: string;
+    { Help | Release Notes: they on their Preview tab at this version's heading }
+    procedure OpenReleaseNotes;
+    { a file Setup installs beside the EXE is not there: an error box that says so }
+    procedure ReportMissingFile(const FileName: string);
     { Help | Create Bug Report: bugreport.txt of the crash log, opened in the editor }
     procedure CreateBugReport;
     { the IDE closed to update: D7Studio.dpr starts this setup once the experts are shut down }
@@ -2238,7 +2248,7 @@ type
   end;
 
 var
-  MainForm: TMainForm;
+  MainForm: TAppBuilder;
 
 implementation
 
@@ -2301,7 +2311,7 @@ type
     parts and routines }
   TOtaMainHost = class(TSdOtaHost)
   private
-    FMain: TMainForm;
+    FMain: TAppBuilder;
   public
     function MainForm: TCustomForm; override;
     function MainMenu: TMainMenu; override;
@@ -2965,7 +2975,7 @@ type
     experts' To-Do managers, called while the list is locked (FTodoLock: no refresh meanwhile) }
   TTodoMainHost = class(TTodoHost)
   private
-    FMain: TMainForm;
+    FMain: TAppBuilder;
   public
     function CanEdit(Item: TSdTodoItem): Boolean; override;
     function HasProject: Boolean; override;
@@ -2984,7 +2994,7 @@ type
 type
   TFileExpMainHost = class(TFileExplorerHost)
   private
-    FMain: TMainForm;
+    FMain: TAppBuilder;
   public
     function ProjectFolder: string; override;
     function ActiveFile: string; override;
@@ -3075,7 +3085,7 @@ end;
 type
   TBookmarkMainHost = class(TBookmarkHost)
   private
-    FMain: TMainForm;
+    FMain: TAppBuilder;
   public
     procedure GetPages(Pages: TList); override;
     function ActivePage: TEditorPage; override;
@@ -3614,7 +3624,7 @@ begin
   if not FMain.FClosing and (FMain.ActivePage <> Page) then FMain.ActivatePage(Page);
 end;
 
-{ ---------------------------------------------------------------- TMainForm: construction
+{ ---------------------------------------------------------------- TAppBuilder: construction
 
   The form and everything on it that is a standard component - the action lists, the menus,
   the control bar with the tool bars, the dock site with the centre and the lists and trees
@@ -3639,7 +3649,7 @@ begin
   end;
 end;
 
-procedure TMainForm.FormCreate(Sender: TObject);
+procedure TAppBuilder.FormCreate(Sender: TObject);
 var
   X, Y, I: Integer;
   WinHost: TDesignWindowHost;
@@ -3779,7 +3789,7 @@ end;
 { the commands of Delphi's menus that are not built (no OnExecute) are disabled: the VCL's
   DisableIfNoHandler reaches only the actions of the form's controls and main menu - those of
   the views' menus stayed enabled and did nothing }
-procedure TMainForm.DisableUnbuilt;
+procedure TAppBuilder.DisableUnbuilt;
 var
   I: Integer;
 begin
@@ -3788,19 +3798,19 @@ begin
       TCustomAction(ActionList.Actions[I]).Enabled := False;
 end;
 
-function TMainForm.GetWatchTree: TTreeView;
+function TAppBuilder.GetWatchTree: TTreeView;
 begin
   Result := FWatchView.Tree;
 end;
 
-function TMainForm.GetResTree: TTreeView;
+function TAppBuilder.GetResTree: TTreeView;
 begin
   Result := FResView.Tree;
 end;
 
 { a view made of one of the reused frames (its own .dfm): hidden until the dock shows it, the main
   form's popup menu on it }
-procedure TMainForm.PlaceView(View: TFrame; Popup: TPopupMenu);
+procedure TAppBuilder.PlaceView(View: TFrame; Popup: TPopupMenu);
 begin
   View.Visible := False;
   View.Parent := DockSite;
@@ -3808,7 +3818,7 @@ begin
 end;
 
 { the parts of the window that are not in the .dfm, and the arrangement the user left behind }
-procedure TMainForm.CreatePanes;
+procedure TAppBuilder.CreatePanes;
 var
   I: Integer;
   S: string;
@@ -4335,13 +4345,13 @@ end;
   buttons are the first ones. }
 
 { the windows of the floating views appear after the main window (UIShowPainted), not before it }
-procedure TMainForm.ShowFloatingViews;
+procedure TAppBuilder.ShowFloatingViews;
 begin
   FDock.FloatsShown := True;
 end;
 
 { the views a dock arrangement names (Group<i>=area,size,active,view,-hidden view,...) }
-procedure TMainForm.ArrangementNames(const Section: string; Names: TStrings; Ini: TCustomIniFile);
+procedure TAppBuilder.ArrangementNames(const Section: string; Names: TStrings; Ini: TCustomIniFile);
 var
   F: TStringList;
   I, K: Integer;
@@ -4372,7 +4382,7 @@ end;
   of the start have loaded, the forms of the experts' views it shows are made as Delphi's desktop
   makes them (TSdExpertViews.MakeForms). The package editors it names are made for it too
   (ReservePackageViews). }
-procedure TMainForm.LoadArrangement(const Section: string; Ini: TCustomIniFile);
+procedure TAppBuilder.LoadArrangement(const Section: string; Ini: TCustomIniFile);
 var
   Names: TStringList;
 begin
@@ -4392,7 +4402,7 @@ end;
 
 { The arrangement at start: with Autosave Desktop the one the IDE closed with ([Panes]); without
   it the chosen desktop - the one saved or loaded last -, else [Panes] as it was saved last }
-function TMainForm.StartArrangement: string;
+function TAppBuilder.StartArrangement: string;
 var
   S: string;
 begin
@@ -4407,7 +4417,7 @@ end;
   windows after the arrangement was applied (FormCreate): it is applied again for their views, and
   the ones it names keep their places; the others float when they are first shown. The windows it
   shows that their experts have not made are made now }
-procedure TMainForm.ExpertsLoaded;
+procedure TAppBuilder.ExpertsLoaded;
 begin
   FExpertsLoaded := True;
   if FExpertViews.Count > 0 then LoadArrangement(StartArrangement);
@@ -4511,7 +4521,7 @@ end;
 
 { a saved list of MainBar's buttons without aDesktops, which is DesktopBar's fixed button, and
   without the separators it leaves at the end }
-function TMainForm.WithoutDesktopsButton(const Buttons: string): string;
+function TAppBuilder.WithoutDesktopsButton(const Buttons: string): string;
 var
   L: TStringList;
   I: Integer;
@@ -4528,7 +4538,7 @@ begin
   end;
 end;
 
-procedure TMainForm.LoadBands;
+procedure TAppBuilder.LoadBands;
 var
   S: string;
 begin
@@ -4562,7 +4572,7 @@ end;
 { The tool row while its bars change (Freeze True ... False): nothing is drawn meanwhile - the
   VCL makes every button of a bar again for each one it gets or loses -, then the row is drawn
   once }
-procedure TMainForm.FreezeToolRow(Freeze: Boolean);
+procedure TAppBuilder.FreezeToolRow(Freeze: Boolean);
 begin
   UIFreezeRedraw(ToolRow, Freeze);
 end;
@@ -4579,7 +4589,7 @@ end;
 
 { one button of a bar before the button at X (at BarEnd: the last): Item an action's name or '-'
   (a separator); Open and Run get their drop-down menus as in Delphi. nil: no such action }
-function TMainForm.NewToolButton(Bar: TToolBar; const Item: string; X: Integer): TToolButton;
+function TAppBuilder.NewToolButton(Bar: TToolBar; const Item: string; X: Integer): TToolButton;
 var
   A: TComponent;
 begin
@@ -4608,7 +4618,7 @@ begin
 end;
 
 { the buttons of a tool bar from a list of action names ('-' a separator) }
-procedure TMainForm.FillToolbar(Bar: TToolBar; const Buttons: string);
+procedure TAppBuilder.FillToolbar(Bar: TToolBar; const Buttons: string);
 var
   L: TStringList;
   I: Integer;
@@ -4630,7 +4640,7 @@ end;
   Controls: Buttons lists every control, and as Buttons[I] is declared a TToolButton, the
   compiler makes "Buttons[I] is TToolButton" a test for nil - the Desktop bar's combo box passed,
   counted as a button by the drops and stored as a separator }
-function TMainForm.ToolbarButtons(Bar: TToolBar): TList;
+function TAppBuilder.ToolbarButtons(Bar: TToolBar): TList;
 var
   I, K: Integer;
   C: TControl;
@@ -4647,7 +4657,7 @@ begin
 end;
 
 { ... as [ToolbarButtons] keeps them: the actions' names, '-' a separator }
-function TMainForm.ToolbarButtonsText(Bar: TToolBar): string;
+function TAppBuilder.ToolbarButtonsText(Bar: TToolBar): string;
 var
   L: TList;
   S: TStringList;
@@ -4671,7 +4681,7 @@ end;
 
 { a bar keeps the buttons it has now; the .dfm's are not stored: the bar keeps following the
   .dfm (Reset) }
-procedure TMainForm.StoreToolbarButtons(Bar: TToolBar);
+procedure TAppBuilder.StoreToolbarButtons(Bar: TToolBar);
 var
   S: string;
 begin
@@ -4682,7 +4692,7 @@ end;
 
 { the tool bar when a point of the screen is over it (a little beyond its ends as well: there a
   drop goes first or last), and the place among its buttons there }
-function TMainForm.BarAt(const ScreenPt: TPoint; out Index: Integer): TToolBar;
+function TAppBuilder.BarAt(const ScreenPt: TPoint; out Index: Integer): TToolBar;
 var
   R: TRect;
   P: TPoint;
@@ -4707,7 +4717,7 @@ end;
 
 { A command of the Commands page or a button of a bar dropped at a point: onto a bar it goes
   there, a button dropped off the bars is gone (Delphi's way of removing one) }
-procedure TMainForm.CustomizeDrop(Sender: TObject; Action: TBasicAction; Source: TToolButton;
+procedure TAppBuilder.CustomizeDrop(Sender: TObject; Action: TBasicAction; Source: TToolButton;
   const ScreenPt: TPoint; Drop: Boolean; var Accept: Boolean);
 var
   Target, From: TToolBar;
@@ -4754,7 +4764,7 @@ begin
 end;
 
 { Reset... of the tool bar's menu: its buttons as the .dfm has them, after Delphi's question }
-procedure TMainForm.ResetToolbar;
+procedure TAppBuilder.ResetToolbar;
 begin
   if MessageBox(Handle, PChar(Format('Reset changes made to the ''%s'' toolbar?', [MainBar.Caption])),
     'Confirm', MB_OKCANCEL or MB_ICONQUESTION) <> IDOK then Exit;
@@ -4767,7 +4777,7 @@ begin
   end;
 end;
 
-procedure TMainForm.CustomizeOptions(Sender: TObject);
+procedure TAppBuilder.CustomizeOptions(Sender: TObject);
 begin
   FBarTooltips := FCustomize.ShowTooltips;
   FBarShortcuts := FCustomize.ShowShortcuts;
@@ -4776,13 +4786,13 @@ begin
   ApplyBarHints;
 end;
 
-procedure TMainForm.CustomizeClosed(Sender: TObject);
+procedure TAppBuilder.CustomizeClosed(Sender: TObject);
 begin
   FCustomize := nil;
 end;
 
 { Customize | Options: tooltips on the tool bar or none }
-procedure TMainForm.ApplyBarHints;
+procedure TAppBuilder.ApplyBarHints;
 begin
   MainBar.ShowHint := FBarTooltips;
   DesktopBar.ShowHint := FBarTooltips;
@@ -4798,7 +4808,7 @@ type
   F1 alone, in any form of the IDE's, modal dialogs too (their keys come here before the VCL's
   shortcuts and WM_HELP): the help of the dialog, Options page or view that has the keyboard
   (ContextHelp); where it has none, the key goes on - in the code editor to Topic Search }
-procedure TMainForm.AppMessage(var Msg: TMsg; var Handled: Boolean);
+procedure TAppBuilder.AppMessage(var Msg: TMsg; var Handled: Boolean);
 begin
   if (Msg.message = WM_SYSKEYUP) and (Msg.wParam = VK_MENU) and TakeZoomAlt then Handled := True
   else if (Msg.message = WM_KEYDOWN) and (Msg.wParam = VK_F1) and (GetKeyState(VK_SHIFT) >= 0) and
@@ -4806,7 +4816,7 @@ begin
     Handled := ContextHelp(Msg.hwnd);
 end;
 
-procedure TMainForm.AppShowHint(var HintStr: string; var CanShow: Boolean; var HintInfo: THintInfo);
+procedure TAppBuilder.AppShowHint(var HintStr: string; var CanShow: Boolean; var HintInfo: THintInfo);
 var
   C: TControl;
   A: TBasicAction;
@@ -4837,7 +4847,7 @@ end;
   the menu of
   the main menu that has it (its items and submenus), the others - the local menus' commands, the
   designer's alignments - by their category }
-procedure TMainForm.ShowCustomize;
+procedure TAppBuilder.ShowCustomize;
 
   { aDesktops is DesktopBar's fixed button, never a button of a customized bar }
   function Listed(A: TBasicAction): Boolean;
@@ -4887,7 +4897,7 @@ end;
 
 { the list of the Messages / Search Results view whose menu is open (Messages by default) - of
   Messages the group shown, Build or an expert's }
-function TMainForm.MenuList: TListBox;
+function TAppBuilder.MenuList: TListBox;
 begin
   if (FMenuPanel <> nil) and (FMenuPanel.Control = FSearchView) then Result := FSearchView.SearchList
   else if (FMenuPanel <> nil) and (FMenuPanel.Control is TListBox) then Result := TListBox(FMenuPanel.Control)
@@ -4901,7 +4911,7 @@ end;
   view's tool bar only), Auto Hide, and Close where
   Delphi's items of the menu have no Hide (PaneMenuPopup sets their states); the separator only
   after items of the view }
-procedure TMainForm.AddDockItems(const Menus: array of TPopupMenu);
+procedure TAppBuilder.AddDockItems(const Menus: array of TPopupMenu);
 var
   I, K: Integer;
   M: TPopupMenu;
@@ -4950,7 +4960,7 @@ end;
   Handler for every action (a few have another one, set after the call) -, with the IDE's icons,
   the views' OnPopup (PaneMenuPopup) and drawn as every menu (the .dfm links nothing of this form:
   a designer would bind "AppBuilder.<x>" to the running IDE's own main form) }
-procedure TMainForm.WireViewMenu(Menu: TPopupMenu; Actions: TActionList; Handler: TNotifyEvent);
+procedure TAppBuilder.WireViewMenu(Menu: TPopupMenu; Actions: TActionList; Handler: TNotifyEvent);
 var
   I: Integer;
 begin
@@ -4964,7 +4974,7 @@ end;
 { The local menu of a view (Delphi 7's for that window), shown on the view, its caption or its
   tab: on the caption the dock commands are about the whole group, elsewhere about the view.
   The states of the view's commands are set here. }
-procedure TMainForm.PaneMenuPopup(Sender: TObject);
+procedure TAppBuilder.PaneMenuPopup(Sender: TObject);
 var
   C: TComponent;
   L: TListBox;
@@ -5056,7 +5066,7 @@ end;
 
 
 { the commands of the views' menus that D7 Studio can do (the others are disabled) }
-procedure TMainForm.ActViewMenu(Sender: TObject);
+procedure TAppBuilder.ActViewMenu(Sender: TObject);
 var
   L: TListBox;
   All: TStringList;
@@ -5179,7 +5189,7 @@ begin
 end;
 
 { lines of a view into a text file (Save Messages, Save Events to File) }
-procedure TMainForm.SaveLinesAs(const Title: string; Lines: TStrings);
+procedure TAppBuilder.SaveLinesAs(const Title: string; Lines: TStrings);
 var
   FileName: string;
 begin
@@ -5189,12 +5199,12 @@ begin
 end;
 
 { Search Results emptied (a new search, Clear, an expert's ClearSearchResults) }
-procedure TMainForm.ClearSearchResults;
+procedure TAppBuilder.ClearSearchResults;
 begin
   FSearchView.Clear;
 end;
 
-procedure TMainForm.ActPane(Sender: TObject);
+procedure TAppBuilder.ActPane(Sender: TObject);
 var
   A: TSdDockArea;
   E: TSdDockEdge;
@@ -5242,7 +5252,7 @@ end;
 
 { Show Captions: the bar's captions to the right of its icons, or its icons alone - on every bar of
   its view (all package editors) and kept for the view (ViewBarCaptions) }
-procedure TMainForm.ActBarCaptions(Sender: TObject);
+procedure TAppBuilder.ActBarCaptions(Sender: TObject);
 var
   Show: Boolean;
 begin
@@ -5255,13 +5265,13 @@ end;
 
 { the captions a view's bar shows (UIViewBarCaptionsWanted): as kept for its view, else Default -
   its .dfm's }
-function TMainForm.ViewBarCaptions(Bar: TToolBar; Default: Boolean): Boolean;
+function TAppBuilder.ViewBarCaptions(Bar: TToolBar; Default: Boolean): Boolean;
 begin
   Result := Settings.ReadBool(ViewBarSection, UIViewBarKey(Bar), Default);
 end;
 
 { the command of Dock in Editor Area that moves a view into the centre area of Edge }
-function TMainForm.CenterPaneAction(Edge: TSdDockEdge): TAction;
+function TAppBuilder.CenterPaneAction(Edge: TSdDockEdge): TAction;
 begin
   case Edge of
     deLeft: Result := aPaneCenterLeft;
@@ -5273,7 +5283,7 @@ begin
 end;
 { An action of its own for every entry of a list that comes from data (Reopen, the verbs of a
   component editor): the entries are commands like all others. }
-function TMainForm.NewAction(List: TActionList; const ACaption, AHint: string; ATag: Integer;
+function TAppBuilder.NewAction(List: TActionList; const ACaption, AHint: string; ATag: Integer;
   AOnExecute: TNotifyEvent): TAction;
 begin
   Result := TAction.Create(Self);
@@ -5285,14 +5295,14 @@ begin
 end;
 
 { ... and its menu item: into Menu at Index, at the end for -1 }
-function TMainForm.NewActionItem(Menu: TMenuItem; A: TAction; Index: Integer): TMenuItem;
+function TAppBuilder.NewActionItem(Menu: TMenuItem; A: TAction; Index: Integer): TMenuItem;
 begin
   Result := TMenuItem.Create(Self);
   Result.Action := A;
   if Index < 0 then Menu.Add(Result) else Menu.Insert(Index, Result);
 end;
 
-procedure TMainForm.NewNoteItem(Menu: TMenuItem; List: TActionList; const ACaption: string; AOnExecute: TNotifyEvent);
+procedure TAppBuilder.NewNoteItem(Menu: TMenuItem; List: TActionList; const ACaption: string; AOnExecute: TNotifyEvent);
 var
   A: TAction;
 begin
@@ -5301,7 +5311,7 @@ begin
   NewActionItem(Menu, A);
 end;
 
-procedure TMainForm.ClearActions(List: TActionList);
+procedure TAppBuilder.ClearActions(List: TActionList);
 begin
   while List.ActionCount > 0 do List.Actions[List.ActionCount - 1].Free;
 end;
@@ -5309,7 +5319,7 @@ end;
 { the Options dialog at a page of a section: Tools | Environment / Editor / Debugger / Formatter
   Options, Configure Palette, the views' Properties; the editors, designers and views take what
   changed }
-procedure TMainForm.ShowOptions(Section: TOptionsSection; Page: Integer);
+procedure TAppBuilder.ShowOptions(Section: TOptionsSection; Page: Integer);
 var
   OldName, NewName: string;
   OldSize, NewSize: Integer;
@@ -5340,7 +5350,7 @@ begin
   end;
 end;
 
-procedure TMainForm.OfferRestart(const Question: string);
+procedure TAppBuilder.OfferRestart(const Question: string);
 begin
   if MessageBox(Handle, PChar(Question), AppTitle, MB_YESNO or MB_ICONQUESTION) = IDYES then
   begin
@@ -5349,13 +5359,13 @@ begin
   end;
 end;
 
-procedure TMainForm.ImportDelphiSettings;
+procedure TAppBuilder.ImportDelphiSettings;
 begin
   if TImportDelphiDlg.Execute(Self, ExtractFilePath(ParamStr(0)), SettingsDir) then
     OfferRestart('Delphi 7''s settings are imported: D7 Studio uses them when it starts again. Restart now?');
 end;
 
-procedure TMainForm.OfferImportAtFirstStart;
+procedure TAppBuilder.OfferImportAtFirstStart;
 const
   Section = 'Shared';
   Key = 'ImportOffered';
@@ -5371,7 +5381,7 @@ begin
     ImportDelphiSettings;
 end;
 
-procedure TMainForm.ShowReleaseNotesAfterUpdate;
+procedure TAppBuilder.ShowReleaseNotesAfterUpdate;
 const
   Key = 'LastVersion';
 var
@@ -5386,11 +5396,31 @@ begin
   { an older version (a setup of one run over this one) is remembered, not announced }
   if (Last <> '') and (CompareVersions(Version, Last) < 0) then Exit;
   if not EnvOptions.ShowReleaseNotes then Exit;
-  Notes := ExtractFilePath(ParamStr(0)) + 'RELEASE-NOTES.md';
+  Notes := ReleaseNotesFile;
   if FileExistsU(Notes) then ShowReleaseNotes(Notes, Version);
 end;
 
-function TMainForm.ShowReleaseNotes(const FileName, Version: string): TEditorPage;
+function TAppBuilder.ReleaseNotesFile: string;
+begin
+  Result := ExtractFilePath(ParamStr(0)) + 'RELEASE-NOTES.md';
+end;
+
+procedure TAppBuilder.OpenReleaseNotes;
+var
+  Notes: string;
+begin
+  Notes := ReleaseNotesFile;
+  if FileExistsU(Notes) then ShowReleaseNotes(Notes, CurrentVersion)
+  else ReportMissingFile(Notes);
+end;
+
+procedure TAppBuilder.ReportMissingFile(const FileName: string);
+begin
+  MessageBox(Handle, PChar(Format('%s is missing: install D7 Studio again.', [FileName])), AppTitle,
+    MB_OK or MB_ICONERROR);
+end;
+
+function TAppBuilder.ShowReleaseNotes(const FileName, Version: string): TEditorPage;
 var
   B: TSdBlock;
 begin
@@ -5403,7 +5433,7 @@ end;
 
 { a View command: the panel visible and chosen in its group; its content is brought up to
   date also when it was shown already }
-procedure TMainForm.ShowDockPanel(P: TSdDockPanel; Slide: Boolean);
+procedure TAppBuilder.ShowDockPanel(P: TSdDockPanel; Slide: Boolean);
 begin
   if P.Showing then DockPanelShow(FDock, P)
   else if Slide or not P.Group.AutoHide then FDock.ShowPanel(P);
@@ -5413,14 +5443,14 @@ end;
   panel shown, and the keyboard to its view - a floating group's window is activated by that. What the IDE shows by
   itself (Messages after a compile, the views of a stop, Search Results) leaves the keyboard where
   it is: ShowDockPanel }
-procedure TMainForm.ViewDockPanel(P: TSdDockPanel);
+procedure TAppBuilder.ViewDockPanel(P: TSdDockPanel);
 begin
   ShowDockPanel(P);
   FDock.FocusPanel(P);
 end;
 
 { a tool view has just become visible: views that are filled only while seen catch up }
-procedure TMainForm.DockPanelShow(Sender: TObject; Panel: TSdDockPanel);
+procedure TAppBuilder.DockPanelShow(Sender: TObject; Panel: TSdDockPanel);
 begin
   if FClosing then Exit;
   if Panel = FCodeExpPanel then RefreshExplorer
@@ -5445,7 +5475,7 @@ begin
   { a view of the machine a stop found hidden catches up }
   else if FDebug <> nil then FDebug.MachineViewShown(Panel.Control);
 end;
-destructor TMainForm.Destroy;
+destructor TAppBuilder.Destroy;
 var
   I: Integer;
 begin
@@ -5543,7 +5573,7 @@ begin
   inherited;
 end;
 
-procedure TMainForm.CreateWnd;
+procedure TAppBuilder.CreateWnd;
 begin
   inherited CreateWnd;
   DragAcceptFiles(Handle, True);
@@ -5551,7 +5581,7 @@ begin
   FNavPending := False;
 end;
 
-procedure TMainForm.WMDropFiles(var Message: TWMDropFiles);
+procedure TAppBuilder.WMDropFiles(var Message: TWMDropFiles);
 var
   L: TStringList;
   I: Integer;
@@ -5571,7 +5601,7 @@ end;
 const
   TestCopyDataId = $D7C0DE;
 
-procedure TMainForm.WMCopyData(var Message: TWMCopyData);
+procedure TAppBuilder.WMCopyData(var Message: TWMCopyData);
 var
   S: string;
   X, Y: Integer;
@@ -5598,7 +5628,7 @@ end;
 { test command tooltip: the hint of MainBar's button Index as the VCL shows a hint (its control's
   CM_HINTSHOW, then OnShowHint) in the hint window class, below the button; the real pointer of the
   test instance is the user's, so the VCL's own timer never shows one. -1 hides it }
-procedure TMainForm.TestToolTip(Index: Integer);
+procedure TAppBuilder.TestToolTip(Index: Integer);
 var
   Info: THintInfo;
   CanShow: Boolean;
@@ -5668,7 +5698,7 @@ begin
   if not PostMessage(Wnd, WM_DROPFILES, H, 0) then GlobalFree(H);
 end;
 
-procedure TMainForm.TestCommand(const Cmd: string);
+procedure TAppBuilder.TestCommand(const Cmd: string);
 var
   Verb, Arg, A1, A2: string;
   P: Integer;
@@ -6024,14 +6054,14 @@ begin
 end;
 
 { test mode: a popup menu shown from a posted message (TrackPopupMenu runs its own loop) }
-procedure TMainForm.CMTestPopup(var Message: TMessage);
+procedure TAppBuilder.CMTestPopup(var Message: TMessage);
 begin
   TPopupMenu(Message.WParam).Popup(Left + 500, Top + 300);
 end;
 
 { test mode: the key command's key from the message loop - what it runs may open a menu (an
   expert's), which TrackPopupMenu does not while the sender of a command waits for its answer }
-procedure TMainForm.CMTestKey(var Message: TMessage);
+procedure TAppBuilder.CMTestKey(var Message: TMessage);
 var
   Page: TEditorPage;
 begin
@@ -6040,7 +6070,7 @@ begin
     Page.SimulateKey(Message.WParam, TShiftState(Byte(Message.LParam)));
 end;
 
-procedure TMainForm.CMTestClick(var Message: TMessage);
+procedure TAppBuilder.CMTestClick(var Message: TMessage);
 var
   It: TMenuItem;
 begin
@@ -6057,7 +6087,7 @@ end;
 { a component by its name - one of this form's, of a view form or frame it owns (the Project
   Manager's, the To-Do List's ... menus and actions) or the edit window's (SdOtaEditWindow: the
   editor's menus); nil: none }
-function TMainForm.FindNamed(const Name: string): TComponent;
+function TAppBuilder.FindNamed(const Name: string): TComponent;
 var
   I: Integer;
   Dp: TSdDockPanel;
@@ -6081,7 +6111,7 @@ end;
 
 { test mode: an item of the main menu by its captions, "File|New|Application", or of a popup
   menu, "WatchPopup|Delete Watch"; '' is the main menu, a popup's name alone the popup }
-function TMainForm.FindMenuItem(const Path: string): TMenuItem;
+function TAppBuilder.FindMenuItem(const Path: string): TMenuItem;
 var
   Rest, Part: string;
   P, I: Integer;
@@ -6125,7 +6155,7 @@ begin
 end;
 
 { test mode: one line per item - caption | shortcut | states }
-procedure TMainForm.DumpMenu(const FileName, Path: string);
+procedure TAppBuilder.DumpMenu(const FileName, Path: string);
 var
   L: TStringList;
   Parent, It: TMenuItem;
@@ -6165,7 +6195,7 @@ begin
   end;
 end;
 
-procedure TMainForm.DumpState(const FileName: string);
+procedure TAppBuilder.DumpState(const FileName: string);
 const
   ResEditorNames: array[TSdResEditorKind] of string = ('imageedit', 'stringtable', 'restext', 'hexedit');
 var
@@ -6584,7 +6614,7 @@ begin
     OptFlag('RefactorSideBySide', RefactorSideBySide, -1)]);
 end;
 
-procedure TMainForm.LoadState;
+procedure TAppBuilder.LoadState;
 var
   R: TRect;
   HL: TStringList;
@@ -6625,12 +6655,12 @@ end;
   the packages add (CM_MENUCHANGED -> TCustomForm.SetMenu), and a narrow window wraps the bar
   onto another row. The state is therefore set last, after the experts and packages loaded:
   Show then maximizes the window (SW_SHOWMAXIMIZED). }
-procedure TMainForm.ApplyStartState;
+procedure TAppBuilder.ApplyStartState;
 begin
   if FStartMaximized then WindowState := wsMaximized;
 end;
 
-procedure TMainForm.SaveState(Quiet: Boolean);
+procedure TAppBuilder.SaveState(Quiet: Boolean);
 var
   WP: TWindowPlacement;
   R, Work: TRect;
@@ -6710,7 +6740,7 @@ begin
       MB_OK or MB_ICONWARNING);
 end;
 
-function TMainForm.CloseQuery: Boolean;
+function TAppBuilder.CloseQuery: Boolean;
 begin
   Result := False;
   try
@@ -6725,7 +6755,7 @@ begin
   end;
 end;
 
-function TMainForm.DoCloseQuery: Boolean;
+function TAppBuilder.DoCloseQuery: Boolean;
 begin
   Result := inherited CloseQuery;
   if not Result then Exit;
@@ -6767,7 +6797,7 @@ end;
 
 { a page's file read again from the disk (its breakpoints stay): the Object Inspector and the
   Object TreeView let go of its designer first; the project file parsed again }
-procedure TMainForm.ReloadPage(P: TEditorPage);
+procedure TAppBuilder.ReloadPage(P: TEditorPage);
 begin
   SyncBreakpoints(P);
   ForgetDesigner(P);
@@ -6779,7 +6809,7 @@ end;
 
 { the source of a project of the group or of a package beside it as saved or read again: its units
   are the ones it lists now (new objects: the tree is made again), code insight with them }
-procedure TMainForm.ProjectTextChanged(Page: TEditorPage);
+procedure TAppBuilder.ProjectTextChanged(Page: TEditorPage);
 var
   P: TSdProject;
 begin
@@ -6795,7 +6825,7 @@ end;
   again, in Delphi 7's words - Yes reads the file again (its breakpoints stay),
   No keeps the text and asks again only after the next change on the disk. A form shown as text
   (View as Text) and its unit are left alone: their text goes back into each other. }
-procedure TMainForm.AppActivate(Sender: TObject);
+procedure TAppBuilder.AppActivate(Sender: TObject);
 var
   I: Integer;
   P: TEditorPage;
@@ -6834,7 +6864,7 @@ end;
   editor options written, then taken by the editors, the designers, the Object Inspector, the dock
   and code insight (its library and browsing paths) - once for both; the active project's options
   written, code insight and the tree with them }
-procedure TMainForm.FlushOtaOptions;
+procedure TAppBuilder.FlushOtaOptions;
 var
   Apply: Boolean;
 begin
@@ -6864,7 +6894,7 @@ begin
   end;
 end;
 
-procedure TMainForm.AppIdle(Sender: TObject; var Done: Boolean);
+procedure TAppBuilder.AppIdle(Sender: TObject; var Done: Boolean);
 begin
   if not FFlickerDone and Showing then
   begin
@@ -6891,12 +6921,12 @@ begin
   Done := True;
 end;
 
-procedure TMainForm.AppHint(Sender: TObject);
+procedure TAppBuilder.AppHint(Sender: TObject);
 begin
   if StatusBar <> nil then StatusBar.Panels[spMessage].Text := GetLongHint(Application.Hint);
 end;
 
-procedure TMainForm.AppException(Sender: TObject; E: Exception);
+procedure TAppBuilder.AppException(Sender: TObject; E: Exception);
 begin
   if E is EAbort then Exit;
   LogException(E, 'ui', ErrorLogFile);
@@ -6913,7 +6943,7 @@ begin
     if (D.Selections[I] is TControl) and (D.Selections[I] <> D.Root) then Inc(Result);
 end;
 
-procedure TMainForm.UpdateActionStates;
+procedure TAppBuilder.UpdateActionStates;
 const
   RecordMacroCaptions: array[Boolean] of string = ('&Record Macro', 'Stop &Recording Macro');
 var
@@ -7331,7 +7361,7 @@ begin
   end;
 end;
 
-procedure TMainForm.UpdateStatus;
+procedure TAppBuilder.UpdateStatus;
 var
   P: TEditorPage;
   ZV: ISdZoomView;
@@ -7382,7 +7412,7 @@ end;
   and its tab's title is red while there are any. Its warnings (the code inspections) and its hints (code nothing
   uses) follow the errors in the list; they are not counted, nor do they colour the tab or bring the list to the
   front }
-procedure TMainForm.UpdateErrorInsight;
+procedure TAppBuilder.UpdateErrorInsight;
 var
   P: TEditorPage;
   I: Integer;
@@ -7424,7 +7454,7 @@ end;
 { the message panel (spMessage, owner-drawn) shows its text; while it has none - no hint, compile,
   debugger state or search result - where IDE Insight is, in grey. The text starts where Windows
   starts a panel's text. }
-procedure TMainForm.StatusBarDrawPanel(StatusBar: TStatusBar; Panel: TStatusPanel; const Rect: TRect);
+procedure TAppBuilder.StatusBarDrawPanel(StatusBar: TStatusBar; Panel: TStatusPanel; const Rect: TRect);
 var
   R: TRect;
   S: string;
@@ -7448,7 +7478,7 @@ begin
 end;
 
 { a click on the status bar's count of errors shows the Error List }
-procedure TMainForm.StatusBarMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure TAppBuilder.StatusBarMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   I, Right: Integer;
 begin
@@ -7459,7 +7489,7 @@ begin
 end;
 
 { an error of the list: its place in the page shown (the list is the page's) }
-procedure TMainForm.ErrorListDblClick(Sender: TObject);
+procedure TAppBuilder.ErrorListDblClick(Sender: TObject);
 var
   P: TEditorPage;
   E: TCIError;
@@ -7470,7 +7500,7 @@ begin
 end;
 
 { the error or hint chosen in the Error List and its page (the page shown, whose errors the list holds) }
-function TMainForm.ErrorListError(out P: TEditorPage; out E: TCIError): Boolean;
+function TAppBuilder.ErrorListError(out P: TEditorPage; out E: TCIError): Boolean;
 var
   I: Integer;
 begin
@@ -7483,7 +7513,7 @@ begin
   if Result then E := P.Problem(I);
 end;
 
-procedure TMainForm.UpdateCaption;
+procedure TAppBuilder.UpdateCaption;
 var
   S: string;
 begin
@@ -7501,7 +7531,7 @@ end;
 
 { the Watch List's Move Watch To Group: the other groups, an action each (WatchGroupActions; Tag
   the group), made when its menu opens - as Delphi's WatchMenuPopup does }
-procedure TMainForm.WatchGroupMenu;
+procedure TAppBuilder.WatchGroupMenu;
 var
   L: TStringList;
   I: Integer;
@@ -7519,7 +7549,7 @@ begin
   end;
 end;
 
-procedure TMainForm.WatchMoveExecute(Sender: TObject);
+procedure TAppBuilder.WatchMoveExecute(Sender: TObject);
 begin
   FDebug.MoveSelectedWatches(TAction(Sender).Tag);
 end;
@@ -7528,7 +7558,7 @@ end;
   properties shown, sorted, an action each (InspCategoryActions; the action's Category is the
   property category), before All - while one is hidden -, Toggle and None - while one is shown;
   Arrange's choice }
-procedure TMainForm.InspViewMenu;
+procedure TAppBuilder.InspViewMenu;
 var
   L: TStringList;
   I: Integer;
@@ -7561,13 +7591,13 @@ begin
   FInspector.aOIArrangeName.Checked := not FInspector.Grid.ByCategory;
 end;
 
-procedure TMainForm.InspCategoryExecute(Sender: TObject);
+procedure TAppBuilder.InspCategoryExecute(Sender: TObject);
 begin
   FInspector.Grid.ClickCategory(TAction(Sender).Category, KeyboardStateToShiftState);
 end;
 
 { the Object Inspector's View | All, Toggle, None and Arrange | by Category, by Name }
-procedure TMainForm.ActInspView(Sender: TObject);
+procedure TAppBuilder.ActInspView(Sender: TObject);
 begin
   if Sender = FInspector.aOIViewAll then FInspector.Grid.ShowCategories(pcvAll)
   else if Sender = FInspector.aOIViewToggle then FInspector.Grid.ShowCategories(pcvToggle)
@@ -7578,7 +7608,7 @@ end;
 { File | Reopen and the drop-down of Open on the tool bar: one action per recent project and
   file (ReopenActions), the same entries in both; a name outside the code page is drawn by D7
   Studio, in Unicode (the VCL draws ANSI captions) }
-procedure TMainForm.UpdateReopenMenu;
+procedure TAppBuilder.UpdateReopenMenu;
 var
   L: TStringList;
   I: Integer;
@@ -7613,7 +7643,7 @@ begin
   end;
   FileClosedFilesItem.Enabled := ReopenActions.ActionCount > 0;
 end;
-procedure TMainForm.ReopenExecute(Sender: TObject);
+procedure TAppBuilder.ReopenExecute(Sender: TObject);
 var
   F: string;
 begin
@@ -7629,7 +7659,7 @@ end;
   TMainMenu, TToolBar and TPopupMenu; it was Delphi's TActionMainMenuBar).
   Window (the open files) and Tools (the programs of Configure Tools) are made again from their
   data when they open; File's Reopen list is kept up to date (UpdateReopenMenu). }
-procedure TMainForm.WMInitMenuPopup(var Message: TWMInitMenuPopup);
+procedure TAppBuilder.WMInitMenuPopup(var Message: TWMInitMenuPopup);
 var
   Item: TMenuItem;
 begin
@@ -7653,7 +7683,7 @@ end;
   parent's items may still change, and not again while the menus stay open (WMInitMenuPopup).
   Delphi's VCL clicks a submenu's item when the submenu opens, and a submenu that is filled then
   first loses its items and gets new ones: its parent menu is made again under the submenu. }
-procedure TMainForm.FillSubmenus(Item: TMenuItem);
+procedure TAppBuilder.FillSubmenus(Item: TMenuItem);
 var
   I: Integer;
   Sub: TMenuItem;
@@ -7685,14 +7715,14 @@ begin
 end;
 
 { the menus closed: the next time a submenu opens it is filled again }
-procedure TMainForm.WMExitMenuLoop(var Message: TMessage);
+procedure TAppBuilder.WMExitMenuLoop(var Message: TMessage);
 begin
   if FFilledMenus <> nil then FFilledMenus.Clear;
   inherited;
 end;
 
 { a filled submenu's item that an expert frees (its menu made anew) leaves the list }
-procedure TMainForm.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TAppBuilder.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited;
   if (Operation = opRemove) and (FFilledMenus <> nil) then FFilledMenus.Remove(AComponent);
@@ -7701,7 +7731,7 @@ end;
 { Windows asks before it ends the session (WM_QUERYENDSESSION -> CloseQuery: the project and the
   files close, FClosing is set); when another program refuses, the session goes on and the IDE
   must work again - without what CloseQuery closed }
-procedure TMainForm.WMEndSession(var Message: TWMEndSession);
+procedure TAppBuilder.WMEndSession(var Message: TWMEndSession);
 begin
   if not Message.EndSession then FClosing := False;
   inherited;
@@ -7712,7 +7742,7 @@ end;
   design-time windows, the Customize dialog - would stay on the screen, so they are hidden with
   it and shown again with it. ShowOwnedPopups(True) shows only those that ShowOwnedPopups(False)
   hid. }
-procedure TMainForm.WMShowWindow(var Message: TWMShowWindow);
+procedure TAppBuilder.WMShowWindow(var Message: TWMShowWindow);
 begin
   inherited;
   case Message.Status of
@@ -7733,7 +7763,7 @@ begin
   Result := (Item = Line) or ((Item.Action is TContainedAction) and (TContainedAction(Item.Action).ActionList = List));
 end;
 
-procedure TMainForm.UpdatePageItems(Menu: TMenuItem; Sorted: Boolean);
+procedure TAppBuilder.UpdatePageItems(Menu: TMenuItem; Sorted: Boolean);
 const
   PageLineTag = 7901;              // the Tabs menu's line below the files, its "(no windows)"
 var
@@ -7821,7 +7851,7 @@ end;
 { Debugger Options | Map TD32 keystrokes on run: while a program is debugged, Turbo Debugger's
   keys as well - F2 toggles a breakpoint, Alt+F2 adds one, Ctrl+F4 evaluates, Ctrl+F7 adds a
   watch, Alt+F8 runs until return (the keys both have, F4 F7 F8 F9 Ctrl+F2, are the same) }
-procedure TMainForm.FormShortCut(var Msg: TWMKey; var Handled: Boolean);
+procedure TAppBuilder.FormShortCut(var Msg: TWMKey; var Handled: Boolean);
 var
   A: TAction;
   R: TSdResPage;
@@ -7850,7 +7880,7 @@ end;
 { a source line for the CPU view's disassembly (IDE text, as its list shows it): from the open
   page, else from the file as the editor would open it - its lines kept while the file stays as
   it was (its stamp), and while it is not open (its encoding may change in a page) }
-function TMainForm.SourceLineText(const FileName: string; Line: Integer): string;
+function TAppBuilder.SourceLineText(const FileName: string; Line: Integer): string;
 var
   P: TEditorPage;
   E: TSdEncoding;
@@ -7883,7 +7913,7 @@ end;
 { Goto Address (the CPU view's Ctrl+G, the editor's Debug menu): an address in hexadecimal or
   an expression of the program (a pointer) - the disassembly, or the dump when it has the focus }
 { the expression at the caret for the debugger's commands: the selection, else the word there }
-function TMainForm.CursorExpression(P: TEditorPage): string;
+function TAppBuilder.CursorExpression(P: TEditorPage): string;
 begin
   Result := '';
   if (P = nil) or not P.CodeView then Exit;
@@ -7896,7 +7926,7 @@ end;
 { Run | Inspect, and the Debug Inspector's own Inspect / Descend / New Expression / Type Cast:
   Expr in the inspector, which is shown. Delphi opens a window for each Inspect; the view keeps
   the expressions inspected before in its list instead. }
-procedure TMainForm.InspectExpression(const Expr: string);
+procedure TAppBuilder.InspectExpression(const Expr: string);
 begin
   if not FDebug.Paused then Exit;
   FDebug.MachineViewFresh(FDebugInsp);     // Inspect fills it: no catching up when it is shown
@@ -7904,7 +7934,7 @@ begin
   FDebugInsp.Inspect(FDebug.Debugger, Expr);
 end;
 
-procedure TMainForm.DebugInspDescend(Sender: TObject);
+procedure TAppBuilder.DebugInspDescend(Sender: TObject);
 begin
   if FDebugInsp.SelectedExpr <> '' then InspectExpression(FDebugInsp.SelectedExpr);
 end;
@@ -7912,7 +7942,7 @@ end;
 { a double click (and Enter, where a view has it) on a view whose local menu has the command:
   the command's action, so that both take the same path and the action's state (made current
   first: the click may have changed the selection since the last idle) }
-procedure TMainForm.ViewDblClick(Sender: TObject);
+procedure TAppBuilder.ViewDblClick(Sender: TObject);
 begin
   UpdateActionStates;
   if Sender = CallStackList then aStackViewSource.Execute
@@ -7926,7 +7956,7 @@ begin
 end;
 
 { View | Additional Message Info and the commands of its view: Delphi's Message Hints }
-procedure TMainForm.ActMsgHints(Sender: TObject);
+procedure TAppBuilder.ActMsgHints(Sender: TObject);
 begin
   if Sender = ViewAddlMsgInfoCommand then ViewDockPanel(FMsgHintsPanel)
   else if Sender = aMhClear then FMsgHints.ShowMessages(nil)
@@ -7939,7 +7969,7 @@ begin
 end;
 
 { View | Browser and the Browser's menu }
-procedure TMainForm.ActBrowser(Sender: TObject);
+procedure TAppBuilder.ActBrowser(Sender: TObject);
 begin
   if Sender = ViewBrowserCommand then ViewDockPanel(FBrowserPanel)
   else if Sender = FBrowser.aBrGoto then FBrowser.GotoSelected
@@ -7953,7 +7983,7 @@ end;
 { what the Browser browses: the active project's file and its units }
 { a project's source and the files of its units, into Files once each (Find in Files, the To-Do
   List, the Browser, Refactor); ThereOnly: only those on the disk or open }
-procedure TMainForm.AddProjectFiles(P: TSdProject; Files: TStrings; ThereOnly: Boolean);
+procedure TAppBuilder.AddProjectFiles(P: TSdProject; Files: TStrings; ThereOnly: Boolean);
 var
   I: Integer;
 
@@ -7969,7 +7999,7 @@ begin
   for I := 0 to P.UnitCount - 1 do Add(P.Units[I].FileName);
 end;
 
-procedure TMainForm.BrowserFiles(Sender: TObject; Files: TStrings);
+procedure TAppBuilder.BrowserFiles(Sender: TObject; Files: TStrings);
 begin
   AddProjectFiles(FProject, Files, True);
 end;
@@ -8011,7 +8041,7 @@ type
 
 { the files a refactoring reaches: the sources and units of the group's loaded projects and of the
   packages beside it, and the open Pascal files }
-procedure TMainForm.RefactorFiles(Files: TStrings);
+procedure TAppBuilder.RefactorFiles(Files: TStrings);
 var
   I: Integer;
   X: string;
@@ -8032,7 +8062,7 @@ end;
 
 { a file's text as a refactoring reads it: the editor's, else the file's decoded as the editor
   would (once for a refactoring) }
-function TMainForm.RefGetSource(const FileName: string; out Source: string): Boolean;
+function TAppBuilder.RefGetSource(const FileName: string; out Source: string): Boolean;
 var
   E: TSdEncoding;
   I: Integer;
@@ -8070,7 +8100,7 @@ begin
   end;
 end;
 
-procedure TMainForm.RefBegin;
+procedure TAppBuilder.RefBegin;
 begin
   RefEnd;
   FRefFiles := TStringList.Create;
@@ -8079,7 +8109,7 @@ begin
 end;
 
 { code insight reads the files that are not open from the disk again }
-procedure TMainForm.RefEnd;
+procedure TAppBuilder.RefEnd;
 var
   I: Integer;
 begin
@@ -8093,7 +8123,7 @@ begin
   FreeAndNil(FRefFiles);
 end;
 
-function TMainForm.RefRename(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
+function TAppBuilder.RefRename(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
 var
   Info: TCISymbolInfo;
   Places: TList;
@@ -8119,7 +8149,7 @@ begin
   end;
 end;
 
-function TMainForm.RefChangeParams(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
+function TAppBuilder.RefChangeParams(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
 var
   Info: TCISymbolInfo;
   Places, Params: TList;
@@ -8141,7 +8171,7 @@ end;
 
 { the text of a unit's form as a refactoring reads and changes it: the open form's (its text page's
   when it is shown as text), else the form file's (a binary one as text) }
-function RefFormTextOf(Main: TMainForm; const Pas: string; out Dfm, DfmFile: string): Boolean;
+function RefFormTextOf(Main: TAppBuilder; const Pas: string; out Dfm, DfmFile: string): Boolean;
 var
   P: TEditorPage;
 begin
@@ -8165,7 +8195,7 @@ end;
 
 { the forms a rename reaches: the component's and the handler's form and those derived from it, a
   component's references from other forms, a class's name in every form }
-procedure TMainForm.RefFormRenames(R: TRefactoring);
+procedure TAppBuilder.RefFormRenames(R: TRefactoring);
 var
   I, K: Integer;
   F: TRefFormRename;
@@ -8214,7 +8244,7 @@ end;
 { the form file that names Name - Kind: a component or a handler of the class ClassName (in its
   forms and those of its descendants), a class in any form; AsProperty: a property set in any form -;
   '' none names it }
-function TMainForm.RefFormNaming(R: TRefactoring; Kind: TRefFormKind; const ClassName, Name: string;
+function TAppBuilder.RefFormNaming(R: TRefactoring; Kind: TRefFormKind; const ClassName, Name: string;
   AsProperty: Boolean): string;
 var
   K, P, Q: Integer;
@@ -8253,7 +8283,7 @@ begin
 end;
 
 { the class of a unit's form ('' none): its page's, else its form file's }
-function TMainForm.RefFormClass(const Pas: string): string;
+function TAppBuilder.RefFormClass(const Pas: string): string;
 var
   P: TEditorPage;
   Dfm, DfmFile, Root: string;
@@ -8264,7 +8294,7 @@ begin
   else if not (RefFormTextOf(Self, Pas, Dfm, DfmFile) and DfmObjectHeader(Dfm, Root, Result)) then Result := '';
 end;
 
-function TMainForm.RefImplementMethods(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
+function TAppBuilder.RefImplementMethods(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
 var
   Items, Chosen: TList;
   Lines: TStringList;
@@ -8319,7 +8349,7 @@ begin
   end;
 end;
 
-function TMainForm.RefEncapsulateField(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
+function TAppBuilder.RefEncapsulateField(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
 var
   Info: TCISymbolInfo;
   Places: TList;
@@ -8347,7 +8377,7 @@ begin
   end;
 end;
 
-function TMainForm.RefExtractConst(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
+function TAppBuilder.RefExtractConst(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
 var
   Expr, Name: string;
   Local: Boolean;
@@ -8375,7 +8405,7 @@ begin
     D.Checked, Error);
 end;
 
-function TMainForm.RefCleanUses(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
+function TAppBuilder.RefCleanUses(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
 const
   Groups: array[0..2] of string = ('Remove', 'Move to the implementation', 'Keep (reason)');
 var
@@ -8425,7 +8455,7 @@ begin
   end;
 end;
 
-function TMainForm.RefSafeDelete(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
+function TAppBuilder.RefSafeDelete(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
 var
   Used: TStringList;
   Info: TCISymbolInfo;
@@ -8462,7 +8492,7 @@ begin
   end;
 end;
 
-function TMainForm.RefConstParams(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
+function TAppBuilder.RefConstParams(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
 var
   Params: TList;
   Lines: TStringList;
@@ -8494,7 +8524,7 @@ begin
   end;
 end;
 
-function TMainForm.RefRenameUnit(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
+function TAppBuilder.RefRenameUnit(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
 var
   Info: TCISymbolInfo;
   Places: TList;
@@ -8516,7 +8546,7 @@ begin
   end;
 end;
 
-function TMainForm.RefMoveToUnit(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
+function TAppBuilder.RefMoveToUnit(R: TRefactoring; P: TEditorPage; out Error: string): Boolean;
 var
   Info: TCISymbolInfo;
   Places: TList;
@@ -8544,7 +8574,7 @@ begin
   end;
 end;
 
-function TMainForm.RefMoveMembers(R: TRefactoring; P: TEditorPage; Up: Boolean; out Error: string): Boolean;
+function TAppBuilder.RefMoveMembers(R: TRefactoring; P: TEditorPage; Up: Boolean; out Error: string): Boolean;
 var
   Members: TList;
   Targets, Lines: TStringList;
@@ -8585,7 +8615,7 @@ end;
 
 { the files a refactoring renames (Rename Unit's unit and its form): an open unit's page saved under
   its new name - its form with it - and the old files deleted; a closed unit's files renamed }
-procedure TMainForm.RefRenameFiles(R: TRefactoring; var Problems: string);
+procedure TAppBuilder.RefRenameFiles(R: TRefactoring; var Problems: string);
 var
   I: Integer;
   OldF, NewF: string;
@@ -8624,7 +8654,7 @@ begin
 end;
 
 { a file's text now, as the refactoring read it (a form file's through its unit) }
-function TMainForm.RefCurrentText(const FileName: string; out Text: string): Boolean;
+function TAppBuilder.RefCurrentText(const FileName: string; out Text: string): Boolean;
 var
   DfmFile: string;
 begin
@@ -8634,7 +8664,7 @@ begin
     Result := RefGetSource(FileName, Text);
 end;
 
-procedure TMainForm.RefShow(R: TRefactoring);
+procedure TAppBuilder.RefShow(R: TRefactoring);
 begin
   FRefView.ShowPlan(R);
   FRefPanel.StatusText := FRefView.Summary;
@@ -8642,7 +8672,7 @@ begin
   ShowDockPanel(FRefPanel, True);
 end;
 
-procedure TMainForm.ActRefactor(Sender: TObject);
+procedure TAppBuilder.ActRefactor(Sender: TObject);
 var
   P: TEditorPage;
   R: TRefactoring;
@@ -8830,7 +8860,7 @@ end;
   editor as one undo step, a closed file's written (History keeps the text before), a form's through
   its designer (a component's or a handler's name, a class), else its page or its file }
 { Edit | Quick Fix (Alt+Enter): the fixes of the error at the caret, as a menu under it }
-procedure TMainForm.ActQuickFix(Sender: TObject);
+procedure TAppBuilder.ActQuickFix(Sender: TObject);
 var
   P: TEditorPage;
   E: TCIError;
@@ -8842,14 +8872,14 @@ end;
 
 { a Quick Fix submenu (the code editor's, the Error List's): shown with the fixes of error E of page P while
   that may have some; P nil: hidden }
-procedure TMainForm.QuickFixSubmenu(Item: TMenuItem; P: TEditorPage; const E: TCIError; GoToError: Boolean);
+procedure TAppBuilder.QuickFixSubmenu(Item: TMenuItem; P: TEditorPage; const E: TCIError; GoToError: Boolean);
 begin
   Item.Visible := (P <> nil) and P.ErrorsCurrent and HasQuickFixes(E);
   if Item.Visible then QuickFixFill(Item, P, E, GoToError);
 end;
 
 { the fixes of the error at P's caret as QuickFixPopup at ScreenPt (Alt+Enter, the light bulb) }
-procedure TMainForm.ShowQuickFixMenu(P: TEditorPage; const ScreenPt: TPoint);
+procedure TAppBuilder.ShowQuickFixMenu(P: TEditorPage; const ScreenPt: TPoint);
 var
   E: TCIError;
 begin
@@ -8858,7 +8888,7 @@ begin
   QuickFixPopup.Popup(ScreenPt.X, ScreenPt.Y);
 end;
 
-procedure TMainForm.QuickFixClear;
+procedure TAppBuilder.QuickFixClear;
 var
   I: Integer;
 begin
@@ -8869,7 +8899,7 @@ end;
 
 { Menu's items: the fixes of error E of page P (SdQuickFix), an action each (QuickFixActions); none: an
   item that says so. GoToError: the caret goes to the error before a fix is made (the Error List's menu) }
-procedure TMainForm.QuickFixFill(Menu: TMenuItem; P: TEditorPage; const E: TCIError; GoToError: Boolean);
+procedure TAppBuilder.QuickFixFill(Menu: TMenuItem; P: TEditorPage; const E: TCIError; GoToError: Boolean);
 var
   I: Integer;
   Units: TStringList;
@@ -8900,7 +8930,7 @@ end;
 
 { a fix of the menu made at once in its page, one undo step - as a refactoring's changes are made, without
   the Refactorings view's preview }
-procedure TMainForm.QuickFixExecute(Sender: TObject);
+procedure TAppBuilder.QuickFixExecute(Sender: TObject);
 var
   P: TEditorPage;
   Err: string;
@@ -8918,7 +8948,7 @@ begin
   if not ApplyQuickFix(P, TQuickFix(FQuickFixes[I]), Err) then MessageBox(Handle, PChar(Err), 'Quick Fix', MB_OK or MB_ICONINFORMATION);
 end;
 
-function TMainForm.ApplyQuickFix(P: TEditorPage; F: TQuickFix; out Err: string): Boolean;
+function TAppBuilder.ApplyQuickFix(P: TEditorPage; F: TQuickFix; out Err: string): Boolean;
 var
   R: TRefactoring;
 begin
@@ -8931,7 +8961,7 @@ begin
   end;
 end;
 
-procedure TMainForm.SweepUnitIndex(const FromFile: string);
+procedure TAppBuilder.SweepUnitIndex(const FromFile: string);
 begin
   if not EditorOptions.CompleteAllUnits or (FromFile = '') then Exit;
   FUnitIndex.Sweep(FromFile);
@@ -8939,13 +8969,13 @@ begin
 end;
 
 { a step of the index's pass - a budget that leaves the keyboard and the painting their turn }
-procedure TMainForm.UnitIndexTimerTick(Sender: TObject);
+procedure TAppBuilder.UnitIndexTimerTick(Sender: TObject);
 begin
   if FUnitIndex.Step(30) then UnitIndexTimer.Enabled := False;
 end;
 
 { Code Lens: a file's stamp - its page's text version while it is open, else the file's age }
-function TMainForm.LensStamp(const FileName: string): string;
+function TAppBuilder.LensStamp(const FileName: string): string;
 var
   P: TEditorPage;
 begin
@@ -8956,7 +8986,7 @@ end;
 
 { the places of a lens (TCIPlace; the menu takes them) at ScreenPt; a routine's lens (Routine: the offset of its name
   in FileName; -1 none) first Call Hierarchy }
-procedure TMainForm.ShowLensPlaces(Places: TList; const ScreenPt: TPoint; const FileName: string; Routine: Integer);
+procedure TAppBuilder.ShowLensPlaces(Places: TList; const ScreenPt: TPoint; const FileName: string; Routine: Integer);
 begin
   FLensFile := FileName;
   FLensRoutine := Routine;
@@ -8968,7 +8998,7 @@ end;
   (LensActions) - Captions[I] with the icon index its object holds, else "File(line): text" with the go-to-line
   icon -, at most MaxLensItems; first a copy of Lead running LeadExecute (nil: none); Empty: the note when there are
   no places }
-procedure TMainForm.ShowPlaceMenu(Places: TList; const ScreenPt: TPoint; Lead: TAction; LeadExecute: TNotifyEvent;
+procedure TAppBuilder.ShowPlaceMenu(Places: TList; const ScreenPt: TPoint; Lead: TAction; LeadExecute: TNotifyEvent;
   Captions: TStrings; const Empty: string);
 const
   MaxLensItems = 40;
@@ -9019,7 +9049,7 @@ end;
 
 { the override markers' model: the project group's units (RefactorFiles) and FileName, made again when a text or
   the files changed since }
-function TMainForm.TypeModel(const FileName: string): TCIBrowseModel;
+function TAppBuilder.TypeModel(const FileName: string): TCIBrowseModel;
 var
   Files: TStringList;
   Key: string;
@@ -9046,7 +9076,7 @@ end;
 
 { the project FileName is the file of or a unit of: the active one, else one of the group's or of the packages beside
   it; the active one when it is in none }
-function TMainForm.ProjectOfFile(const FileName: string): TSdProject;
+function TAppBuilder.ProjectOfFile(const FileName: string): TSdProject;
 var
   I: Integer;
 
@@ -9071,7 +9101,7 @@ end;
   made again when the project's files changed; after an edit only the files of the pages open now and of those open
   at the last look (closed without saving: back as the disk has them) are read again, when their text changed.
   FileName's node in Focus (a file outside the project is taken in with what it reaches) }
-function TMainForm.UnitGraph(const FileName: string; out Focus: TUnitNode): TUnitGraph;
+function TAppBuilder.UnitGraph(const FileName: string; out Focus: TUnitNode): TUnitGraph;
 var
   P: TSdProject;
   Dirs: TStringList;
@@ -9161,7 +9191,7 @@ begin
 end;
 
 { Project | Unit Dependencies: the active project's file, its Diagram tab in Units mode }
-procedure TMainForm.ShowUnitDependencies;
+procedure TAppBuilder.ShowUnitDependencies;
 var
   Page: TEditorPage;
 begin
@@ -9175,7 +9205,7 @@ end;
 { the Diagram tab's Why Does It Use It? for the two units of its LinkPair, in Search Results: a unit its clause names -
   the place of the clause, then every name of the text that names a declaration of that unit; another - the shortest
   chain of uses from the one to the other, each use's place in its clause }
-procedure TMainForm.DiagramWhyUses;
+procedure TAppBuilder.DiagramWhyUses;
 var
   P: TEditorPage;
   Graph: TUnitGraph;
@@ -9273,7 +9303,7 @@ end;
 
 { the methods behind the override marker of Line of Page as a menu at ScreenPt: Type Hierarchy of the method's class
   first, then the method it overrides and those that override it }
-procedure TMainForm.ShowOverrideMenu(Page: TEditorPage; Line: Integer; const ScreenPt: TPoint);
+procedure TAppBuilder.ShowOverrideMenu(Page: TEditorPage; Line: Integer; const ScreenPt: TPoint);
 var
   Model: TCIBrowseModel;
   Nav: TCINavigation;
@@ -9324,7 +9354,7 @@ begin
 end;
 
 
-procedure TMainForm.LensPlaceExecute(Sender: TObject);
+procedure TAppBuilder.LensPlaceExecute(Sender: TObject);
 var
   I: Integer;
   P: TCIPlace;
@@ -9337,7 +9367,7 @@ begin
 end;
 
 { the lens's Call Hierarchy: its routine's }
-procedure TMainForm.LensHierarchyExecute(Sender: TObject);
+procedure TAppBuilder.LensHierarchyExecute(Sender: TObject);
 var
   Src: string;
 begin
@@ -9346,7 +9376,7 @@ end;
 
 { the Call Hierarchy view of the routine at Pos of a file's text (Search | Call Hierarchy, the editor's
   menu, a routine's lens) }
-procedure TMainForm.ShowCallHierarchy(const FileName, Source: string; Pos: Integer);
+procedure TAppBuilder.ShowCallHierarchy(const FileName, Source: string; Pos: Integer);
 begin
   if FCallView.ShowAt(FileName, Source, Pos) then ViewDockPanel(FCallPanel)
   else
@@ -9356,13 +9386,13 @@ end;
 
 { the files a call hierarchy searches: those a refactoring reaches (the project group's units, the open
   Pascal files) }
-procedure TMainForm.CallHierarchyFiles(Sender: TObject; Files: TStrings);
+procedure TAppBuilder.CallHierarchyFiles(Sender: TObject; Files: TStrings);
 begin
   RefactorFiles(Files);
 end;
 
 { Search | Call Hierarchy and the view's menu }
-procedure TMainForm.ActCallHierarchy(Sender: TObject);
+procedure TAppBuilder.ActCallHierarchy(Sender: TObject);
 var
   P: TEditorPage;
 begin
@@ -9381,7 +9411,7 @@ end;
 
 { the Type Hierarchy view of the class or interface at Pos of a file's text (Search | Type Hierarchy, the editor's
   menu) }
-procedure TMainForm.ShowTypeHierarchy(const FileName, Source: string; Pos: Integer);
+procedure TAppBuilder.ShowTypeHierarchy(const FileName, Source: string; Pos: Integer);
 begin
   if FTypeView.ShowAt(FileName, Source, Pos) then ViewDockPanel(FTypePanel)
   else
@@ -9390,13 +9420,13 @@ begin
 end;
 
 { an override marker's menu: the Type Hierarchy of its method's class }
-procedure TMainForm.OverrideHierarchyExecute(Sender: TObject);
+procedure TAppBuilder.OverrideHierarchyExecute(Sender: TObject);
 begin
   if (FOverrideClass <> '') and FTypeView.ShowType(FOverrideFile, FOverrideClass) then ViewDockPanel(FTypePanel);
 end;
 
 { Search | Type Hierarchy and the view's menu }
-procedure TMainForm.ActTypeHierarchy(Sender: TObject);
+procedure TAppBuilder.ActTypeHierarchy(Sender: TObject);
 var
   P: TEditorPage;
 begin
@@ -9416,7 +9446,7 @@ end;
 { Search | Peek Definition (Alt+F12): in a Pascal file's code the declaration at the caret laid into the code
   (TEditorPage.PeekDefinition); on a designed form or a form's text the key stays Delphi 7's View as Text / View as
   Form, which no main menu item holds }
-procedure TMainForm.ActPeekDecl(Sender: TObject);
+procedure TAppBuilder.ActPeekDecl(Sender: TObject);
 var
   P: TEditorPage;
 begin
@@ -9427,7 +9457,7 @@ end;
 
 { the changes of a refactoring to file F made in its open page P, the last first (the places before them
   stay where they are), as one undo step }
-procedure TMainForm.RefEditPage(P: TEditorPage; R: TRefactoring; const F: string);
+procedure TAppBuilder.RefEditPage(P: TEditorPage; R: TRefactoring; const F: string);
 var
   Ed: TSciEdit;
   K: Integer;
@@ -9444,7 +9474,7 @@ begin
   FServices.PageChanged(P);
 end;
 
-procedure TMainForm.RefApply(Sender: TObject);
+procedure TAppBuilder.RefApply(Sender: TObject);
 var
   R: TRefactoring;
   Files: TStringList;
@@ -9554,7 +9584,7 @@ begin
     MessageBox(Handle, PChar('Some changes could not be made:' + Problems), 'Refactor', MB_OK or MB_ICONWARNING);
 end;
 
-procedure TMainForm.RefDiscard(Sender: TObject);
+procedure TAppBuilder.RefDiscard(Sender: TObject);
 begin
   FRefView.Clear;
   FRefPanel.StatusText := '';
@@ -9562,7 +9592,7 @@ begin
 end;
 
 { a change opened: its line in the code; a form file's change: the unit's form }
-procedure TMainForm.RefOpen(Sender: TObject; const FileName: string; Line: Integer);
+procedure TAppBuilder.RefOpen(Sender: TObject; const FileName: string; Line: Integer);
 begin
   if SameText(ExtractFileExt(FileName), '.dfm') then
   begin
@@ -9573,7 +9603,7 @@ begin
     ShowFileLine(FileName, Line, 1);
 end;
 
-procedure TMainForm.RebuildBrowser;
+procedure TAppBuilder.RebuildBrowser;
 begin
   FBrowserStale := False;
   FBrowser.Rebuild;
@@ -9582,7 +9612,7 @@ end;
 { a file saved: the Browser shown is made again once the saves of this command are over (Save All:
   once), when the file is one of the active project's; a compile that rebuilds it first makes that
   rebuild needless }
-procedure TMainForm.BrowserFileSaved(const FileName: string);
+procedure TAppBuilder.BrowserFileSaved(const FileName: string);
 var
   Files: TStringList;
 begin
@@ -9600,7 +9630,7 @@ begin
   PostMessage(Handle, WM_SDBROWSERREBUILD, 0, 0);
 end;
 
-procedure TMainForm.WMBrowserRebuild(var Message: TMessage);
+procedure TAppBuilder.WMBrowserRebuild(var Message: TMessage);
 begin
   FBrowserPosted := False;
   if FClosing or not FBrowserStale or not FBrowserPanel.Showing then Exit;
@@ -9609,7 +9639,7 @@ end;
 
 { ---------------------------------------------------------------- updates }
 
-procedure TMainForm.CheckForUpdates(Manual: Boolean);
+procedure TAppBuilder.CheckForUpdates(Manual: Boolean);
 begin
   if FUpdateCheck <> nil then Exit;
   if not Manual then
@@ -9639,7 +9669,7 @@ end;
   settings' folder (error.log), run without a window and waited for - -NoOpen: its hidden console would
   count as one of its own, and it would open the report itself -; the report opens in the editor -
   read again when a page shows it already }
-procedure TMainForm.CreateBugReport;
+procedure TAppBuilder.CreateBugReport;
 var
   Exe, Report, Output: string;
   Code: Cardinal;
@@ -9650,8 +9680,7 @@ begin
   Report := SettingsDir + 'bugreport.txt';
   if not FileExistsU(Exe) then
   begin
-    MessageBox(Handle, PChar(Format('%s is missing: install D7 Studio again.', [Exe])), AppTitle,
-      MB_OK or MB_ICONERROR);
+    ReportMissingFile(Exe);
     Exit;
   end;
   Screen.Cursor := crHourGlass;
@@ -9674,7 +9703,7 @@ begin
   OpenFile(Report, True);
 end;
 
-procedure TMainForm.UpdateCheckFailed(const Error: string);
+procedure TAppBuilder.UpdateCheckFailed(const Error: string);
 begin
   MessageBox(Handle, PChar('D7 Studio could not check for updates.'#13#10#13#10 + Error), AppTitle,
     MB_OK or MB_ICONERROR);
@@ -9682,7 +9711,7 @@ end;
 
 { the check's OnTerminate, in the main thread. An automatic check that failed says nothing and runs
   again at the next start }
-procedure TMainForm.UpdateCheckEnded(Sender: TObject);
+procedure TAppBuilder.UpdateCheckEnded(Sender: TObject);
 var
   C: TSdUpdateCheck;
   Msg: string;
@@ -9721,7 +9750,7 @@ end;
 { the newer release's dialog; with its setup downloaded and checked, D7 Studio closes as File | Exit
   does (modified files are asked about) and D7Studio.dpr starts the setup. The dialog shows once for
   both checks: a release the automatic check still holds is dropped with it }
-procedure TMainForm.WMShowUpdate(var Message: TMessage);
+procedure TAppBuilder.WMShowUpdate(var Message: TMessage);
 var
   Setup: string;
   OK: Boolean;
@@ -9741,7 +9770,7 @@ begin
   end;
 end;
 
-procedure TMainForm.BrowserGoto(Sender: TObject; const FileName: string; Line, Col: Integer);
+procedure TAppBuilder.BrowserGoto(Sender: TObject; const FileName: string; Line, Col: Integer);
 begin
   FServices.OpenFileAt(FileName, Line, Col);
 end;
@@ -9749,7 +9778,7 @@ end;
 { project groups: Project | Add New / Existing Project, the Project Manager's Save Project Group
   (As), Activate, Remove Project, and the commands of the chosen project node - Save, Options,
   Compile, Build, View Source, Package Editor act on that project, active or not (Delphi's TStdProjectContainer) }
-procedure TMainForm.ActGroup(Sender: TObject);
+procedure TAppBuilder.ActGroup(Sender: TObject);
 var
   P: TSdProject;
 begin
@@ -9774,7 +9803,7 @@ end;
 
 { the Object Repository and the component templates: the designer's Add to Repository (a form),
   Project | Add to Repository, Tools | Repository, Component | Create Component Template }
-procedure TMainForm.ActRepository(Sender: TObject);
+procedure TAppBuilder.ActRepository(Sender: TObject);
 begin
   if Sender = aDsnAddToRepository then AddToRepository(False)
   else if Sender = ProjectAddRepositoryCommand then AddToRepository(True)
@@ -9786,13 +9815,13 @@ end;
 { an inspector row whose property Revert to Inherited can take back: a property of the selected
   components themselves (the designer reverts a property by its name: a sub-property's name - the
   Color of Font.Color - would name another one) }
-function TMainForm.RevertableRow(R: Integer): Boolean;
+function TAppBuilder.RevertableRow(R: Integer): Boolean;
 begin
   Result := (R >= 0) and (R < FInspector.Grid.RowCount) and not FInspector.Grid.IsCategoryRow(R) and
     FInspector.Grid.Rows[R].Top;
 end;
 
-procedure TMainForm.ActRevert(Sender: TObject);
+procedure TAppBuilder.ActRevert(Sender: TObject);
 var
   D: TFormDesigner;
   R: Integer;
@@ -9808,7 +9837,7 @@ begin
     D.RevertToInherited;
 end;
 
-procedure TMainForm.ActCpu(Sender: TObject);
+procedure TAppBuilder.ActCpu(Sender: TObject);
 var
   L: TListBox;
   S: string;
@@ -9841,7 +9870,7 @@ begin
   if S <> '' then Clipboard.AsText := S;
 end;
 
-procedure TMainForm.ActDebugInsp(Sender: TObject);var
+procedure TAppBuilder.ActDebugInsp(Sender: TObject);var
   V: TDbgVar;
   S, Err: string;
 begin
@@ -9873,7 +9902,7 @@ end;
 { the address an address text names, as Delphi takes it (Goto Address, the address and data
   breakpoints): a hexadecimal number with or without $, else an expression of the stopped program
   whose value is an address ('@X', a pointer, an integer) }
-function TMainForm.ParseAddress(const Text: string; out Addr: Cardinal): Boolean;
+function TAppBuilder.ParseAddress(const Text: string; out Addr: Cardinal): Boolean;
 var
   S, V: string;
   A: Int64;
@@ -9896,7 +9925,7 @@ begin
   if Result then Addr := Cardinal(A);
 end;
 
-procedure TMainForm.CpuGotoAddress(Sender: TObject);
+procedure TAppBuilder.CpuGotoAddress(Sender: TObject);
 var
   S: string;
   A: Cardinal;
@@ -9914,7 +9943,7 @@ begin
 end;
 
 { the CPU view's disassembly: 1 an enabled address breakpoint at Addr, 2 a disabled one, 0 none }
-function TMainForm.CpuBreakpointAt(Addr: Cardinal): Integer;
+function TAppBuilder.CpuBreakpointAt(Addr: Cardinal): Integer;
 var
   BP: TDbgBreakpoint;
 begin
@@ -9925,7 +9954,7 @@ end;
 { the focus moved: the dock's captions show where it is }
 { Environment Options | Components: the view's look, its tool bar and letter bar, Component Bar's sort
   order, filter mode, filter reset, list colour and the shortcut of View | Components }
-procedure TMainForm.ApplyCompBarOptions;
+procedure TAppBuilder.ApplyCompBarOptions;
 begin
   FCompBar.Classic := EnvOptions.CompClassic;
   FCompBar.HideCategory := EnvOptions.CompHideCategory;
@@ -9940,12 +9969,12 @@ begin
   aViewComponents.ShortCut := EnvOptions.CompHotkey;
 end;
 
-procedure TMainForm.ActiveControlChange(Sender: TObject);
+procedure TAppBuilder.ActiveControlChange(Sender: TObject);
 begin
   if not FClosing and (FDock <> nil) then FDock.FocusChanged;
 end;
 
-procedure TMainForm.TabPopupPopup(Sender: TObject);
+procedure TAppBuilder.TabPopupPopup(Sender: TObject);
 begin
   UpdatePageItems(pmTabPages, EditorOptions.SortPagesMenu);
   pmTabPages.Enabled := FDocs.Count > 0;      // files and resources
@@ -9958,7 +9987,7 @@ end;
   first and View as Form, Read Only and Message View go into a View submenu - items with Tag 1
   are shown only then, those with Tag 2 only otherwise; an expert's items (Tag 0) stay as they
   are. }
-procedure TMainForm.EditorLocalMenuPopup(Sender: TObject);
+procedure TAppBuilder.EditorLocalMenuPopup(Sender: TObject);
 var
   I: Integer;
   Lift, Tests: Boolean;
@@ -9989,7 +10018,7 @@ begin
   QuickFixSubmenu(pmEdQuickFix, P, E, False);
 end;
 
-procedure TMainForm.WindowExecute(Sender: TObject);
+procedure TAppBuilder.WindowExecute(Sender: TObject);
 var
   I: Integer;
 begin
@@ -9999,7 +10028,7 @@ end;
 
 { a floating window of the Tabs menu to the front - Tag: a floating dock group's view, or a
   design-time window; looked for again, the menu was made when it opened }
-procedure TMainForm.FloatWindowExecute(Sender: TObject);
+procedure TAppBuilder.FloatWindowExecute(Sender: TObject);
 var
   I: Integer;
   T: TObject;
@@ -10028,7 +10057,7 @@ end;
 { Tools: the programs of Configure Tools (Delphi's "Transfer" list) after Configure Tools }
 { the transfer tools after Configure Tools, a line above them; what an expert put into the menu
   stays where it is }
-procedure TMainForm.UpdateToolsMenu;
+procedure TAppBuilder.UpdateToolsMenu;
 var
   I: Integer;
   L: TStringList;
@@ -10053,7 +10082,7 @@ begin
   end;
 end;
 
-procedure TMainForm.ToolExecute(Sender: TObject);
+procedure TAppBuilder.ToolExecute(Sender: TObject);
 var
   T: TTransferTool;
   Exe, Params, Dir: string;
@@ -10076,7 +10105,7 @@ end;
 { Delphi's macros of Configure Tools: $EXENAME, $EDNAME, $PARAMS, $ROW, $COL, $CURTOKEN,
   $PATH(), $DIR(), $NAME(), $NAMEONLY(), $EXT(); $SAVE, $SAVEALL and $PROMPT are actions and
   vanish from the text }
-function TMainForm.ExpandTransferMacros(const S: string): string;
+function TAppBuilder.ExpandTransferMacros(const S: string): string;
 const
   FileMacros: array[0..4] of string = ('$PATH(', '$DIR(', '$NAME(', '$NAMEONLY(', '$EXT(');
 var
@@ -10139,7 +10168,7 @@ begin
 end;
 
 { File | New | Other, Save Project As, Use Unit, Print }
-procedure TMainForm.ActFile(Sender: TObject);
+procedure TAppBuilder.ActFile(Sender: TObject);
 var
   PO: TPrintOptions;
   P: TEditorPage;
@@ -10187,7 +10216,7 @@ end;
   index has for it - WinHelp's list when there are several, the index at the word when there is
   none (HELP_PARTIALKEY, as Delphi 7 asks). Not in the cloaked test instance: the viewer is a
   process of its own, whose windows the test guard cannot cloak. }
-procedure TMainForm.OpenHelpFile(const FileName: string; const Keyword: string);
+procedure TAppBuilder.OpenHelpFile(const FileName: string; const Keyword: string);
 var
   K: WideString;
 begin
@@ -10209,7 +10238,7 @@ begin
 end;
 
 { WinHelp closes once no program needs it any more }
-procedure TMainForm.CloseHelp;
+procedure TAppBuilder.CloseHelp;
 begin
   if LastHelpFile <> '' then WinHelpW(Handle, PWideChar(LastHelpFile), HELP_QUIT, 0);
 end;
@@ -10217,7 +10246,7 @@ end;
 { D7 Studio's help file (SdHelp.HelpFileName) in WinHelp's window: Command and Data as WinHelp
   takes them, a macro's text in Macro (HELP_COMMAND). False, after saying so, when it is not
   installed; not in the cloaked test instance (OpenHelpFile) }
-function TMainForm.StudioHelp(Command: UINT; Data: DWORD; const Macro: WideString): Boolean;
+function TAppBuilder.StudioHelp(Command: UINT; Data: DWORD; const Macro: WideString): Boolean;
 var
   F: string;
 begin
@@ -10241,7 +10270,7 @@ end;
   Delphi 7's VCL help at the chosen property or component, as Delphi 7's do; elsewhere the help
   map (SdHelp.HelpTargetFor) gives D7 Studio's topic or Delphi 7's keyword of the dialog, Options
   page or view. False where neither applies: the key goes on (Topic Search in the code editor) }
-function TMainForm.ContextHelp(Wnd: HWND): Boolean;
+function TAppBuilder.ContextHelp(Wnd: HWND): Boolean;
 var
   C: TWinControl;
   Context: Integer;
@@ -10255,6 +10284,8 @@ begin
     C := FindControl(Wnd);
   end;
   if C = nil then Exit;
+  { an expert's message in the Messages view: the key goes on to the list, which calls its help }
+  if OtaMessageHasOwnHelp(C) then Exit;
   if (FInspector <> nil) and ((C = FInspector) or FInspector.ContainsControl(C)) then
   begin
     PropertyHelp(True);
@@ -10284,7 +10315,7 @@ end;
 { Help: D7 Studio's help for the IDE - also Delphi 7's Help Contents and Delphi Tools, which experts
   may run (their menu items are hidden) -; Delphi 7's own files for the language and what relates
   to it, each action naming its file by its Tag (SdHelp.LanguageHelpFiles); the Windows SDK }
-procedure TMainForm.ActHelp(Sender: TObject);
+procedure TAppBuilder.ActHelp(Sender: TObject);
 var
   T: Integer;
 begin
@@ -10301,7 +10332,7 @@ end;
 { Topic Search (F1 in the code editor): Word in Delphi 7's help of the language - the first of its
   files whose index has it (SdHelp.LanguageHelpFor), its index at the word; without one, the
   language reference's index at the word }
-procedure TMainForm.TopicSearch(const Word: string);
+procedure TAppBuilder.TopicSearch(const Word: string);
 var
   F: string;
 begin
@@ -10312,7 +10343,7 @@ end;
 
 { --- the editor's menu (Delphi 7's) --- }
 
-procedure TMainForm.ActEditorMenu(Sender: TObject);
+procedure TAppBuilder.ActEditorMenu(Sender: TObject);
 var
   Ed: TSciEdit;
   S, E: Integer;
@@ -10351,7 +10382,7 @@ begin
 end;
 
 { Toggle Bookmarks (Shift+Ctrl+0..9) and Goto Bookmarks (Ctrl+0..9): Tag 10.. and 20.. }
-procedure TMainForm.ActBookmark(Sender: TObject);
+procedure TAppBuilder.ActBookmark(Sender: TObject);
 var
   P: TEditorPage;
   N: Integer;
@@ -10365,7 +10396,7 @@ end;
 { Open File at Cursor (Ctrl+Enter): the name at the caret - a unit of a uses clause, the file of
   an include or resource directive, any name of a file - from the unit's folder, the project's,
   the search and library paths }
-procedure TMainForm.OpenFileAtCursor;
+procedure TAppBuilder.OpenFileAtCursor;
 const
   FileChars = ['A'..'Z', 'a'..'z', '0'..'9', '_', '.', '\', '/', ':', '-', '$', '~'];
 var
@@ -10409,7 +10440,7 @@ end;
 
 { Delphi's Add To-Do Item for Mode with V; the owners and categories offered are those of the
   items the To-Do List shows }
-function TMainForm.TodoDialog(Mode: TTodoDlgMode; var V: TTodoValues): Boolean;
+function TAppBuilder.TodoDialog(Mode: TTodoDlgMode; var V: TTodoValues): Boolean;
 var
   Owners, Cats: TStringList;
 begin
@@ -10427,7 +10458,7 @@ end;
 
 { Add To-Do Item (Shift+Ctrl+T): Delphi's dialog; the comment ("TODO ..." in braces) goes in at the caret
   (Delphi's format, TodoText) - its text on one line, a closing brace in it as ")" }
-procedure TMainForm.AddTodoItem;
+procedure TAppBuilder.AddTodoItem;
 var
   V: TTodoValues;
   S, Comment: string;
@@ -10453,7 +10484,7 @@ end;
 { the To-Do List's Add... (Delphi's): the item goes first into the project's To-Do file
   (<project>.todo, "TODO ..." in braces and a line break) - made and named in the project source
   ("%ToDo" entry) the first time; the dialog offers the values of its last OK again }
-procedure TMainForm.AddProjectTodo;
+procedure TAppBuilder.AddProjectTodo;
 var
   F, Src, Item: string;
   E: TSdEncoding;
@@ -10488,7 +10519,7 @@ end;
 { the text of a file as the To-Do List reads and changes it: the editor's when the file is
   open, else the file's decoded (E: the encoding); in the system code page, the list's and its
   dialogs', when the way back loses nothing (Ansi), else in its encoding as it is }
-function TMainForm.TodoSource(const FileName: string; out E: TSdEncoding; out Ansi: Boolean): string;
+function TAppBuilder.TodoSource(const FileName: string; out E: TSdEncoding; out Ansi: Boolean): string;
 var
   A: string;
 begin
@@ -10500,7 +10531,7 @@ end;
 
 { ... and the text changed in that form back: into the editor (one undo step; saved with Save),
   else into the file in its encoding }
-procedure TMainForm.SetTodoSource(const FileName, Text: string; const E: TSdEncoding; Ansi, Save: Boolean);
+procedure TAppBuilder.SetTodoSource(const FileName, Text: string; const E: TSdEncoding; Ansi, Save: Boolean);
 var
   P: TEditorPage;
   S: string;
@@ -10518,7 +10549,7 @@ end;
 
 { Edit and Delete may change an item: one of the To-Do file, or one of a file open in the editor
   (Delphi's CanEdit: the file has an edit view) that is not read-only }
-function TMainForm.TodoCanEdit(Item: TSdTodoItem): Boolean;
+function TAppBuilder.TodoCanEdit(Item: TSdTodoItem): Boolean;
 var
   P: TEditorPage;
 begin
@@ -10536,7 +10567,7 @@ end;
 { Edit (Delphi's SetText, SetOwner ...) and Delete: the item's comment becomes NewComment ('':
   taken out) - in the editor (one undo step, not saved, as Delphi changes the buffer), in the
   project's To-Do file (written) }
-procedure TMainForm.ChangeTodoComment(Item: TSdTodoItem; const NewComment: string);
+procedure TAppBuilder.ChangeTodoComment(Item: TSdTodoItem; const NewComment: string);
 var
   Src: string;
   At: Integer;
@@ -10558,7 +10589,7 @@ end;
 
 { Edit... (Delphi's): Edit To-Do Item with the item's values; what changed is changed in its
   comment (TodoEditComment) }
-procedure TMainForm.EditTodo(Item: TSdTodoItem);
+procedure TAppBuilder.EditTodo(Item: TSdTodoItem);
 var
   V: TTodoValues;
   S: string;
@@ -10595,7 +10626,7 @@ end;
 { --- desktops: the arrangement of the panes under a name (View | Desktops, the Desktops button
   of the tool bar); the debug desktop is the one shown while the debugger runs --- }
 
-procedure TMainForm.SaveNamedDesktop(const Name: string);
+procedure TAppBuilder.SaveNamedDesktop(const Name: string);
 begin
   FDock.Save(Settings, 'Desktop:' + Name);
   Settings.WriteString('Desktops', Name, '1');
@@ -10605,7 +10636,7 @@ begin
 end;
 
 { the user's choice (the Desktops dialog): the desktop shown and the current one from now on }
-procedure TMainForm.LoadNamedDesktop(const Name: string);
+procedure TAppBuilder.LoadNamedDesktop(const Name: string);
 begin
   if not ShowNamedDesktop(Name) or (Copy(Name, 1, 1) = '.') then Exit;
   Settings.WriteString('Desktops', '.Current', Name);
@@ -10614,14 +10645,14 @@ end;
 
 { a saved desktop shown - the debug desktop and the way back from it: the current one stays
   what the user chose (False: no such desktop) }
-function TMainForm.ShowNamedDesktop(const Name: string): Boolean;
+function TAppBuilder.ShowNamedDesktop(const Name: string): Boolean;
 begin
   Result := (Name <> '') and Settings.ValueExists('Desktops', Name);
   if Result then LoadArrangement('Desktop:' + Name);
 end;
 
 { a saved desktop goes; it is no longer the current one, nor the debug desktop }
-procedure TMainForm.DeleteNamedDesktop(const Name: string);
+procedure TAppBuilder.DeleteNamedDesktop(const Name: string);
 begin
   Settings.DeleteKey('Desktops', Name);
   Settings.EraseSection('Desktop:' + Name);
@@ -10632,14 +10663,14 @@ begin
 end;
 
 { the desktop shown while the debugger runs ('': none) }
-procedure TMainForm.SetDebugDesktop(const Name: string);
+procedure TAppBuilder.SetDebugDesktop(const Name: string);
 begin
   if Name = '' then Settings.DeleteKey('Desktops', '.Debug')
   else Settings.WriteString('Desktops', '.Debug', Name);
 end;
 
 { View | Desktops | Desktops... and the title bar's desktops box: the dialog of the saved desktops }
-procedure TMainForm.ShowDesktops;
+procedure TAppBuilder.ShowDesktops;
 var
   H: TDesktopHandlers;
 begin
@@ -10654,7 +10685,7 @@ begin
   DesktopsDialog(Self, H);
 end;
 
-procedure TMainForm.DesktopState(out Shown, Debug: string);
+procedure TAppBuilder.DesktopState(out Shown, Debug: string);
 begin
   Shown := FShownDesktop;
   Debug := Settings.ReadString('Desktops', '.Debug', '');
@@ -10662,7 +10693,7 @@ end;
 
 { a saved desktop under another name (one not taken, or the same in another case): its arrangement,
   and its roles - the current one, the debug desktop, the one shown - go with it }
-procedure TMainForm.RenameNamedDesktop(const OldName, NewName: string);
+procedure TAppBuilder.RenameNamedDesktop(const OldName, NewName: string);
 var
   L: TStringList;
   I: Integer;
@@ -10694,7 +10725,7 @@ end;
 
 { D7 Studio's own layout on screen (as it is when there are no settings): no saved desktop is shown,
   nor the current one any more - the next start without Autosave Desktop shows the layout saved last }
-procedure TMainForm.ResetDesktop;
+procedure TAppBuilder.ResetDesktop;
 begin
   LoadArrangement('Default', FDefaultArrangement);
   Settings.DeleteKey('Desktops', '.Current');
@@ -10705,7 +10736,7 @@ end;
   Customize put on a bar: the saved desktops, the one shown checked (the debug desktop while the
   debugger runs) - choosing one is the Desktops dialog's Load: shown, and the current desktop from
   now on -, then View | Desktops' commands }
-procedure TMainForm.DesktopsMenuPopup(Sender: TObject);
+procedure TAppBuilder.DesktopsMenuPopup(Sender: TObject);
 var
   L: TStringList;
   I: Integer;
@@ -10738,25 +10769,25 @@ end;
 
 { the desktops in one place: the title bar's box while Preferences' Show desktops on the title bar
   is on, else the tool row's Desktops bar }
-procedure TMainForm.ShowDesktopsPlace;
+procedure TAppBuilder.ShowDesktopsPlace;
 begin
   FDesktopBox.Shown := EnvOptions.TitleBarDesktops;
   DesktopBar.Visible := not EnvOptions.TitleBarDesktops;
 end;
 
-procedure TMainForm.ShowDesktopName(const Name: string);
+procedure TAppBuilder.ShowDesktopName(const Name: string);
 begin
   FShownDesktop := Name;
   if FDesktopBox <> nil then FDesktopBox.Text := Name;
 end;
 
-procedure TMainForm.DesktopExecute(Sender: TObject);
+procedure TAppBuilder.DesktopExecute(Sender: TObject);
 begin
   LoadNamedDesktop(TAction(Sender).Hint);
 end;
 
 { the saved desktops, sorted ([Desktops]; .Current and .Debug are not desktops) }
-procedure TMainForm.DesktopNames(L: TStringList);
+procedure TAppBuilder.DesktopNames(L: TStringList);
 var
   I: Integer;
 begin
@@ -10767,7 +10798,7 @@ begin
 end;
 
 { the drop-down of Run on the Debug tool bar: the process being debugged }
-procedure TMainForm.ProcessMenuPopup(Sender: TObject);
+procedure TAppBuilder.ProcessMenuPopup(Sender: TObject);
 var
   P: TSdProject;
 begin
@@ -10789,20 +10820,20 @@ begin
 end;
 
 { the tool bar's menu: Customize, Reset }
-procedure TMainForm.ActToolbar(Sender: TObject);
+procedure TAppBuilder.ActToolbar(Sender: TObject);
 begin
   if Sender = ViewCustomizeCommand then ShowCustomize
   else if Sender = aTbReset then ResetToolbar;
 end;
 
 { Reset while the tool bar has other buttons than the .dfm's }
-procedure TMainForm.ToolbarsPopupPopup(Sender: TObject);
+procedure TAppBuilder.ToolbarsPopupPopup(Sender: TObject);
 begin
   aTbReset.Enabled := ToolbarButtonsText(MainBar) <> FDefaultButtons;
 end;
 
 { File | Use Unit: a unit of the project goes into the uses clause of the implementation }
-procedure TMainForm.UseUnit;
+procedure TAppBuilder.UseUnit;
 var
   P: TEditorPage;
   L, Used: TStringList;
@@ -10839,7 +10870,7 @@ end;
 
 { File | Save Project As: the active project's file under a new name (with its .dof, .res and
   .cfg), the paths of its units relative to the new folder }
-procedure TMainForm.SaveProjectAs;
+procedure TAppBuilder.SaveProjectAs;
 begin
   SaveProjectAsName(FProject, '');
 end;
@@ -10849,7 +10880,7 @@ end;
   changed), its options and resources copied. Its entry follows (Delphi's TWorkspace.RenameProject):
   every file stays open, the page of its source shows the new file, its Open Tools API module takes
   the new name, the group is modified (a project of it). True when the project has the name now. }
-function TMainForm.ProjectSourceFor(P: TSdProject; const NewName: string; out Src: string;
+function TAppBuilder.ProjectSourceFor(P: TSdProject; const NewName: string; out Src: string;
   out E: TSdEncoding): Boolean;
 var
   NewDir, Rel, Rc, Res: string;
@@ -10881,7 +10912,7 @@ end;
   the page of its source follow the new name, the program's name and its units' paths change in
   that source unsaved; nothing is written - the source, its options and its .res go there when the
   project is saved }
-function TMainForm.RenameProjectOnly(P: TSdProject; const AName: string): Boolean;
+function TAppBuilder.RenameProjectOnly(P: TSdProject; const AName: string): Boolean;
 var
   Src, NewName, OldName: string;
   E: TSdEncoding;
@@ -10908,7 +10939,7 @@ begin
   Result := True;
 end;
 
-procedure TMainForm.ProjectNameShown(P: TSdProject);
+procedure TAppBuilder.ProjectNameShown(P: TSdProject);
 begin
   if P = FProject then FTodo.Table.Caption := ExtractFileName(P.FileName);
   UpdateCaption;
@@ -10916,7 +10947,7 @@ begin
   ConfigureCodeInsight;
 end;
 
-function TMainForm.SaveProjectAsName(P: TSdProject; const AName: string): Boolean;
+function TAppBuilder.SaveProjectAsName(P: TSdProject; const AName: string): Boolean;
 var
   Src, NewName, OldName, OldBase, NewBase, Ext: string;
   I: Integer;
@@ -10995,7 +11026,7 @@ end;
 
 { Run | Register / Unregister ActiveX Server: a library's DllRegisterServer, a program's
   /regserver }
-procedure TMainForm.RegisterServer(Unregister: Boolean);
+procedure TAppBuilder.RegisterServer(Unregister: Boolean);
 type
   TRegProc = function: HResult; stdcall;
 const
@@ -11104,19 +11135,19 @@ end;
 
 { ---------------------------------------------------------------- pages }
 
-function TMainForm.GetPage(Index: Integer): TEditorPage;
+function TAppBuilder.GetPage(Index: Integer): TEditorPage;
 begin
   Result := TEditorPage(FPages[Index]);
 end;
 
-function TMainForm.PageCount: Integer;
+function TAppBuilder.PageCount: Integer;
 begin
   Result := FPages.Count;
 end;
 
 { The file tabs (FPageTabs, Windows' tab control with close boxes): tab I is FDocs[I]; the pages
   lie on the centre below their row (FTabRow). }
-function TMainForm.ActiveDoc: TWinControl;
+function TAppBuilder.ActiveDoc: TWinControl;
 begin
   if (FPageTabs <> nil) and (FDocs <> nil) and (FPageTabs.TabIndex >= 0) and (FPageTabs.TabIndex < FDocs.Count) then
     Result := TWinControl(FDocs[FPageTabs.TabIndex])
@@ -11124,7 +11155,7 @@ begin
     Result := nil;
 end;
 
-function TMainForm.ActivePage: TEditorPage;
+function TAppBuilder.ActivePage: TEditorPage;
 var
   D: TWinControl;
 begin
@@ -11132,7 +11163,7 @@ begin
   if D is TEditorPage then Result := TEditorPage(D) else Result := nil;
 end;
 
-function TMainForm.ActiveResPage: TSdResPage;
+function TAppBuilder.ActiveResPage: TSdResPage;
 var
   D: TWinControl;
 begin
@@ -11144,7 +11175,7 @@ end;
   page gets its size here, and what is made in it is laid out for that - a resource page's editor
   laid out in a page of 0 x 0 kept the controls anchored at its right collapsed (the VCL dropped
   their anchors) }
-procedure TMainForm.AddPageTab(Page: TWinControl);
+procedure TAppBuilder.AddPageTab(Page: TWinControl);
 begin
   Page.Visible := False;
   Page.Parent := CenterPanel;
@@ -11153,7 +11184,7 @@ begin
 end;
 
 { ... it is one of the file area's, its tab the last }
-procedure TMainForm.AddDoc(Doc: TWinControl);
+procedure TAppBuilder.AddDoc(Doc: TWinControl);
 begin
   if Doc is TEditorPage then FPages.Add(Doc);
   FDocs.Add(Doc);
@@ -11163,7 +11194,7 @@ end;
 { a tab dragged along the row moved (SdTabStrip has moved it): FDocs keeps the tabs' order, FPages
   the files' in it - the Window menu, the Pages menu, the open files' drop-down, Next Window, the
   desktop and the experts' modules have the new order }
-procedure TMainForm.TabsMove(Sender: TObject; FromIndex, ToIndex: Integer);
+procedure TAppBuilder.TabsMove(Sender: TObject; FromIndex, ToIndex: Integer);
 var
   D: TWinControl;
   I, K: Integer;
@@ -11179,7 +11210,7 @@ begin
   FPages.Insert(K, D);
 end;
 
-procedure TMainForm.MoveDoc(Doc: TWinControl; ToIndex: Integer);
+procedure TAppBuilder.MoveDoc(Doc: TWinControl; ToIndex: Integer);
 var
   From: Integer;
 begin
@@ -11190,19 +11221,19 @@ begin
   TabsMove(FPageTabs, From, ToIndex);
 end;
 
-function TMainForm.DocModified(Doc: TWinControl): Boolean;
+function TAppBuilder.DocModified(Doc: TWinControl): Boolean;
 begin
   if Doc is TEditorPage then Result := TEditorPage(Doc).Modified
   else Result := TSdResPage(Doc).Modified;
 end;
 
-function TMainForm.DocTitle(Doc: TWinControl): string;
+function TAppBuilder.DocTitle(Doc: TWinControl): string;
 begin
   if Doc is TEditorPage then Result := ExtractFileName(TEditorPage(Doc).FileName)
   else Result := TSdResPage(Doc).Title;
 end;
 
-procedure TMainForm.UpdatePageTab(Page: TWinControl);
+procedure TAppBuilder.UpdatePageTab(Page: TWinControl);
 var
   Idx: Integer;
   P: TEditorPage;
@@ -11249,7 +11280,7 @@ begin
   if P.FormTextPage <> nil then UpdatePageTab(P.FormTextPage);
 end;
 
-procedure TMainForm.FitTabRow;
+procedure TAppBuilder.FitTabRow;
 begin
   if FTabRow.Height <> FPageTabs.StripHeight then FTabRow.Height := FPageTabs.StripHeight;
   HistoryBar.ButtonHeight := FPageTabs.RowHeight;
@@ -11257,12 +11288,12 @@ begin
 end;
 
 { the tabs went into more or fewer rows }
-procedure TMainForm.TabsResized(Sender: TObject);
+procedure TAppBuilder.TabsResized(Sender: TObject);
 begin
   if FPageTabs.MultiLine and FTabRow.Visible then FitTabRow;
 end;
 
-procedure TMainForm.ApplyMultiLineTabs;
+procedure TAppBuilder.ApplyMultiLineTabs;
 var
   I: Integer;
 begin
@@ -11272,7 +11303,7 @@ begin
   if FTabRow.Visible then FitTabRow;
 end;
 
-function TMainForm.ActiveEditor: TSciEdit;
+function TAppBuilder.ActiveEditor: TSciEdit;
 var
   P: TEditorPage;
 begin
@@ -11280,7 +11311,7 @@ begin
   if (P <> nil) and P.CodeView then Result := P.Editor else Result := nil;
 end;
 
-function TMainForm.ActiveDesigner: TFormDesigner;
+function TAppBuilder.ActiveDesigner: TFormDesigner;
 var
   P: TEditorPage;
 begin
@@ -11288,7 +11319,7 @@ begin
   if (P <> nil) and P.DesignView then Result := P.Designer else Result := nil;
 end;
 
-function TMainForm.ActivePreview: TSdRichView;
+function TAppBuilder.ActivePreview: TSdRichView;
 var
   P: TEditorPage;
 begin
@@ -11298,7 +11329,7 @@ end;
 
 { a package goes: the Object Inspector's rows may hold property editors of its classes - they go
   while the package's code is there, and come again (the designer's selection) after it }
-procedure TMainForm.HostPackageUnloading(Sender: TObject);
+procedure TAppBuilder.HostPackageUnloading(Sender: TObject);
 begin
   if FInspector <> nil then FInspector.SetDesigner(nil);
   DropVerbs;
@@ -11308,7 +11339,7 @@ end;
   may have made them (an editor's handlers are its code). The component editor's verbs are the
   items above pmDesignVerbSep, the selection editors' those between pmDesignControl and
   pmDesignSelSep. }
-procedure TMainForm.DropVerbs;
+procedure TAppBuilder.DropVerbs;
 var
   I: Integer;
 begin
@@ -11320,14 +11351,14 @@ begin
     if Pages[I].Designer <> nil then Pages[I].Designer.ReleaseVerbs;
 end;
 
-procedure TMainForm.HostPackageUnloaded(Sender: TObject);
+procedure TAppBuilder.HostPackageUnloaded(Sender: TObject);
 begin
   { as PageViewChanged: the active page's designer }
   if not FClosing and (FInspector <> nil) and (ActivePage <> nil) then FInspector.SetDesigner(ActivePage.Designer);
 end;
 
 { a package was installed or removed, or the palette arranged again (Environment Options) }
-procedure TMainForm.HostPaletteChanged(Sender: TObject);
+procedure TAppBuilder.HostPaletteChanged(Sender: TObject);
 begin
   if FClosing or (FCompBar = nil) then Exit;
   FCompBar.Reload;
@@ -11336,7 +11367,7 @@ end;
 
 { A design-time window of a package (action list editor, menu designer, collection editor ...)
   is being created or destroyed. These windows float as in Delphi; see SdDesignWin. }
-procedure TMainForm.HostDesignWindow(Form: TCustomForm; Appearing: Boolean);
+procedure TAppBuilder.HostDesignWindow(Form: TCustomForm; Appearing: Boolean);
 begin
   if FClosing or (FDesignWindows = nil) then Exit;
   if Appearing then FDesignWindows.Add(Form) else FDesignWindows.Remove(Form);
@@ -11344,13 +11375,13 @@ end;
 
 { an editor has just returned: the window it may have opened gets its owner and place now,
   before it is painted for the first time }
-procedure TMainForm.HostSyncDesignWindows(Sender: TObject);
+procedure TAppBuilder.HostSyncDesignWindows(Sender: TObject);
 begin
   if not FClosing and (FDesignWindows <> nil) then FDesignWindows.Sync;
 end;
 
 { a design window's form is shown: the active page shows this designer's form (the same root) }
-function TMainForm.DesignWindowShown(Root: TComponent): Boolean;
+function TAppBuilder.DesignWindowShown(Root: TComponent): Boolean;
 var
   D: TFormDesigner;
 begin
@@ -11359,7 +11390,7 @@ begin
 end;
 
 { where a new design window opens: beside the left column, just inside the page area }
-function TMainForm.DesignWindowOrigin: TPoint;
+function TAppBuilder.DesignWindowOrigin: TPoint;
 begin
   if (CenterPanel <> nil) and CenterPanel.HandleAllocated then
     Result := CenterPanel.ClientToScreen(Point(8, 8))
@@ -11456,7 +11487,7 @@ procedure TDesignWindowHost.DesignDialog(Dialog: TDesignDialog);
 begin
 end;
 
-function TMainForm.FindPage(const FileName: string): TEditorPage;
+function TAppBuilder.FindPage(const FileName: string): TEditorPage;
 var
   I: Integer;
 begin
@@ -11470,21 +11501,21 @@ begin
 end;
 
 { FileName is a loaded project's of the group: its project file or one of its units }
-function TMainForm.FileOfGroup(const FileName: string): Boolean;
+function TAppBuilder.FileOfGroup(const FileName: string): Boolean;
 begin
   Result := FGroup.FirstOwnerOf(FileName) <> nil;
 end;
 
 { a page locked while a debug session lasts (Mark buffers read-only on run); one read-only
   before stays so after it }
-procedure TMainForm.LockForRun(P: TEditorPage);
+procedure TAppBuilder.LockForRun(P: TEditorPage);
 begin
   if P.Editor.ReadOnly then Exit;
   P.Editor.ReadOnly := True;
   FLockedPages.Add(P);
 end;
 
-function TMainForm.OpenFile(const FileName: string; Activate: Boolean): TEditorPage;
+function TAppBuilder.OpenFile(const FileName: string; Activate: Boolean): TEditorPage;
 var
   Full: string;
 begin
@@ -11524,7 +11555,7 @@ begin
   if Activate then ActivatePage(Result);
 end;
 
-function TMainForm.OpenPreview(const FileName: string; const Anchor: WideString): TEditorPage;
+function TAppBuilder.OpenPreview(const FileName: string; const Anchor: WideString): TEditorPage;
 begin
   Result := OpenFile(FileName, True);
   if (Result = nil) or not Result.CanPreview then
@@ -11540,7 +11571,7 @@ end;
   area: its tab, locked while a debug session lasts (Mark buffers read-only on run), hidden unless
   it is shown now; the To-Do List takes its text from its editor from now on; the experts are told
   (ofnFileOpened, the view notifiers of its module) }
-procedure TMainForm.AdoptPage(Page: TEditorPage; const FileName: string; Activate: Boolean);
+procedure TAppBuilder.AdoptPage(Page: TEditorPage; const FileName: string; Activate: Boolean);
 begin
   TodoForget(FileName);
   AddDoc(Page);
@@ -11555,7 +11586,7 @@ end;
 { a file opened in the view it is to show: a new page goes to its design view while it is still
   hidden - opened in the code view and switched afterwards, the editor showed before the designer
   (the project's main form at start-up) }
-function TMainForm.OpenFileView(const FileName: string; Design, Activate: Boolean): TEditorPage;
+function TAppBuilder.OpenFileView(const FileName: string; Design, Activate: Boolean): TEditorPage;
 begin
   Result := OpenFile(FileName, False);
   if Result = nil then Exit;
@@ -11577,7 +11608,7 @@ end;
   then each control, with the old page showing through for up to 35 ms. The main form's bars go
   onto the page's bar while it covers the old one (ArrangePageBar). A page shown already is no
   swap. }
-procedure TMainForm.SwapPage(Page, Old: TWinControl);
+procedure TAppBuilder.SwapPage(Page, Old: TWinControl);
 var
   I: Integer;
   Swap: Boolean;
@@ -11622,7 +11653,7 @@ end;
 
 { a page comes up with its tab. A resource is no place of the browse history, and the Object
   Inspector and the Object TreeView have nothing of it }
-procedure TMainForm.ActivatePage(Page: TWinControl);
+procedure TAppBuilder.ActivatePage(Page: TWinControl);
 var
   Idx: Integer;
   P: TEditorPage;
@@ -11669,7 +11700,7 @@ end;
   while no page is shown has the tab row's choice - its tab is the first - but stays hidden, so the
   chosen tab showed the centre's ground. Callers that show a page themselves (OpenFileView: a form in
   its designer) have done so before the IDE is idle. }
-procedure TMainForm.ShowChosenPage;
+procedure TAppBuilder.ShowChosenPage;
 var
   D: TWinControl;
 begin
@@ -11678,21 +11709,21 @@ begin
   if (D <> nil) and not D.Visible then ActivatePage(D);
 end;
 
-procedure TMainForm.TabsChange(Sender: TObject);
+procedure TAppBuilder.TabsChange(Sender: TObject);
 begin
   if FClosing then Exit;
   if ActiveDoc <> nil then ActivatePage(ActiveDoc);
 end;
 
 { a click on a file tab's close box closes the page, as the middle button does }
-procedure TMainForm.TabsClose(Sender: TObject; Index: Integer);
+procedure TAppBuilder.TabsClose(Sender: TObject; Index: Integer);
 begin
   if (Index >= 0) and (Index < FDocs.Count) then CloseDoc(TWinControl(FDocs[Index]), True);
 end;
 
 { middle button on a file tab closes the file; the right button activates its tab and shows
   the tab menu }
-procedure TMainForm.TabsMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure TAppBuilder.TabsMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   I: Integer;
   P: TPoint;
@@ -11709,7 +11740,7 @@ begin
   end;
 end;
 
-procedure TMainForm.PageViewChanged(Page: TEditorPage);
+procedure TAppBuilder.PageViewChanged(Page: TEditorPage);
 begin
   if FClosing then Exit;
   { the inspector follows the active page's designer }
@@ -11724,7 +11755,7 @@ begin
   FNavBar.Follow(Page, False);           // the caret's class and routine; a changed text waits for StructTimer
 end;
 
-function TMainForm.DocZoomView(Doc: TWinControl): ISdZoomView;
+function TAppBuilder.DocZoomView(Doc: TWinControl): ISdZoomView;
 begin
   Result := nil;
   if Doc is TEditorPage then Result := TEditorPage(Doc).ZoomView
@@ -11733,7 +11764,7 @@ end;
 
 { only while the zoom bar lies on a page bar: a tool button shown or hidden asks its bar's window
   (TB_HIDEBUTTON), which a bar with no parent cannot make - the zoom bar has none between pages }
-function TMainForm.ShowZoomFit(const ZV: ISdZoomView): Boolean;
+function TAppBuilder.ShowZoomFit(const ZV: ISdZoomView): Boolean;
 var
   Fits: Boolean;
 begin
@@ -11744,7 +11775,7 @@ end;
 
 { the page's bars on its page bar, then the zoom bar's Fit button for its view - arranged again when
   that button came or went, for the zoom bar's new width }
-procedure TMainForm.ArrangePageBar(Doc: TWinControl);
+procedure TAppBuilder.ArrangePageBar(Doc: TWinControl);
 var
   Pass: Integer;
 begin
@@ -11757,25 +11788,25 @@ begin
   end;
 end;
 
-procedure TMainForm.ZoomViewChanged(Sender: TObject);
+procedure TAppBuilder.ZoomViewChanged(Sender: TObject);
 begin
   if not FClosing then UpdateStatus;
 end;
 
-procedure TMainForm.EditorZoomChanged(Sender: TObject);
+procedure TAppBuilder.EditorZoomChanged(Sender: TObject);
 begin
   ApplyZoom;
 end;
 
 { the Save dialog of the IDE (SdDialogs.BrowseFile: Unicode names, an existing file asked
   about); FileName goes in as the proposal and comes back as the choice }
-function TMainForm.AskSaveName(const Title, Filter, DefaultExt: string; var FileName: string): Boolean;
+function TAppBuilder.AskSaveName(const Title, Filter, DefaultExt: string; var FileName: string): Boolean;
 begin
   Result := BrowseFile(Title, Filter, FileName, bfSave, DefaultExt);
 end;
 
 { Delphi's Open Project: a project or a package (Groups: a project group too) }
-function TMainForm.AskProjectFile(Groups: Boolean; out FileName: string): Boolean;
+function TAppBuilder.AskProjectFile(Groups: Boolean; out FileName: string): Boolean;
 begin
   FileName := '';
   if Groups then
@@ -11787,7 +11818,7 @@ begin
 end;
 
 { Page under another name; the browse history's places follow it }
-function TMainForm.SavePageAs(Page: TEditorPage; const FileName: string): Boolean;
+function TAppBuilder.SavePageAs(Page: TEditorPage; const FileName: string): Boolean;
 var
   Old: string;
 begin
@@ -11806,7 +11837,7 @@ begin
 end;
 
 { ... nothing written (Delphi 7's IOTAModule.FileName): the page modified, Save writes it there }
-procedure TMainForm.RenamePageOnly(Page: TEditorPage; const FileName: string);
+procedure TAppBuilder.RenamePageOnly(Page: TEditorPage; const FileName: string);
 var
   Old: string;
 begin
@@ -11818,14 +11849,14 @@ end;
 
 { Page has the name now that was Old: the breakpoints go with the file (else the markers would go at
   the next refresh: the engine has none for that name), the browse history and its module follow }
-procedure TMainForm.PageMoved(Page: TEditorPage; const Old: string);
+procedure TAppBuilder.PageMoved(Page: TEditorPage; const Old: string);
 begin
   if not SameText(Old, Page.FileName) then FDebug.RenameFileBreakpoints(Old, Page.FileName);
   FHistory.Renamed(Old, Page.FileName);
   OtaModules.PageRenamed(Page, Old);
 end;
 
-function TMainForm.SavePage(Page: TEditorPage): Boolean;
+function TAppBuilder.SavePage(Page: TEditorPage): Boolean;
 begin
   if Page.Untitled then
     Result := SaveDocAs(Page)
@@ -11848,13 +11879,13 @@ begin
   UpdateStatus;
 end;
 
-function TMainForm.SaveDoc(Doc: TWinControl): Boolean;
+function TAppBuilder.SaveDoc(Doc: TWinControl): Boolean;
 begin
   if Doc is TEditorPage then Result := SavePage(TEditorPage(Doc))
   else Result := SaveResPage(TSdResPage(Doc));
 end;
 
-function TMainForm.SaveAllPages: Boolean;
+function TAppBuilder.SaveAllPages: Boolean;
 var
   I: Integer;
 begin
@@ -11865,7 +11896,7 @@ begin
 end;
 
 { "Save changes to X?" for a modified page: False when the user cancels or the save fails }
-function TMainForm.ConfirmSave(Page: TWinControl): Boolean;
+function TAppBuilder.ConfirmSave(Page: TWinControl): Boolean;
 begin
   Result := True;
   if not DocModified(Page) then Exit;
@@ -11878,7 +11909,7 @@ end;
 
 { the page that comes up when Page closes: the next tab, else the one before - not Skip, which
   closes with it; nil when none is left }
-function TMainForm.FollowingPage(Page, Skip: TWinControl): TWinControl;
+function TAppBuilder.FollowingPage(Page, Skip: TWinControl): TWinControl;
 begin
   Result := FollowingPageOf(Page, nil, Skip);
 end;
@@ -11894,7 +11925,7 @@ end;
 { the page that comes up when Page goes: the next tab, else the one before, passing over the ones
   that go as well - Skip, and those that go with the pages of Going (nil: none, DocGoes); nil when
   none stays }
-function TMainForm.FollowingPageOf(Page: TWinControl; Going: TList; Skip: TWinControl): TWinControl;
+function TAppBuilder.FollowingPageOf(Page: TWinControl; Going: TList; Skip: TWinControl): TWinControl;
 var
   I, Idx: Integer;
 
@@ -11922,7 +11953,7 @@ end;
 
 { the page goes: the one that comes up comes over it before it goes (SwapPage); Swap: one comes
   up (not while the project or the IDE closes) }
-procedure TMainForm.LeavePage(Page: TWinControl; Swap: Boolean);
+procedure TAppBuilder.LeavePage(Page: TWinControl; Swap: Boolean);
 var
   Follower, Active: TWinControl;
   Shown: Boolean;
@@ -11943,7 +11974,7 @@ begin
     else FPageTabs.TabIndex := FDocs.IndexOf(Active);
 end;
 
-function TMainForm.CloseDoc(Doc: TWinControl; Prompt: Boolean): Boolean;
+function TAppBuilder.CloseDoc(Doc: TWinControl; Prompt: Boolean): Boolean;
 begin
   if Doc is TEditorPage then
   begin
@@ -11955,7 +11986,7 @@ begin
 end;
 
 { every page closes, the last first; False: one did not (Prompt: its changes were not let go) }
-function TMainForm.CloseAllDocs(Prompt: Boolean): Boolean;
+function TAppBuilder.CloseAllDocs(Prompt: Boolean): Boolean;
 begin
   Result := True;
   while FDocs.Count > 0 do
@@ -11967,7 +11998,7 @@ begin
 end;
 
 { a page closes; the one that comes up comes over it before it goes (SwapPage) }
-function TMainForm.ClosePage(Page: TEditorPage; Prompt: Boolean): Boolean;
+function TAppBuilder.ClosePage(Page: TEditorPage; Prompt: Boolean): Boolean;
 var
   T: TEditorPage;
   Follower: TWinControl;
@@ -12030,14 +12061,14 @@ end;
 
 { the designer of Page goes (the page closes, or its form becomes text): the Object Inspector
   and the Object TreeView let go of it }
-procedure TMainForm.ForgetDesigner(Page: TEditorPage);
+procedure TAppBuilder.ForgetDesigner(Page: TEditorPage);
 begin
   if (Page.Designer <> nil) and (FObjTree.Designer = Page.Designer) then FObjTree.Clear;
   if (Page.Designer <> nil) and (FInspector.Designer = Page.Designer) then FInspector.SetDesigner(nil);
 end;
 
 { a page goes with its tab; nothing keeps pointing at it or at its designer }
-procedure TMainForm.FreePage(Page: TWinControl);
+procedure TAppBuilder.FreePage(Page: TWinControl);
 var
   Idx: Integer;
   P: TEditorPage;
@@ -12106,7 +12137,7 @@ end;
   take the new options }
 { Environment Options | Preferences | User interface | Fixed-size font (SdUI.UIAssignFixedFont). Only the
   debugger's views (the Event Log, the watches ...): the Messages view keeps the UI font. }
-procedure TMainForm.ApplyFixedFont;
+procedure TAppBuilder.ApplyFixedFont;
 begin
   UIAssignFixedFont(FBreakView.BreakList.Font);
   UIAssignFixedFont(CallStackList.Font);
@@ -12121,7 +12152,7 @@ begin
   FWatchView.FontChanged;
 end;
 
-procedure TMainForm.ApplyEditorOptions;
+procedure TAppBuilder.ApplyEditorOptions;
 var
   I: Integer;
 begin
@@ -12168,7 +12199,7 @@ end;
 
 { a project, package or group as OpenProject opens it with ProjectMode - omOpen: a package beside
   an open group -, a type library in its view, any other file as a page }
-function TMainForm.OpenAny(const FileName: string; ProjectMode: TOpenMode): Boolean;
+function TAppBuilder.OpenAny(const FileName: string; ProjectMode: TOpenMode): Boolean;
 begin
   { a project the compiler cannot open (its name is outside the code page and has no short
     name) is shown as a file }
@@ -12187,7 +12218,7 @@ end;
 
 { the text of a file as the IDE has it (editor text of E, its encoding): the editor's when it is
   open, else the file's as the editor would open it }
-function TMainForm.SourceAndEncoding(const FileName: string; out E: TSdEncoding): string;
+function TAppBuilder.SourceAndEncoding(const FileName: string; out E: TSdEncoding): string;
 var
   P: TEditorPage;
 begin
@@ -12201,14 +12232,14 @@ begin
     Result := ReadSourceFile(FileName, E);
 end;
 
-function TMainForm.SourceOf(const FileName: string): string;
+function TAppBuilder.SourceOf(const FileName: string): string;
 var
   E: TSdEncoding;
 begin
   Result := SourceAndEncoding(FileName, E);
 end;
 
-function TMainForm.SourceEncoding(const FileName: string): TSdEncoding;
+function TAppBuilder.SourceEncoding(const FileName: string): TSdEncoding;
 var
   P: TEditorPage;
 begin
@@ -12223,7 +12254,7 @@ end;
   keeps the project source of an added or removed unit until the project is saved (a project
   source not open is opened in the background). Only when no page can be opened (an expert
   refused it) is the file written, in its encoding. }
-procedure TMainForm.SetSourceOf(const FileName, Source: string);
+procedure TAppBuilder.SetSourceOf(const FileName, Source: string);
 var
   P: TEditorPage;
 begin
@@ -12233,14 +12264,14 @@ begin
   else WriteSourceFile(FileName, Source, SourceEncoding(FileName));
 end;
 
-function TMainForm.ProjectSource: string;
+function TAppBuilder.ProjectSource: string;
 begin
   if FProject = nil then Result := '' else Result := SourceOf(FProject.FileName);
 end;
 
 { the source of P, a project of the group (the active one or another): as SetSourceOf, then
   parsed (its units are new objects: RefreshProjectTree must follow) }
-procedure TMainForm.SetProjectSourceOf(P: TSdProject; const Source: string);
+procedure TAppBuilder.SetProjectSourceOf(P: TSdProject; const Source: string);
 begin
   if P = nil then Exit;
   SetSourceOf(P.FileName, Source);
@@ -12248,7 +12279,7 @@ begin
   P.ParseSource(Source, SourceEncoding(P.FileName));
 end;
 
-function TMainForm.NameForSource(const SourceFile, Name: string; const E: TSdEncoding; out Text: string): Boolean;
+function TAppBuilder.NameForSource(const SourceFile, Name: string; const E: TSdEncoding; out Text: string): Boolean;
 var
   Lost: Boolean;
 begin
@@ -12260,19 +12291,19 @@ begin
       [ExtractFileName(SourceFile), Name, EncodingName(E)])), AppTitle, MB_OK or MB_ICONERROR);
 end;
 
-function TMainForm.ProjectSourceName(P: TSdProject; const FileName: string; out Rel: string): Boolean;
+function TAppBuilder.ProjectSourceName(P: TSdProject; const FileName: string; out Rel: string): Boolean;
 begin
   Result := NameForSource(P.FileName, ExtractRelativePath(P.Dir, FileName), SourceEncoding(P.FileName), Rel);
 end;
 
 { the project source after a change of its units (new unit, form, add/remove, options): the
   tree and the paths of code insight follow }
-procedure TMainForm.ProjectSourceChanged(const Source: string);
+procedure TAppBuilder.ProjectSourceChanged(const Source: string);
 begin
   ProjectSourceChangedOf(FProject, Source);
 end;
 
-procedure TMainForm.ProjectSourceChangedOf(P: TSdProject; const Source: string);
+procedure TAppBuilder.ProjectSourceChangedOf(P: TSdProject; const Source: string);
 begin
   SetProjectSourceOf(P, Source);
   RefreshProjectTree;
@@ -12280,7 +12311,7 @@ begin
 end;
 
 { a project file loaded; nil when it cannot be read (Why: the reason) }
-function TMainForm.LoadProjectFile(const FileName: string; out Why: string): TSdProject;
+function TAppBuilder.LoadProjectFile(const FileName: string; out Why: string): TSdProject;
 begin
   Why := '';
   Result := TSdProject.Create;
@@ -12296,7 +12327,7 @@ begin
 end;
 
 { ... nil when it cannot be read, and the user is told why (Open Project's message) }
-function TMainForm.LoadProjectOrSay(const FileName: string): TSdProject;
+function TAppBuilder.LoadProjectOrSay(const FileName: string): TSdProject;
 var
   Why: string;
 begin
@@ -12307,7 +12338,7 @@ end;
 
 { P, loaded from FileName, is in the group now: the experts hear it opened, and its breakpoints
   (its section of the settings) join the engine's }
-procedure TMainForm.ProjectJoined(const FileName: string; P: TSdProject);
+procedure TAppBuilder.ProjectJoined(const FileName: string; P: TSdProject);
 begin
   { the project's .res ($R *.res) missing: Delphi 7's message (the next compile writes the file) }
   if LinksProjectRes(SourceOf(FileName)) and not FileExistsU(ChangeFileExt(FileName, '.res')) then
@@ -12324,7 +12355,7 @@ end;
   (a Cancel keeps everything), the breakpoints written into their projects' sections; then the
   pages close, the Open Tools API's modules of the projects and the group go and the views start
   empty. }
-function TMainForm.CloseGroup: Boolean;
+function TAppBuilder.CloseGroup: Boolean;
 var
   I: Integer;
   F: string;
@@ -12387,7 +12418,7 @@ begin
 end;
 
 { OpenProject's omOpen (Delphi's package create mode 1): a package opens beside an open group }
-function TMainForm.OpensBeside(const FileName: string; Mode: TOpenMode): Boolean;
+function TAppBuilder.OpensBeside(const FileName: string; Mode: TOpenMode): Boolean;
 begin
   Result := (Mode = omOpen) and IsPackageFile(FileName) and (FGroup.Count > 0);
 end;
@@ -12398,7 +12429,7 @@ end;
   not when the group is empty and a project joins it (the group and its Open Tools API module
   stay, as Delphi's workspace takes it), nor when packages are beside the empty group and another
   package opens as File | Open opens it: Delphi makes no new workspace for these. }
-function TMainForm.CloseForProject(const FileName: string; Mode: TOpenMode): Boolean;
+function TAppBuilder.CloseForProject(const FileName: string; Mode: TOpenMode): Boolean;
 begin
   if (FGroup.Count = 0) and ((Mode = omAddToGroup) or
     ((FGroup.BesideCount > 0) and (Mode = omOpen) and IsPackageFile(FileName))) then
@@ -12418,7 +12449,7 @@ end;
   What shows the active project follows: the caption, the Project Manager (bold), the Resources
   view, the To-Do List, the Browser (emptied), code insight; the experts hear
   ofnActiveProjectChanged. Refused while a compile runs. }
-procedure TMainForm.SetActiveProject(P: TSdProject);
+procedure TAppBuilder.SetActiveProject(P: TSdProject);
 begin
   if P = FProject then Exit;
   if CompileBusy then Exit;
@@ -12443,14 +12474,14 @@ begin
 end;
 
 { Messages and Search Results empty (Clear All Messages, a project that goes) }
-procedure TMainForm.ClearMessageViews;
+procedure TAppBuilder.ClearMessageViews;
 begin
   ClearBuildMessages;
   ClearSearchResults;
 end;
 
 { Messages' Build group empty (the experts' message services are told) }
-procedure TMainForm.ClearBuildMessages;
+procedure TAppBuilder.ClearBuildMessages;
 begin
   MessageList.Items.Clear;
   OtaBuildMessagesCleared;
@@ -12461,7 +12492,7 @@ end;
   with it (the breakpoints in the settings, the watches in its desktop) - the Event Log and the
   To-Do List. KeepDebug: the debugger's part stays - breakpoints, watches, its views, the Event
   Log (a package open beside the group stays). The arrangement of the views stays the user's. }
-procedure TMainForm.ResetViews(KeepDebug: Boolean);
+procedure TAppBuilder.ResetViews(KeepDebug: Boolean);
 var
   None: TStringList;
 begin
@@ -12496,7 +12527,7 @@ end;
   Into an empty group a project opens as into a group of its own (CloseForProject). Open already:
   a project of the group is activated (omAddToGroup), a package shows its package editor (omOpen).
   A .bpg opens as a group. }
-procedure TMainForm.OpenProject(const FileName: string; Mode: TOpenMode);
+procedure TAppBuilder.OpenProject(const FileName: string; Mode: TOpenMode);
 var
   P: TSdProject;
   NewGroup: Boolean;
@@ -12565,7 +12596,7 @@ begin
   UpdateReopenMenu;
 end;
 
-function TMainForm.ProjectIsOpen(const FileName: string): Boolean;
+function TAppBuilder.ProjectIsOpen(const FileName: string): Boolean;
 begin
   Result := (FGroup.LoadedProjectOf(FileName) <> nil) or SameText(FGroup.FileName, FileName);
 end;
@@ -12576,7 +12607,7 @@ end;
   it; Show: shown) and is told to the experts as every project opened. Activate: it becomes the
   active project, as Delphi's THiddenRoot.AddUnboundPackage makes it. nil: not opened (an expert
   refused it, the file cannot be read) }
-function TMainForm.OpenBeside(const FileName, ViewName: string; Show, Activate: Boolean): TSdProject;
+function TAppBuilder.OpenBeside(const FileName, ViewName: string; Show, Activate: Boolean): TSdProject;
 begin
   Result := nil;
   if not OtaFileNotification(ofnFileOpening, FileName) then Exit;
@@ -12599,7 +12630,7 @@ end;
 { Delphi's DisplayProject: the project's main form in the designer (its first unit with a form,
   else its first unit, else its source); a package opens in its package editor, as in Delphi 7 -
   no unit with it -, which takes the keyboard }
-procedure TMainForm.DisplayProject(P: TSdProject);
+procedure TAppBuilder.DisplayProject(P: TSdProject);
 var
   I: Integer;
   First: string;
@@ -12625,7 +12656,7 @@ end;
 { the project of a breakpoint: the first loaded project whose project file or unit its file is
   (a source breakpoint; a package beside the group too), else the active project - else the first
   loaded one }
-function TMainForm.BreakpointProject(BP: TDbgBreakpoint): TSdProject;
+function TAppBuilder.BreakpointProject(BP: TDbgBreakpoint): TSdProject;
 begin
   Result := nil;
   if BP.Kind = bkSource then Result := FGroup.FirstOwnerOf(BP.FileName);
@@ -12635,7 +12666,7 @@ end;
 
 { the breakpoints into the settings, each into its project's section (BreakpointProject): the
   sections of the loaded projects written anew - Only: that project's alone }
-procedure TMainForm.SaveProjectBreakpoints(Only: TSdProject);
+procedure TAppBuilder.SaveProjectBreakpoints(Only: TSdProject);
 var
   L, Lines: TStringList;
   I, K: Integer;
@@ -12669,7 +12700,7 @@ end;
 
 { P's breakpoints (its section of the settings) join the engine's: a place that has one already
   keeps it (a unit of two projects) }
-procedure TMainForm.LoadProjectBreakpoints(P: TSdProject);
+procedure TAppBuilder.LoadProjectBreakpoints(P: TSdProject);
 var
   I: Integer;
   L, Keys: TStringList;
@@ -12694,7 +12725,7 @@ end;
 
 { P leaves: its breakpoints leave the engine - not those whose file another loaded project has
   (they belong to it from now on) }
-procedure TMainForm.DropProjectBreakpoints(P: TSdProject);
+procedure TAppBuilder.DropProjectBreakpoints(P: TSdProject);
 var
   I: Integer;
   BP: TDbgBreakpoint;
@@ -12726,7 +12757,7 @@ end;
 
 { the pages that go with a project that leaves the group: its project file's, its units' that no
   other loaded project has (a form's text goes with its unit), its resources' pages }
-procedure TMainForm.ProjectOwnDocs(P: TSdProject; const ProjectFile: string; Docs: TList);
+procedure TAppBuilder.ProjectOwnDocs(P: TSdProject; const ProjectFile: string; Docs: TList);
 var
   I: Integer;
   D: TWinControl;
@@ -12763,7 +12794,7 @@ end;
 
 { Docs close without a question (it was asked); the page shown, when it goes, makes room for
   the one next to it. False: one stayed (an expert kept its file open) }
-function TMainForm.CloseProjectDocs(Docs: TList): Boolean;
+function TAppBuilder.CloseProjectDocs(Docs: TList): Boolean;
 var
   I: Integer;
   Old, Follower: TWinControl;
@@ -12792,7 +12823,7 @@ end;
 { the last project left the group, or the group closed (CloseGroup): no project of the group, the
   views start empty; files that are no project's stay open, and so do the packages beside the
   group - one of them stays the active project }
-procedure TMainForm.GroupEmptied;
+procedure TAppBuilder.GroupEmptied;
 var
   I: Integer;
 begin
@@ -12826,7 +12857,7 @@ const
   beside|package file, beside 1 for a package open beside the group, which the desktop opens
   again; the view's name keeps its place in the arrangement. Active: such a package when it is the
   active project ([ActiveProject] names the group's) }
-procedure TMainForm.SavePackageEditors(D: TCustomIniFile);
+procedure TAppBuilder.SavePackageEditors(D: TCustomIniFile);
 var
   I, N: Integer;
   V: TSdPackageView;
@@ -12847,7 +12878,7 @@ end;
 { ... read back: a package of the group gets its editor (shown as it was), a package beside the
   group opens again - the active one as the active project, so that its node opens as a project's
   new in the tree that is active; one whose file is gone is left out }
-procedure TMainForm.LoadPackageEditors(D: TCustomIniFile);
+procedure TAppBuilder.LoadPackageEditors(D: TCustomIniFile);
 var
   I: Integer;
   F: TStringList;
@@ -12881,7 +12912,7 @@ end;
 { the desktop file of the open group (Delphi's): <group>.dsk when the group has a file or more than
   one project - a group without a file is ProjectGroup1.dsk in its first project's folder -, else
   the lone project's <project>.dsk; '' without a project }
-function TMainForm.DesktopFile: string;
+function TAppBuilder.DesktopFile: string;
 begin
   Result := '';
   if FGroup.FileName <> '' then Result := ChangeFileExt(FGroup.FileName, '.dsk')
@@ -12891,7 +12922,7 @@ end;
 
 { the project the group's desktop makes the active one (Delphi's [ActiveProject] ActiveProject,
   1-based: 0 none); nil: no desktop, no such project }
-function TMainForm.DesktopActiveProject: TSdProject;
+function TAppBuilder.DesktopActiveProject: TSdProject;
 var
   D: TMemIniFile;
   F: string;
@@ -12915,7 +12946,7 @@ end;
   project of the group -, the active one, the caret and the view of each, the active project, in
   the group's desktop file (DesktopFile; Delphi's sections), and the resources' pages; Desktop and
   symbols adds the watches }
-procedure TMainForm.SaveDesktop;
+procedure TAppBuilder.SaveDesktop;
 var
   D: TMemIniFile;
   I, N, Place: Integer;
@@ -13003,7 +13034,7 @@ begin
   end;
 end;
 
-function TMainForm.LoadDesktop: Boolean;
+function TAppBuilder.LoadDesktop: Boolean;
 var
   D: TMemIniFile;
   I, N, Cur, K, Base, Place: Integer;
@@ -13098,7 +13129,7 @@ end;
   projects in their order and the packages beside it - the active one in bold - with their units
   (the other projects are read from their files for that); the package editors and the Resources
   view with it }
-procedure TMainForm.RefreshProjectTree;
+procedure TAppBuilder.RefreshProjectTree;
 begin
   try
     FProjView.ShowGroup(FProject);
@@ -13115,7 +13146,7 @@ end;
   of each project as of every file opened (they may refuse them). The group's desktop (<group>.dsk)
   opens its files and names the active project; without one no file opens and the last project
   loaded is the active one (Delphi's). }
-procedure TMainForm.OpenProjectGroup(const FileName: string);
+procedure TAppBuilder.OpenProjectGroup(const FileName: string);
 var
   I: Integer;
   P, Last: TSdProject;
@@ -13173,7 +13204,7 @@ begin
 end;
 
 { a group of more than one project, or one saved before, that has changed: Delphi's question }
-function TMainForm.ConfirmSaveGroup: Boolean;
+function TAppBuilder.ConfirmSaveGroup: Boolean;
 begin
   Result := True;
   if not FGroup.Modified or ((FGroup.Projects.Count < 2) and (FGroup.FileName = '')) then Exit;
@@ -13187,7 +13218,7 @@ begin
 end;
 
 { Save Project Group (As): the .bpg (asked for when AskName or when it has no file yet) }
-function TMainForm.SaveGroup(AskName: Boolean): Boolean;
+function TAppBuilder.SaveGroup(AskName: Boolean): Boolean;
 var
   F, OldKey: string;
 begin
@@ -13215,7 +13246,7 @@ end;
 { another project of the group or a package beside it becomes the active one (Delphi's Activate, a
   double click on its node, IOTAProjectGroup.SetActiveProject): SetActiveProject - the files stay.
   A closed project is loaded again first (the experts are told of it as of a project opened). }
-procedure TMainForm.ActivateProject(const FileName: string);
+procedure TAppBuilder.ActivateProject(const FileName: string);
 var
   P: TSdProject;
   Idx: Integer;
@@ -13236,7 +13267,7 @@ end;
 
 { the closed project Idx of the group, FileName, loaded again - the experts are told of it as of a
   project opened; nil: a compile runs, its file is gone (said), it cannot be read (said) }
-function TMainForm.LoadGroupProject(const FileName: string; Idx: Integer): TSdProject;
+function TAppBuilder.LoadGroupProject(const FileName: string; Idx: Integer): TSdProject;
 begin
   Result := nil;
   if CompileBusy then Exit;
@@ -13254,7 +13285,7 @@ end;
 
 { the Project Manager's Package Editor: the package FileName's editor, the package loaded first when it
   is a closed one of the group - it is not activated }
-procedure TMainForm.ShowGroupPackage(const FileName: string);
+procedure TAppBuilder.ShowGroupPackage(const FileName: string);
 var
   P: TSdProject;
 begin
@@ -13264,7 +13295,7 @@ begin
 end;
 
 { Project | Add Existing Project: a .dpr or .dpk into the group, active }
-procedure TMainForm.AddExistingProject;
+procedure TAppBuilder.AddExistingProject;
 var
   F: string;
 begin
@@ -13272,7 +13303,7 @@ begin
 end;
 
 { Project | Add New Project: Delphi's New Items, the project it makes joins the group }
-procedure TMainForm.AddNewProject;
+procedure TAppBuilder.AddNewProject;
 begin
   FNewProjectMode := omAddToGroup;
   try
@@ -13292,7 +13323,7 @@ end;
   goes. The active project leaves: the group's first project becomes the active one (Delphi's
   ActivateNextTarget). }
 { Keep: the project stays loaded beside the group (ProjectUnbinds) }
-procedure TMainForm.RemoveGroupProject(const FileName: string; Ask: Boolean; Keep: Boolean);
+procedure TAppBuilder.RemoveGroupProject(const FileName: string; Ask: Boolean; Keep: Boolean);
 begin
   if Keep then ProjectUnbinds(FileName) else ProjectLeaves(FileName, True, Ask);
 end;
@@ -13301,7 +13332,7 @@ end;
   owned by no module, as a project beside the group is -, its units' pages closed (each unsaved one
   asked about); its own source and its Open Tools API module stay (an expert's reference too), its
   CloseModule closes it. A closed project of the group just goes }
-procedure TMainForm.ProjectUnbinds(const FileName: string);
+procedure TAppBuilder.ProjectUnbinds(const FileName: string);
 var
   Idx, I: Integer;
   P, Next: TSdProject;
@@ -13346,7 +13377,7 @@ end;
   section and leave the engine unless another project has their file, its Open Tools API module
   goes. It stays in the group closed (its node grey); Activate loads it again. A package beside the
   group goes (its package editor closed too). }
-function TMainForm.CloseGroupProject(const FileName: string; Force: Boolean): Boolean;
+function TAppBuilder.CloseGroupProject(const FileName: string; Force: Boolean): Boolean;
 begin
   Result := ProjectLeaves(FileName, False, False, Force);
 end;
@@ -13359,7 +13390,7 @@ end;
   Remove): the active project leaving, the group's first loaded one becomes active - the Project
   Manager's Remove and a closed package editor do so in Delphi 7, an expert's CloseModule does not.
   True: it went - closed: also when it was closed already }
-function TMainForm.ProjectLeaves(const FileName: string; Remove, Ask, Force, Activate: Boolean): Boolean;
+function TAppBuilder.ProjectLeaves(const FileName: string; Remove, Ask, Force, Activate: Boolean): Boolean;
 var
   Idx, I: Integer;
   P: TSdProject;
@@ -13436,7 +13467,7 @@ end;
   it. The active project gone with Activate: the group's first loaded project becomes the active
   one (Delphi's ActivateNextTarget), else the first package beside the group; without it none is
   active, as after Delphi 7's TCustomProject.HideOrClose of an expert's CloseModule }
-procedure TMainForm.ProjectGoes(const FileName: string; Remove, Activate: Boolean);
+procedure TAppBuilder.ProjectGoes(const FileName: string; Remove, Activate: Boolean);
 var
   Idx, BesideIdx: Integer;
   P, Next: TSdProject;
@@ -13482,7 +13513,7 @@ end;
 
 { Project | Compile / Build All Projects: each project of the group in its order (as the editor
   has its files); the first that fails ends it. A closed project is read for its compile. }
-function TMainForm.CompileAllProjects(Build: Boolean): Boolean;
+function TAppBuilder.CompileAllProjects(Build: Boolean): Boolean;
 var
   I: Integer;
   P: TSdProject;
@@ -13510,7 +13541,7 @@ begin
 end;
 
 { a double click in the Project Manager }
-procedure TMainForm.ProjViewOpen(Sender: TObject; Node: TTreeNode);
+procedure TAppBuilder.ProjViewOpen(Sender: TObject; Node: TTreeNode);
 begin
   if FProjView.IsProjectNode(Node) then
   begin
@@ -13529,7 +13560,7 @@ begin
 end;
 
 { adds P's folder and the folders of its search path }
-procedure TMainForm.ProjectDirsOf(P: TSdProject; Dirs: TStrings);
+procedure TAppBuilder.ProjectDirsOf(P: TSdProject; Dirs: TStrings);
 begin
   Dirs.Add(ExcludeTrailingPathDelimiter(P.Dir));
   AddPathList(Dirs, P.SearchPathList, P.Dir);
@@ -13538,7 +13569,7 @@ end;
 { where the sources of P's units are looked for (code insight, the debugger): P's folders
   (nil: none), Delphi's sources, Environment Options | Library's browsing path (sources) and
   library path }
-procedure TMainForm.SearchDirsOf(P: TSdProject; Dirs: TStrings);
+procedure TAppBuilder.SearchDirsOf(P: TSdProject; Dirs: TStrings);
 var
   Src: string;
 begin
@@ -13562,7 +13593,7 @@ end;
 { the project code insight works for (Delphi's kibitz compile, Pascodcmplt.DoKibitzCompile): the
   page shown's - the active project when the file is one of its, else the first project of the
   group whose file it is -, else the active project }
-function TMainForm.CodeInsightProject: TSdProject;
+function TAppBuilder.CodeInsightProject: TSdProject;
 var
   P: TEditorPage;
 begin
@@ -13574,7 +13605,7 @@ begin
 end;
 
 { code insight's search path and unit list: those of CodeInsightProject (FCIProject) }
-procedure TMainForm.ConfigureCodeInsight;
+procedure TAppBuilder.ConfigureCodeInsight;
 var
   I: Integer;
   P: TSdProject;
@@ -13610,7 +13641,7 @@ begin
   if Changed and (P <> nil) and (FUnitIndex <> nil) then SweepUnitIndex(P.FileName);
 end;
 
-function TMainForm.CIGetSource(const FileName: string; var Source: string): Boolean;
+function TAppBuilder.CIGetSource(const FileName: string; var Source: string): Boolean;
 var
   P: TEditorPage;
 begin
@@ -13626,7 +13657,7 @@ end;
 { the units of the components placed on an open page's form since its last save, which the save
   or a compile puts into its uses clause (TEditorPage.AddPlacedUnits): code insight counts them in
   its scope already - no Error Insight error for a placed component's class before the save }
-procedure TMainForm.CIGetPendingUses(const FileName: string; Units: TStrings);
+procedure TAppBuilder.CIGetPendingUses(const FileName: string; Units: TStrings);
 var
   P: TEditorPage;
 begin
@@ -13637,7 +13668,7 @@ end;
 { the first BaseN that is no unit of the project, no open page and no file in the project's
   folder - or in Dir, the folder of a project that does not exist yet (New Application, also
   while another project of the group is the active one) }
-function TMainForm.UniqueUnitName(const Base: string; const Dir: string = ''; const Ext: string = '.pas'): string;
+function TAppBuilder.UniqueUnitName(const Base: string; const Dir: string = ''; const Ext: string = '.pas'): string;
 var
   I: Integer;
   D: string;
@@ -13654,7 +13685,7 @@ begin
 end;
 
 { a form, data module or frame of the project has this name }
-function TMainForm.RootNameUsed(const Name: string): Boolean;
+function TAppBuilder.RootNameUsed(const Name: string): Boolean;
 var
   K: Integer;
 begin
@@ -13665,7 +13696,7 @@ begin
   Result := False;
 end;
 
-function TMainForm.UniqueRootName(const Base: string): string;
+function TAppBuilder.UniqueRootName(const Base: string): string;
 var
   I: Integer;
 begin
@@ -13678,7 +13709,7 @@ end;
 
 { ---------------------------------------------------------------- build / run }
 
-procedure TMainForm.AddMessage(const Text: string; Obj: TObject);
+procedure TAppBuilder.AddMessage(const Text: string; Obj: TObject);
 begin
   MessageList.Items.AddObject(Text, Obj);
   MessageList.TopIndex := MessageList.Items.Count - 1;
@@ -13686,12 +13717,12 @@ end;
 
 { Messages, Search Results and the debugger's views (BT_MESSAGES .. BT_TODO), wherever the
   user docked them; a view hidden at the dock's edge slides out unless Slide is False }
-procedure TMainForm.ShowBottom(Index: Integer; Slide: Boolean);
+procedure TAppBuilder.ShowBottom(Index: Integer; Slide: Boolean);
 begin
   if (Index >= Low(FBottomPanels)) and (Index <= High(FBottomPanels)) then ShowDockPanel(FBottomPanels[Index], Slide);
 end;
 
-procedure TMainForm.ClearErrorLine;
+procedure TAppBuilder.ClearErrorLine;
 begin
   if FErrorPage <> nil then
   begin
@@ -13702,7 +13733,7 @@ end;
 
 { The line of the selected compiler message is shown in the "error line" colours. As in Delphi
   the mark lasts until the caret leaves the line or the line is edited. }
-procedure TMainForm.MarkErrorLine(P: TEditorPage; Line: Integer);
+procedure TAppBuilder.MarkErrorLine(P: TEditorPage; Line: Integer);
 begin
   ClearErrorLine;
   if Line < 1 then Exit;
@@ -13713,7 +13744,7 @@ begin
   FErrorText := P.Editor.GetLineText(Line - 1);
 end;
 
-procedure TMainForm.CheckErrorLine;
+procedure TAppBuilder.CheckErrorLine;
 var
   L: Integer;
 begin
@@ -13725,7 +13756,7 @@ begin
     ClearErrorLine;
 end;
 
-procedure TMainForm.MessagesKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TAppBuilder.MessagesKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   { Enter on a message goes to its line, like a double-click (of an expert's group: its own) }
   if (Key = VK_RETURN) and (Shift = []) then
@@ -13737,7 +13768,7 @@ end;
 
 { a file at a line in the code view, the editor focused (messages, search results, code insight
   jumps, the debugger); nil when the file cannot be opened }
-function TMainForm.ShowFileLine(const FileName: string; Line, Col: Integer): TEditorPage;
+function TAppBuilder.ShowFileLine(const FileName: string; Line, Col: Integer): TEditorPage;
 begin
   NavMark;
   Result := OpenFile(FileName, True);
@@ -13745,14 +13776,14 @@ begin
 end;
 
 { ... a page's line in its code view, the editor focused }
-procedure TMainForm.ShowPageLine(P: TEditorPage; Line, Col: Integer);
+procedure TAppBuilder.ShowPageLine(P: TEditorPage; Line, Col: Integer);
 begin
   ShowPageCode(P);
   P.GotoLine(Line, Col);
 end;
 
 { ... a page's code view, the editor focused }
-procedure TMainForm.ShowPageCode(P: TEditorPage);
+procedure TAppBuilder.ShowPageCode(P: TEditorPage);
 begin
   P.ShowDesign(False);
   if P.Editor.CanFocus then P.Editor.SetFocus;
@@ -13764,7 +13795,7 @@ end;
   where it started. }
 
 { where Page's caret is, in the view the page shows }
-function TMainForm.PagePlace(Page: TEditorPage): TSdNavPlace;
+function TAppBuilder.PagePlace(Page: TEditorPage): TSdNavPlace;
 begin
   Result.FileName := Page.FileName;
   Result.Line := Page.Editor.CaretLine + 1;
@@ -13775,7 +13806,7 @@ end;
 { a jump begins: the caret of the page shown last is the place it starts from. It is recorded
   when it is over - the commands it is made of (open a file, show it, go to a line) have run -
   with where the caret is then (WM_SDNAVRECORD) }
-procedure TMainForm.NavMark;
+procedure TAppBuilder.NavMark;
 begin
   if (FNavLock > 0) or FNavPending or FClosing or (FNavPage = nil) then Exit;
   FNavFrom := PagePlace(FNavPage);
@@ -13783,7 +13814,7 @@ begin
   PostMessage(Handle, WM_SDNAVRECORD, 0, 0);
 end;
 
-procedure TMainForm.WMNavRecord(var Message: TMessage);
+procedure TAppBuilder.WMNavRecord(var Message: TMessage);
 begin
   if not FNavPending then Exit;
   FNavPending := False;
@@ -13792,7 +13823,7 @@ end;
 
 { place Index of the history, shown as it was left: the form, or the code at its caret. A file
   that is neither open nor on the disk any more loses its place. }
-function TMainForm.ShowPlace(Index: Integer): Boolean;
+function TAppBuilder.ShowPlace(Index: Integer): Boolean;
 var
   Place: TSdNavPlace;
   P: TEditorPage;
@@ -13833,7 +13864,7 @@ end;
 
 { Back, Forward (Delphi 7's Alt+Left, Alt+Right). A place where the caret is already would show
   nothing (its file was closed and the page before it shown instead): the one after it. }
-procedure TMainForm.ActBrowse(Sender: TObject);
+procedure TAppBuilder.ActBrowse(Sender: TObject);
 var
   I, Step: Integer;
   Here: TSdNavPlace;
@@ -13851,7 +13882,7 @@ end;
 { the drop-down menus of Back and Forward: the places before the one shown, the nearest first,
   and those after it - an action each (HistoryActions: one menu is open at a time), named as
   Delphi names them (the file and the line) }
-procedure TMainForm.BrowseMenuPopup(Sender: TObject);
+procedure TAppBuilder.BrowseMenuPopup(Sender: TObject);
 var
   Menu: TPopupMenu;
   I: Integer;
@@ -13872,32 +13903,32 @@ begin
     for I := FHistory.Index + 1 to FHistory.Count - 1 do Add(I);
 end;
 
-procedure TMainForm.HistoryExecute(Sender: TObject);
+procedure TAppBuilder.HistoryExecute(Sender: TObject);
 begin
   ShowPlace(TAction(Sender).Tag);
 end;
 
 { the drop-down at the end of the file tabs' row, the open files as a list to choose from }
-procedure TMainForm.ActFileList(Sender: TObject);
+procedure TAppBuilder.ActFileList(Sender: TObject);
 begin
   UIDropButtonMenu(tbFileList);
 end;
 
 { the drop-down at the right end of the code view's page bar: the minimap's switches }
-procedure TMainForm.ActMinimapMenu(Sender: TObject);
+procedure TAppBuilder.ActMinimapMenu(Sender: TObject);
 begin
   UIDropButtonMenu(tbMinimap);
 end;
 
 { the code view's Macros drop-down: Record (Stop), Play, Play Repeatedly, the Macro Library }
-procedure TMainForm.ActMacroMenu(Sender: TObject);
+procedure TAppBuilder.ActMacroMenu(Sender: TObject);
 begin
   UIDropButtonMenu(tbMacro);
 end;
 
 { A recording of the IDE's macro ended: with keys it goes to the top of the Macro Library as the
   current macro; an empty one leaves the current macro of the library the IDE's again }
-procedure TMainForm.MacroRecorded;
+procedure TAppBuilder.MacroRecorded;
 begin
   if OtaMacroLength > 0 then
   begin
@@ -13910,26 +13941,26 @@ begin
 end;
 
 { the library's current macro becomes the IDE's (none: the IDE's stays as it is) }
-procedure TMainForm.UseCurrentMacro;
+procedure TAppBuilder.UseCurrentMacro;
 begin
   if FMacros.CurrentMacro <> nil then OtaSetCurrentMacro(FMacros.CurrentMacro.Rec);
 end;
 
-function TMainForm.RunEnabled(A: TCustomAction): Boolean;
+function TAppBuilder.RunEnabled(A: TCustomAction): Boolean;
 begin
   UpdateActionStates;
   A.Update;
   Result := A.Enabled and A.Execute;
 end;
 
-procedure TMainForm.SaveMacros;
+procedure TAppBuilder.SaveMacros;
 begin
   FMacros.Save(Settings);
 end;
 
 { the library's macro I becomes the IDE's (Shift+Ctrl+P plays it); False while a macro records or
   plays }
-function TMainForm.ChooseMacro(I: Integer): Boolean;
+function TAppBuilder.ChooseMacro(I: Integer): Boolean;
 begin
   Result := (I >= 0) and (I < FMacros.Count);
   if not Result or (I = FMacros.Current) then Exit;
@@ -13941,7 +13972,7 @@ begin
 end;
 
 { the keys go to the code editor of the active page (a macro played or recorded from the view) }
-procedure TMainForm.FocusCodeEditor;
+procedure TAppBuilder.FocusCodeEditor;
 var
   P: TEditorPage;
 begin
@@ -13951,7 +13982,7 @@ end;
 
 { Play Macro Repeatedly: how many times asked (the answer kept with the library), then the plays,
   one undo step }
-procedure TMainForm.PlayMacroRepeatedly;
+procedure TAppBuilder.PlayMacroRepeatedly;
 var
   Times: Integer;
   ToEnd: Boolean;
@@ -13966,12 +13997,12 @@ begin
   if ToEnd then OtaPlayMacroTimes(MaxMacroPlays, True) else OtaPlayMacroTimes(Times, False);
 end;
 
-procedure TMainForm.MacroChoose(Sender: TObject);
+procedure TAppBuilder.MacroChoose(Sender: TObject);
 begin
   ChooseMacro(FMacroView.SelectedIndex);
 end;
 
-procedure TMainForm.MacroPlay(Sender: TObject; Repeated: Boolean);
+procedure TAppBuilder.MacroPlay(Sender: TObject; Repeated: Boolean);
 begin
   if not ChooseMacro(FMacroView.SelectedIndex) then Exit;
   if Repeated then RunEnabled(aPlayMacroRepeat)
@@ -13983,25 +14014,25 @@ begin
 end;
 
 { the view's Record: Record Macro; the keys typed then go to the code editor }
-procedure TMainForm.MacroRecord(Sender: TObject);
+procedure TAppBuilder.MacroRecord(Sender: TObject);
 begin
   if RunEnabled(aRecordMacro) and OtaMacroRecording then FocusCodeEditor;
 end;
 
 { the view changed the library: renamed, deleted, moved, imported }
-procedure TMainForm.MacroChanged(Sender: TObject);
+procedure TAppBuilder.MacroChanged(Sender: TObject);
 begin
   SaveMacros;
 end;
 
-procedure TMainForm.FilesMenuPopup(Sender: TObject);
+procedure TAppBuilder.FilesMenuPopup(Sender: TObject);
 begin
   UpdatePageItems(FilesMenu.Items, EditorOptions.SortPagesMenu);
 end;
 
 { a message's place: its line (and an expert's message's column); an expert's message with a file
   but no line opens the file }
-procedure TMainForm.MessagesDblClick(Sender: TObject);
+procedure TAppBuilder.MessagesDblClick(Sender: TObject);
 var
   M: TCompilerMessage;
   P: TEditorPage;
@@ -14020,7 +14051,7 @@ end;
 
 { the compiler's next (Delta 1) or previous (-1) message that names a place, from the one selected:
   selected and shown in its file (the Open Tools API's NextError / PriorError); False: none }
-function TMainForm.StepMessage(Delta: Integer): Boolean;
+function TAppBuilder.StepMessage(Delta: Integer): Boolean;
 var
   I: Integer;
   O: TObject;
@@ -14039,7 +14070,7 @@ end;
 
 { a file that dcc32 reads when it compiles the project: the project source, its units and the
   units in the folders where it looks for them }
-function TMainForm.CompilerReads(P: TSdProject; const FileName: string): Boolean;
+function TAppBuilder.CompilerReads(P: TSdProject; const FileName: string): Boolean;
 var
   Dirs: TStringList;
 begin
@@ -14100,7 +14131,7 @@ end;
   Warnings (TSdIncludeCheck). HighText: a Win32 program in UTF-8 that dcc32 compiles has a string
   literal beyond ASCII, in a source or an include file (dcc32 turns such text into UTF-16 wrong).
   The result is the project file to compile. }
-function TMainForm.CompileTarget(P: TSdProject; Warnings: TStrings; Utf8, Utf8Compiler: Boolean;
+function TAppBuilder.CompileTarget(P: TSdProject; Warnings: TStrings; Utf8, Utf8Compiler: Boolean;
   out HighText: Boolean): string;
 var
   I: Integer;
@@ -14224,7 +14255,7 @@ end;
 
 { the project source Src (as the compiler reads it) made a test host's: the runner unit, from D7 Studio's resources, in
   the scratch build and in its uses clause, its main block the runner's call }
-procedure TMainForm.MakeTestHost(var Src: string);
+procedure TAppBuilder.MakeTestHost(var Src: string);
 var
   Runner: string;
   Lost: Boolean;
@@ -14235,7 +14266,7 @@ begin
   DprSetMainBlock(Src, TestRunnerCall);
 end;
 
-function TMainForm.UnsavedFileBytes(const FileName: string; out Bytes: string): Boolean;
+function TAppBuilder.UnsavedFileBytes(const FileName: string; out Bytes: string): Boolean;
 var
   Page: TEditorPage;
 begin
@@ -14247,7 +14278,7 @@ end;
 { a compile is running (without the "Compiling" dialog its messages are pumped, and commands
   can arrive meanwhile): what would free or replace the project it uses is refused - the
   user is told why }
-function TMainForm.CompileBusy: Boolean;
+function TAppBuilder.CompileBusy: Boolean;
 begin
   Result := FCompiler.Running;
   if Result then
@@ -14256,12 +14287,12 @@ begin
 end;
 
 { Compile, Build, Syntax Check of the open project }
-function TMainForm.DoCompile(Build, ForDebug, SyntaxOnly: Boolean; ForRun: Boolean): Boolean;
+function TAppBuilder.DoCompile(Build, ForDebug, SyntaxOnly: Boolean; ForRun: Boolean): Boolean;
 begin
   Result := CompileProject(FProject, Build, ForDebug, SyntaxOnly, ForRun);
 end;
 
-function TMainForm.CompileProject(P: TSdProject; Build, ForDebug, SyntaxOnly: Boolean; ForRun: Boolean): Boolean;
+function TAppBuilder.CompileProject(P: TSdProject; Build, ForDebug, SyntaxOnly: Boolean; ForRun: Boolean): Boolean;
 var
   Cancelled: Boolean;
 begin
@@ -14274,7 +14305,7 @@ end;
 { compiles a project of the group as the editor has its files (CompileTarget). Cancelled: the
   experts were not told of a compile - it could not start, or an expert's BeforeCompile stopped
   it - and get no AfterCompile }
-function TMainForm.CompileNow(P: TSdProject; Build, ForDebug, SyntaxOnly, ForRun: Boolean;
+function TAppBuilder.CompileNow(P: TSdProject; Build, ForDebug, SyntaxOnly, ForRun: Boolean;
   out Cancelled: Boolean): Boolean;
 const
   { the units that link a manifest of their own (the first one found counts), and what it declares
@@ -14620,7 +14651,7 @@ end;
 { where the debugger looks for sources: the project's folders and search path, the folders of
   its units, its Debug source path, Library | Browsing path, Debugger Options | Debug Symbols
   Search Path (without a project: the last two) }
-procedure TMainForm.DebugSourceDirs(Dirs: TStrings);
+procedure TAppBuilder.DebugSourceDirs(Dirs: TStrings);
 var
   I: Integer;
   P: TSdProject;
@@ -14648,7 +14679,7 @@ end;
   saved), another open page, a unit of P whose .dfm declares that class, a unit of another
   project of the group. Forms: the classes of the projects' forms on the disk in that order
   (Objects: the unit), read the first time one is looked for there - the caller frees it }
-function TMainForm.FindFormClass(const ClassName: string; P: TSdProject; out Pas, Dfm: string;
+function TAppBuilder.FindFormClass(const ClassName: string; P: TSdProject; out Pas, Dfm: string;
   var Forms: TStringList): Boolean;
 var
   I, K, Pass: Integer;
@@ -14697,7 +14728,7 @@ end;
 
 { visual form inheritance: the forms of ClassName and its ancestors, the first ancestor first -
   P's forms first; Base: the class the first of them derives from (TForm, TFrame, TDataModule ...) }
-function TMainForm.AncestorDfms(const ClassName: string; Dfms: TStrings; P: TSdProject; Base: PString): Boolean;
+function TAppBuilder.AncestorDfms(const ClassName: string; Dfms: TStrings; P: TSdProject; Base: PString): Boolean;
 var
   Forms: TStringList;
 begin
@@ -14712,7 +14743,7 @@ end;
 { AncestorDfms with the classes of the forms too, in the same order (Classes nil: not wanted), and
   FindFormClass's list of the projects' forms kept by the caller across calls (nil at first, the
   caller frees it) }
-function TMainForm.AncestorChain(const ClassName: string; Dfms, Classes: TStrings; P: TSdProject;
+function TAppBuilder.AncestorChain(const ClassName: string; Dfms, Classes: TStrings; P: TSdProject;
   Base: PString; var Forms: TStringList): Boolean;
 var
   Cls, Pas, Dfm: string;
@@ -14739,7 +14770,7 @@ end;
 
 { frame class Cls is Target, derives from it or holds it - itself or in a frame it holds, at any
   depth: such a frame placed in Target would hold itself }
-function TMainForm.FrameRefersTo(const Cls, Target: string; P: TSdProject; var Forms: TStringList;
+function TAppBuilder.FrameRefersTo(const Cls, Target: string; P: TSdProject; var Forms: TStringList;
   Depth: Integer): Boolean;
 var
   Dfms, Classes, Lines: TStringList;
@@ -14777,7 +14808,7 @@ end;
 { "Select frame to insert": the frames of project P - form name and class of each unit whose chain
   of project forms ends at TFrame (an open page's form as it is now), in the project's order; not
   the class designed (Designed), nor a frame that derives from it or holds it }
-procedure TMainForm.ProjectFrames(P: TSdProject; const Designed: string; Names, Classes: TStrings);
+procedure TAppBuilder.ProjectFrames(P: TSdProject; const Designed: string; Names, Classes: TStrings);
 var
   I: Integer;
   Pg: TEditorPage;
@@ -14810,7 +14841,7 @@ end;
   designed unit's project (else the active one), then the chosen frame at ScreenPt (Drop) or in
   the selected container (TFormDesigner.PlaceFrame); Delphi's messages without a project or a
   frame. True: a frame was placed }
-function TMainForm.InsertFrame(D: TFormDesigner; Drop: Boolean; const ScreenPt: TPoint): Boolean;
+function TAppBuilder.InsertFrame(D: TFormDesigner; Drop: Boolean; const ScreenPt: TPoint): Boolean;
 var
   I, Idx: Integer;
   Pg: TEditorPage;
@@ -14861,7 +14892,7 @@ end;
 { a component of Page's form or frame was renamed - its designer asks before the name changes:
   once the rename is done (WMInheritRename), the open forms built from that form or frame rename
   their "inherited" entries for it, so that their changes to it stay }
-procedure TMainForm.QueueInheritRename(Page: TEditorPage; const OldName, NewName: string);
+procedure TAppBuilder.QueueInheritRename(Page: TEditorPage; const OldName, NewName: string);
 begin
   if (Page = nil) or not Page.HasForm or (Page.FormClass = '') then Exit;
   if FInheritRenames = nil then FInheritRenames := TStringList.Create;
@@ -14873,7 +14904,7 @@ end;
   component takes its text with them renamed - its designer reads it again with the form or frame
   as it is now (the new name), a page without a designer keeps the text; files not open are not
   touched }
-procedure TMainForm.WMInheritRename(var Message: TMessage);
+procedure TAppBuilder.WMInheritRename(var Message: TMessage);
 var
   Q, Forms: TStringList;
   I, K, P1, P2: Integer;
@@ -14929,7 +14960,7 @@ end;
   frame placed in such a block, which has names of its own. A block of a form or frame of the
   project (P's first) has X's names when its chain of project forms holds X; any other class's
   block has its parent's }
-function TMainForm.RenameInheritedEntries(const Text, X, OldName, NewName: string; P: TSdProject;
+function TAppBuilder.RenameInheritedEntries(const Text, X, OldName, NewName: string; P: TSdProject;
   var Forms: TStringList): string;
 var
   L, Known, Dfms, Classes: TStringList;
@@ -15022,7 +15053,7 @@ end;
 
 { Run | Attach to Process: a running program (Delphi's dialog); its breakpoints are the open
   project's }
-procedure TMainForm.PrepareDebug(Dirs: TStrings);
+procedure TAppBuilder.PrepareDebug(Dirs: TStrings);
 begin
   SyncAllBreakpoints;
   DebugSourceDirs(Dirs);
@@ -15033,7 +15064,7 @@ begin
 end;
 
 { FastMM4's leak report of a module of the program debugged (the debugger caught its box) }
-procedure TMainForm.DebugLeaks(Sender: TObject; Report: TDbgLeakNode);
+procedure TAppBuilder.DebugLeaks(Sender: TObject; Report: TDbgLeakNode);
 begin
   if FClosing then
   begin
@@ -15046,7 +15077,7 @@ end;
 
 { the Memory Leaks view's tab is red while it holds leaks, as the Error List's while it holds errors; its
   status line counts them, and says how to get their stacks when the reports have none }
-procedure TMainForm.LeaksChanged(Sender: TObject);
+procedure TAppBuilder.LeaksChanged(Sender: TObject);
 begin
   if (FLeaksPanel = nil) or FClosing then Exit;
   if FLeaksView.Root.ChildCount > 0 then FLeaksPanel.TabTextColor := UIErrorTabText
@@ -15061,7 +15092,7 @@ end;
   the active program's FastMM4 in FullDebugMode - the FastMM4 unit first in its uses clause under the define
   FULLDEBUG, FULLDEBUG among its conditional defines, a release build drops the define -, then it runs again under
   the debugger; asked first }
-procedure TMainForm.LeaksRecordStacks(Sender: TObject);
+procedure TAppBuilder.LeaksRecordStacks(Sender: TObject);
 const
   Define = 'FULLDEBUG';
   Box = 'Record Stacks';
@@ -15108,7 +15139,7 @@ begin
 end;
 
 { the debugger attached to process Pid (Run | Attach to Process, an expert's AttachProcess) }
-procedure TMainForm.AttachTo(Pid: Cardinal);
+procedure TAppBuilder.AttachTo(Pid: Cardinal);
 var
   Dirs: TStringList;
 begin
@@ -15122,14 +15153,14 @@ begin
   end;
 end;
 
-procedure TMainForm.AttachToProcess;
+procedure TAppBuilder.AttachToProcess;
 var
   Pid: Cardinal;
 begin
   if not FDebug.Active and AttachDialog(Self, Pid) then AttachTo(Pid);
 end;
 
-function TMainForm.StartDebug(StopAtEntry: Boolean): Boolean;
+function TAppBuilder.StartDebug(StopAtEntry: Boolean): Boolean;
 var
   Dirs: TStringList;
   Host, WorkDir: string;
@@ -15166,7 +15197,7 @@ end;
 { the execution point is on one page at most, the one DebugLocation marked: the others' documents
   stay where they are (a page that is not shown has its text in the hidden worker window while it
   is worked on) }
-procedure TMainForm.ClearExecMarkers;
+procedure TAppBuilder.ClearExecMarkers;
 begin
   if (FExecPage <> nil) and (FPages.IndexOf(FExecPage) >= 0) then
   begin
@@ -15180,7 +15211,7 @@ end;
 const
   MaxInlineValuesKept = 5000;    // the values of the stops before, at most: more begin again
 
-procedure TMainForm.ClearInlineValues;
+procedure TAppBuilder.ClearInlineValues;
 begin
   if (FValuesPage <> nil) and (FPages.IndexOf(FValuesPage) >= 0) then FValuesPage.ClearDebugValues;
   FValuesPage := nil;
@@ -15188,7 +15219,7 @@ end;
 
 { the values of the stop at the place of the frame shown (FValuesFile, FValuesLine), compared with those of the stops
   before; a new stop makes the values of the last one those of before }
-procedure TMainForm.ShowInlineValues;
+procedure TAppBuilder.ShowInlineValues;
 var
   I, K: Integer;
 begin
@@ -15212,7 +15243,7 @@ begin
     FValuesBefore, FValuesNow);
 end;
 
-procedure TMainForm.DebugLocation(const FileName: string; Line: Integer);
+procedure TAppBuilder.DebugLocation(const FileName: string; Line: Integer);
 var
   P: TEditorPage;
 begin
@@ -15242,7 +15273,8 @@ end;
 
 { the debugger's visualizers: the types the source declares for Exprs as if written at the start of
   FileName's line Line (its first character that is no blank) }
-procedure TMainForm.DebugDeclaredTypes(const FileName: string; Line: Integer; Exprs, Types: TStrings);
+procedure TAppBuilder.DebugDeclaredTypes(const FileName: string; Line: Integer; Exprs, Types: TStrings;
+  const Bases: array of string);
 var
   Src: string;
   P, L: Integer;
@@ -15259,18 +15291,18 @@ begin
   end;
   if L < Line then Exit;
   while (P <= Length(Src)) and (Src[P] in [' ', #9]) do Inc(P);
-  FCodeInsight.ExprTypeNames(FileName, Src, P - 1, Exprs, Types);
+  FCodeInsight.ExprTypeNames(FileName, Src, P - 1, Exprs, Types, Bases);
 end;
 
 { the program runs for longer than a step: what showed the last stop goes now }
-procedure TMainForm.DebugRunning(Sender: TObject);
+procedure TAppBuilder.DebugRunning(Sender: TObject);
 begin
   if FClosing then Exit;
   ClearExecMarkers;
   DebugStateChange(Sender);
 end;
 
-procedure TMainForm.DebugStateChange(Sender: TObject);
+procedure TAppBuilder.DebugStateChange(Sender: TObject);
 var
   I: Integer;
 begin
@@ -15318,14 +15350,14 @@ end;
 { a debug session ends because the IDE or the project closes: FDebug.Stop only terminates the
   program and its state change arrives later, so the arrangement of the run (debug desktop)
   goes back now - before the layout and the desktop are saved }
-procedure TMainForm.StopDebugNow;
+procedure TAppBuilder.StopDebugNow;
 begin
   if not FDebug.Active then Exit;
   FDebug.Stop;
   RunStateChanged(False, False);
 end;
 
-procedure TMainForm.RunStateChanged(Running, Active: Boolean);
+procedure TAppBuilder.RunStateChanged(Running, Active: Boolean);
 var
   D: string;
   I: Integer;
@@ -15382,7 +15414,7 @@ begin
   end;
 end;
 
-procedure TMainForm.DebugBreakpointsChanged(Sender: TObject);
+procedure TAppBuilder.DebugBreakpointsChanged(Sender: TObject);
 var
   I: Integer;
 begin
@@ -15392,7 +15424,7 @@ begin
   OtaBreakpointsChanged;
 end;
 
-procedure TMainForm.RefreshBreakMarkers(Page: TEditorPage);
+procedure TAppBuilder.RefreshBreakMarkers(Page: TEditorPage);
 var
   I: Integer;
   BP: TDbgBreakpoint;
@@ -15427,7 +15459,7 @@ begin
   end;
 end;
 
-procedure TMainForm.SyncBreakpoints(Page: TEditorPage);
+procedure TAppBuilder.SyncBreakpoints(Page: TEditorPage);
 const
   Mask = (1 shl MK_BREAK) or (1 shl MK_BREAK_DISABLED) or (1 shl MK_BREAK_INVALID);
 var
@@ -15451,7 +15483,7 @@ begin
 end;
 
 { the breakpoints of every open page into the engine (before a run, an attach, a close) }
-procedure TMainForm.SyncAllBreakpoints;
+procedure TAppBuilder.SyncAllBreakpoints;
 var
   I: Integer;
 begin
@@ -15460,7 +15492,7 @@ end;
 
 { ---------------------------------------------------------------- designer environment }
 
-procedure TMainForm.DesSelectionChanged(D: TFormDesigner);
+procedure TAppBuilder.DesSelectionChanged(D: TFormDesigner);
 begin
   if FClosing then Exit;
   if (ActivePage <> nil) and (ActivePage.Designer = D) then
@@ -15470,7 +15502,7 @@ begin
   end;
 end;
 
-procedure TMainForm.DesModified(D: TFormDesigner);
+procedure TAppBuilder.DesModified(D: TFormDesigner);
 begin
   if FClosing then Exit;
   if FInspector.Designer = D then FInspector.RefreshValues;
@@ -15479,7 +15511,7 @@ begin
   UpdateStatus;
 end;
 
-procedure TMainForm.DesStructureChanged(D: TFormDesigner);
+procedure TAppBuilder.DesStructureChanged(D: TFormDesigner);
 begin
   if FClosing then Exit;
   if FInspector.Designer = D then FInspector.StructureChanged;
@@ -15494,13 +15526,13 @@ begin
 end;
 
 
-procedure TMainForm.DesFocusInspector(Key: Char; const PropName: string);
+procedure TAppBuilder.DesFocusInspector(Key: Char; const PropName: string);
 begin
   ShowDockPanel(FInspPanel);
   FInspector.FocusProperty(Key, PropName);
 end;
 
-procedure TMainForm.DesVerbExecute(Sender: TObject);
+procedure TAppBuilder.DesVerbExecute(Sender: TObject);
 var
   D: TFormDesigner;
 begin
@@ -15509,7 +15541,7 @@ begin
 end;
 
 { an item of the code editor's menu that is a command of the main menu under Delphi's other name }
-procedure TMainForm.ActTwin(Sender: TObject);
+procedure TAppBuilder.ActTwin(Sender: TObject);
 var
   A: TAction;
 begin
@@ -15518,7 +15550,7 @@ begin
 end;
 
 { the command A is a menu's twin action of (nil: A is none) }
-function TMainForm.TwinCommand(A: TObject): TAction;
+function TAppBuilder.TwinCommand(A: TObject): TAction;
 var
   I: Integer;
 begin
@@ -15532,7 +15564,7 @@ begin
 end;
 
 { pairs of twin and command }
-procedure TMainForm.AddTwins(const Pairs: array of TAction);
+procedure TAppBuilder.AddTwins(const Pairs: array of TAction);
 var
   I, N: Integer;
 begin
@@ -15552,7 +15584,7 @@ end;
   Its commands are the main menu's actions themselves (caption, icon, shortcut, state and the
   routing in one place): the right click that opens the menu has put the keyboard on the design
   surface, so ActEdit sends the Edit submenu's commands to this designer. }
-procedure TMainForm.DesContextMenu(D: TFormDesigner; const ScreenPt: TPoint);
+procedure TAppBuilder.DesContextMenu(D: TFormDesigner; const ScreenPt: TPoint);
 begin
   FVerbDesigner := D;
   DesignPopup.Popup(ScreenPt.X, ScreenPt.Y);
@@ -15564,7 +15596,7 @@ end;
   line under them when one of them shows; the selection editors' (experts' commands) after the
   Control submenu. As in Delphi's designer, Edit is enabled when one of its commands is, and
   Control (the z-order) shows when a control of the form is selected. }
-procedure TMainForm.DesignPopupPopup(Sender: TObject);
+procedure TAppBuilder.DesignPopupPopup(Sender: TObject);
 var
   D: TFormDesigner;
   Verbs: TStringList;
@@ -15605,7 +15637,7 @@ begin
   pmDesignControl.Visible := Controls;
 end;
 
-procedure TMainForm.CompBarStatus(Sender: TObject);
+procedure TAppBuilder.CompBarStatus(Sender: TObject);
 begin
   if FCompPanel = nil then Exit;
   FCompPanel.StatusText := FCompBar.StatusText;
@@ -15614,14 +15646,14 @@ begin
 end;
 
 { Add to Form can add: a form is being designed }
-procedure TMainForm.CompBarCanAdd(Sender: TObject; var Allowed: Boolean);
+procedure TAppBuilder.CompBarCanAdd(Sender: TObject; var Allowed: Boolean);
 begin
   Allowed := ActiveDesigner <> nil;
 end;
 
 { the Components view: Enter or a double click adds the component (PlaceComponent), a drag
   onto the form drops it at the point }
-procedure TMainForm.CompBarAdd(Sender: TObject; Cls: TComponentClass; var Done: Boolean);
+procedure TAppBuilder.CompBarAdd(Sender: TObject; Cls: TComponentClass; var Done: Boolean);
 var
   It: TPaletteItem;
 begin
@@ -15644,7 +15676,7 @@ end;
 
 { a drag over the code or the diagram of a unit with a form shows its form, where the component
   can go }
-procedure TMainForm.CompBarCanDrop(Sender: TObject; const ScreenPt: TPoint; var Accept: Boolean);
+procedure TAppBuilder.CompBarCanDrop(Sender: TObject; const ScreenPt: TPoint; var Accept: Boolean);
 var
   P: TEditorPage;
   V: TWinControl;
@@ -15663,7 +15695,7 @@ begin
   Accept := (ActiveDesigner <> nil) and (ActiveDesigner.ControlAtScreen(ScreenPt) <> nil);
 end;
 
-procedure TMainForm.CompBarDrop(Sender: TObject; Cls: TComponentClass; const ScreenPt: TPoint; var Done: Boolean);
+procedure TAppBuilder.CompBarDrop(Sender: TObject; Cls: TComponentClass; const ScreenPt: TPoint; var Done: Boolean);
 var
   It: TPaletteItem;
 begin
@@ -15679,7 +15711,7 @@ end;
 { a left click on the designed form while a tool is chosen on the hidden palette (an expert chose
   it, SdOtaPalette): the tool goes there, as Delphi's palette places it; then the selector is down
   again, unless Shift is held }
-function TMainForm.PaletteToolClick(Designer: TFormDesigner; const ScreenPt: TPoint;
+function TAppBuilder.PaletteToolClick(Designer: TFormDesigner; const ScreenPt: TPoint;
   Shift: TShiftState): Boolean;
 var
   It: TPaletteItem;
@@ -15700,7 +15732,7 @@ end;
   double click): beside the one added last, if it is still on this form - in its container, 8 px
   right of and below it -, so that several in a row neither cover each other nor go into the one
   before (a panel just added is selected) }
-procedure TMainForm.PlaceComponent(Cls: TComponentClass; After: Boolean = False);
+procedure TAppBuilder.PlaceComponent(Cls: TComponentClass; After: Boolean = False);
 var
   D: TFormDesigner;
   C, Prev: TComponent;
@@ -15726,7 +15758,7 @@ begin
   FPlacedRoot := D.Root;
 end;
 
-procedure TMainForm.StructTimerTick(Sender: TObject);
+procedure TAppBuilder.StructTimerTick(Sender: TObject);
 begin
   StructTimer.Enabled := False;
   { the timer follows every change of the page as well: the Object TreeView only when its form changed }
@@ -15738,7 +15770,7 @@ end;
 { the Object TreeView: the form of the active page's designer - also while the page shows its code
   (the Object Inspector follows that designer too). Force: made again for the same designer (its
   form changed: StructTimer) }
-procedure TMainForm.RefreshObjTree(Force: Boolean);
+procedure TAppBuilder.RefreshObjTree(Force: Boolean);
 var
   P: TEditorPage;
   D: TFormDesigner;
@@ -15761,7 +15793,7 @@ end;
   again only when its text changed (the caret moving changes the page too) and only while the view
   is shown. No page, a page of another kind of file: an empty tree - the next unit starts as new
   (Delphi's new model); a parse that fails leaves the tree as it was }
-procedure TMainForm.RefreshExplorer;
+procedure TAppBuilder.RefreshExplorer;
 var
   P: TEditorPage;
   Root: TCIExpNode;
@@ -15787,14 +15819,14 @@ end;
 
 { the page whose unit the Code Explorer shows while it is the active one (nil: none); Edit - only
   while its text may be changed }
-function TMainForm.ExpPageOf(Edit: Boolean): TEditorPage;
+function TAppBuilder.ExpPageOf(Edit: Boolean): TEditorPage;
 begin
   Result := ActivePage;
   if (Result = nil) or (Result <> FExpPage) or Edit and Result.Editor.ReadOnly then Result := nil;
 end;
 
 { the Code Explorer shows no unit: an empty tree, the next unit starts as new (Delphi's new model) }
-procedure TMainForm.ExpForget;
+procedure TAppBuilder.ExpForget;
 begin
   if FCodeExp.Root <> nil then FCodeExp.Clear;
   FExpPage := nil;
@@ -15804,7 +15836,7 @@ end;
 
 { Synchronize with the editor (Environment Options | Explorer): the caret of the page whose text the
   Code Explorer shows as it is now - a changed text waits for its new tree (RefreshExplorer) }
-procedure TMainForm.ExpFollowCaret(Page: TEditorPage);
+procedure TAppBuilder.ExpFollowCaret(Page: TEditorPage);
 var
   E: TSciEdit;
 begin
@@ -15816,7 +15848,7 @@ end;
 
 { Delphi's caption "Exploring Unit1.pas" (the file's name; a page of another kind of file
   "Exploring "), without a page the view's name; its tab says Code Explorer }
-procedure TMainForm.UpdateExplorerTitle;
+procedure TAppBuilder.UpdateExplorerTitle;
 var
   P: TEditorPage;
   T: string;
@@ -15829,7 +15861,7 @@ begin
   if FCodeExpPanel.Title <> T then FCodeExpPanel.Title := T;
 end;
 
-procedure TMainForm.ExpParse(Sender: TObject);
+procedure TAppBuilder.ExpParse(Sender: TObject);
 begin
   RefreshExplorer;
 end;
@@ -15838,7 +15870,7 @@ end;
   at the place, the editor focused (Delphi's ShowSource / ShowText). A node chosen with Synchronize
   with the editor: the same in the code shown - the focus stays in the tree, the browse history
   takes no jump, a form shown stays }
-procedure TMainForm.ExpShowSource(Sender: TObject; TopLine, Line, Col: Integer; TakeFocus: Boolean);
+procedure TAppBuilder.ExpShowSource(Sender: TObject; TopLine, Line, Col: Integer; TakeFocus: Boolean);
 var
   P: TEditorPage;
 begin
@@ -15856,7 +15888,7 @@ begin
 end;
 
 { View Editor: the page's code, focused }
-procedure TMainForm.ExpViewEditor(Sender: TObject);
+procedure TAppBuilder.ExpViewEditor(Sender: TObject);
 var
   P: TEditorPage;
 begin
@@ -15868,14 +15900,14 @@ end;
 
 { Properties: Environment Options at its Explorer page (Delphi: the dialog Explorer Options, that
   page alone) }
-procedure TMainForm.ExpProperties(Sender: TObject);
+procedure TAppBuilder.ExpProperties(Sender: TObject);
 begin
   ShowOptions(osEnvironment, EnvOptionsExplorerPage);
 end;
 
 { New: what New's edit took, written into the page's unit as Delphi writes it (SdExplorerEdit);
   Delphi's reason when it cannot }
-function TMainForm.ExpNew(Sender: TObject; const Place: TExpNewPlace; const Text: string): Boolean;
+function TAppBuilder.ExpNew(Sender: TObject; const Place: TExpNewPlace; const Text: string): Boolean;
 var
   P: TEditorPage;
   S, Err: string;
@@ -15894,7 +15926,7 @@ end;
 { Rename: a form's class, its components and its event handlers through the designer - the form
   renamed, the component renamed, the handler renamed with its events (Delphi's IForm) -, anything
   else in the page's unit as Delphi renames it (SdExplorerEdit) }
-function TMainForm.ExpRename(Sender: TObject; Node: TCIExpNode; const ClassName, NewName: string): Boolean;
+function TAppBuilder.ExpRename(Sender: TObject; Node: TCIExpNode; const ClassName, NewName: string): Boolean;
 var
   P: TEditorPage;
   D: TFormDesigner;
@@ -15953,7 +15985,7 @@ end;
 
 { what New or Rename made of the page's text: NewSource taken as one step of its undo; when OK is
   False, Error in a message box }
-function TMainForm.ExpApply(P: TEditorPage; OK: Boolean; const NewSource, Error: string): Boolean;
+function TAppBuilder.ExpApply(P: TEditorPage; OK: Boolean; const NewSource, Error: string): Boolean;
 begin
   Result := OK;
   if not OK then
@@ -15962,7 +15994,7 @@ begin
     P.SetSourceUndoable(NewSource);
 end;
 
-procedure TMainForm.StructGotoLine(Sender: TObject; Line, Col: Integer);
+procedure TAppBuilder.StructGotoLine(Sender: TObject; Line, Col: Integer);
 var
   P: TEditorPage;
 begin
@@ -15974,7 +16006,7 @@ begin
   if P.Editor.CanFocus then P.Editor.SetFocus;
 end;
 
-procedure TMainForm.StructAddItem;
+procedure TAppBuilder.StructAddItem;
 var
   D: TFormDesigner;
   Obj: TPersistent;
@@ -16009,13 +16041,13 @@ begin
 end;
 
 { the Object TreeView's Add Item and Delete (Del) }
-procedure TMainForm.ObjTreeCommand(Sender: TObject);
+procedure TAppBuilder.ObjTreeCommand(Sender: TObject);
 begin
   if Sender = FObjTree.aObjTreeAdd then StructAddItem
   else if Sender = FObjTree.aObjTreeDelete then StructDeleteItem;
 end;
 
-procedure TMainForm.StructDeleteItem;
+procedure TAppBuilder.StructDeleteItem;
 var
   D: TFormDesigner;
   Obj: TPersistent;
@@ -16043,7 +16075,7 @@ end;
   it is now (taken once: the found matches take the selection's place) - without a selection it
   is the whole file. Origin Entire scope, and always within a selection: the search starts at
   the range's start (backwards at its end); From cursor: at the caret }
-procedure TMainForm.BeginSearch(Ed: TSciEdit);
+procedure TAppBuilder.BeginSearch(Ed: TSciEdit);
 var
   Lo, Hi, L: Integer;
 begin
@@ -16068,7 +16100,7 @@ begin
 end;
 
 { where Find, Replace and Search Again look in Ed: the range of Selected text, else all of it }
-procedure TMainForm.SearchRange(Ed: TSciEdit; out Lo, Hi: Integer);
+procedure TAppBuilder.SearchRange(Ed: TSciEdit; out Lo, Hi: Integer);
 begin
   Lo := 0;
   Hi := Ed.TextLength;
@@ -16078,7 +16110,7 @@ begin
   if Hi < Lo then Hi := Lo;
 end;
 
-function TMainForm.FindNextMatch(ShowNotFound: Boolean): Boolean;
+function TAppBuilder.FindNextMatch(ShowNotFound: Boolean): Boolean;
 var
   Ed: TSciEdit;
   Lo, Hi, Skip: Integer;
@@ -16106,7 +16138,7 @@ end;
 
 { the replace part of Replace (BeginSearch has run): every match of the range after the caret
   in the direction chosen - unprompted Replace All at once, else one by one }
-procedure TMainForm.DoReplace;
+procedure TAppBuilder.DoReplace;
 var
   Ed: TSciEdit;
   N, Res, Lo, Hi, OldHi, Len, At: Integer;
@@ -16166,14 +16198,14 @@ begin
 end;
 
 { a row of Search Results opened (its double click): that file at that line }
-procedure TMainForm.SearchOpen(Sender: TObject; const FileName: string; Line: Integer);
+procedure TAppBuilder.SearchOpen(Sender: TObject; const FileName: string; Line: Integer);
 begin
   ShowFileLine(FileName, Line, 1);
 end;
 { Project | Metrics and the Metrics view's Run: the code metrics of the active project's files - or
   of the Pascal file shown (UnitOnly) - with the settings of Environment Options | Metrics, shown in
   the Metrics view; the view's status line tells how far the run is, Esc stops it }
-procedure TMainForm.MetricsRun(Sender: TObject; UnitOnly: Boolean);
+procedure TAppBuilder.MetricsRun(Sender: TObject; UnitOnly: Boolean);
 var
   Files: TStringList;
   Run: TMetricsRun;
@@ -16224,7 +16256,7 @@ end;
 
 { a step of the metrics' run: the keys pressed meanwhile are taken from the queue - Esc stops the
   run, the others would reach the editor afterwards -, the status line says where it is }
-procedure TMainForm.MetricsProgress(Done, Total: Integer; const UnitName: string; var Cancel: Boolean);
+procedure TAppBuilder.MetricsProgress(Done, Total: Integer; const UnitName: string; var Cancel: Boolean);
 var
   Msg: TMsg;
 begin
@@ -16238,7 +16270,7 @@ begin
   UIPaintNow(Self);
 end;
 
-procedure TMainForm.MetricsOptions(Sender: TObject);
+procedure TAppBuilder.MetricsOptions(Sender: TObject);
 begin
   ShowOptions(osEnvironment, EnvOptionsMetricsPage);
 end;
@@ -16247,7 +16279,7 @@ end;
   the debugger, its processor time sampled (SdProfSampler) until it ends or the Profiler view's Stop; Snapshot shows
   what was gathered so far. Each profile is saved in D7 Studio's data folder (Profiles, a folder per project:
   ProfileFolder) and shown in the Profiler view, its heat in the code editor }
-procedure TMainForm.ProfileRun(Sender: TObject);
+procedure TAppBuilder.ProfileRun(Sender: TObject);
 var
   Exe: string;
   Dirs: TStringList;
@@ -16281,7 +16313,7 @@ begin
   UpdateActionStates;
 end;
 
-procedure TMainForm.ProfileTick(Sender: TObject);
+procedure TAppBuilder.ProfileTick(Sender: TObject);
 begin
   if FSampler = nil then Exit;
   if not FSampler.Sampling then
@@ -16291,18 +16323,18 @@ begin
       [FSampler.SampleCount, FSampler.Seconds]);
 end;
 
-procedure TMainForm.ProfileStop(Sender: TObject);
+procedure TAppBuilder.ProfileStop(Sender: TObject);
 begin
   if FSampler <> nil then ProfileFinish;
 end;
 
-procedure TMainForm.ProfileSnapshot(Sender: TObject);
+procedure TAppBuilder.ProfileSnapshot(Sender: TObject);
 begin
   if FSampler <> nil then ProfileShow(FSampler.TakeProfile);
 end;
 
 { the sampling ends (the program ended, or Stop - it runs on): its profile saved and shown }
-procedure TMainForm.ProfileFinish;
+procedure TAppBuilder.ProfileFinish;
 var
   P: TSdProfile;
 begin
@@ -16316,7 +16348,7 @@ begin
 end;
 
 { P saved as a new profile of its project and shown (the view owns it) }
-procedure TMainForm.ProfileShow(P: TSdProfile);
+procedure TAppBuilder.ProfileShow(P: TSdProfile);
 var
   F: string;
 begin
@@ -16339,7 +16371,7 @@ begin
     FProfPanel.StatusText := FProfView.Summary;
 end;
 
-procedure TMainForm.ProfileHeatChanged(Sender: TObject);
+procedure TAppBuilder.ProfileHeatChanged(Sender: TObject);
 var
   I: Integer;
 begin
@@ -16347,7 +16379,7 @@ begin
 end;
 
 { the heat of the profile shown in Page's code (none while Show Heat in Editor is off) }
-procedure TMainForm.ApplyProfileHeat(Page: TEditorPage);
+procedure TAppBuilder.ApplyProfileHeat(Page: TEditorPage);
 begin
   if (FProfView = nil) or (Page = nil) then Exit;
   if FProfView.aProfHeat.Checked then Page.ShowProfileHeat(FProfView.Profile)
@@ -16381,14 +16413,14 @@ begin
 end;
 
 { the tests found again after a pause (TestTimer): the sources changed, a page of a test opened }
-procedure TMainForm.TestsWanted;
+procedure TAppBuilder.TestsWanted;
 begin
   if FClosing then Exit;
   TestTimer.Enabled := False;
   TestTimer.Enabled := True;
 end;
 
-procedure TMainForm.TestTimerTick(Sender: TObject);
+procedure TAppBuilder.TestTimerTick(Sender: TObject);
 var
   I: Integer;
 begin
@@ -16407,7 +16439,7 @@ end;
 
 { a file saved: a test unit's tests are found again; with Environment Options' Run tests after a save the tests of the
   test projects whose units hold it run after it (TestTimerTick) }
-procedure TMainForm.TestPageSaved(Page: TEditorPage);
+procedure TAppBuilder.TestPageSaved(Page: TEditorPage);
 var
   I: Integer;
   P: TSdProject;
@@ -16429,7 +16461,7 @@ end;
 { The group's DUnit tests found in the sources again: each program of the group that uses TestFramework, its units'
   classes that derive from TTestCase (the Browser's model, TypeModel); not while a test host runs or waits - its tests
   stay (FTestsStale: after it). True when the tests changed }
-function TMainForm.RefreshTests: Boolean;
+function TAppBuilder.RefreshTests: Boolean;
 var
   I, J: Integer;
   P: TSdProject;
@@ -16474,7 +16506,7 @@ begin
 end;
 
 { the view's Refresh: the tests found again, the editor's marks with them }
-procedure TMainForm.TestRefresh(Sender: TObject);
+procedure TAppBuilder.TestRefresh(Sender: TObject);
 var
   I: Integer;
 begin
@@ -16485,7 +16517,7 @@ end;
 { the view's Run All, Run Failed, Run, Debug, Run with Coverage, Run | Run Tests ... and the code editor's: Nodes the
   tests to run (nil: every test of the active project - of the first test project when the active project has none),
   a run of a test host for each of their projects, one after another }
-procedure TMainForm.TestViewRun(Sender: TObject; Kind: TSdTestRunKind; Nodes: TList);
+procedure TAppBuilder.TestViewRun(Sender: TObject; Kind: TSdTestRunKind; Nodes: TList);
 var
   I: Integer;
   Prj: TSdTestNode;
@@ -16520,20 +16552,20 @@ begin
 end;
 
 { Messages' Tests group emptied: the failures of the runs that start now, not of the ones before }
-procedure TMainForm.TestClearMessages;
+procedure TAppBuilder.TestClearMessages;
 begin
   if FTestMsgGroup >= 0 then FMsgView.Lists[FTestMsgGroup].Items.Clear;
   FreeObjects(FTestMessages);
 end;
 
 { where the test host of project P is built: its program's name in a folder of D7 Studio's data per project }
-function TMainForm.TestHostExe(P: TSdProject): string;
+function TAppBuilder.TestHostExe(P: TSdProject): string;
 begin
   Result := LocalDataDir('TestHosts') + DataFolderName(P.FileName) + '\' + ExtractFileName(P.ExeName);
 end;
 
 { a run of project ProjectFile's test host waits: its tests of Nodes (nil: all; none of them: no run) }
-procedure TMainForm.TestQueue(Kind: TSdTestRunKind; Nodes: TList; const ProjectFile: string);
+procedure TAppBuilder.TestQueue(Kind: TSdTestRunKind; Nodes: TList; const ProjectFile: string);
 var
   J: TTestJob;
   I: Integer;
@@ -16555,7 +16587,7 @@ begin
 end;
 
 { the next run waiting starts; one that cannot start ends the ones after it too }
-procedure TMainForm.TestStartNext;
+procedure TAppBuilder.TestStartNext;
 var
   J: TTestJob;
   P: TSdProject;
@@ -16577,7 +16609,7 @@ end;
 
 { Prj's test host built (CompileNow with FTestHostDir: Run's debug information, the program in a folder of its own)
   and started - without the debugger, under it, or under the coverage -, its pipe's name in its environment }
-function TMainForm.TestStart(Prj: TSdProject; Kind: TSdTestRunKind; Nodes: TList): Boolean;
+function TAppBuilder.TestStart(Prj: TSdProject; Kind: TSdTestRunKind; Nodes: TList): Boolean;
 var
   Node: TSdTestNode;
   Host, Env, WorkDir, Params: string;
@@ -16682,7 +16714,7 @@ begin
 end;
 
 { Stop: the test host ends, and no run waiting starts }
-procedure TMainForm.TestStop(Sender: TObject);
+procedure TAppBuilder.TestStop(Sender: TObject);
 begin
   FreeObjects(FTestJobs);
   if FTestRun = nil then Exit;
@@ -16695,7 +16727,7 @@ end;
 
 { a test's state changed (Sender: the node), or many and the nodes too (nil: the host's tests matched with the
   sources - some may have gone): the view's rows }
-procedure TMainForm.TestChanged(Sender: TObject);
+procedure TAppBuilder.TestChanged(Sender: TObject);
 begin
   if FClosing then Exit;
   FTestView.ModelChanged(Sender = nil);
@@ -16703,7 +16735,7 @@ end;
 
 { the run ended: its failures into Messages' Tests group, the view's status line and the editor's marks; the run is
   freed and the next one starts once its channel is out of its own call (WMTestNext) }
-procedure TMainForm.TestFinished(Sender: TObject);
+procedure TAppBuilder.TestFinished(Sender: TObject);
 var
   L: TList;
   I: Integer;
@@ -16752,7 +16784,7 @@ end;
 
 { a run that ended is freed - out of its channel's call and of the coverage's thread, once the coverage has its result
   (the pipe may close before the coverage's thread ends: TestCoverEnded posts this again) - and the next one starts }
-procedure TMainForm.WMTestNext(var Message: TMessage);
+procedure TAppBuilder.WMTestNext(var Message: TMessage);
 begin
   if (FTestRun = nil) or not FTestRun.Finished or ((FTestCover <> nil) and FTestCover.Running) then Exit;
   FreeAndNil(FTestCover);
@@ -16763,7 +16795,7 @@ begin
 end;
 
 { the program run with coverage ended: its coverage shown, the run ends (TestFinished) }
-procedure TMainForm.TestCoverEnded(Sender: TObject);
+procedure TAppBuilder.TestCoverEnded(Sender: TObject);
 var
   L: TList;
 begin
@@ -16780,7 +16812,7 @@ begin
 end;
 
 { the coverage shown or hidden (Show Coverage in Editor, a new one): the editor's pages with it }
-procedure TMainForm.TestCoverageChanged(Sender: TObject);
+procedure TAppBuilder.TestCoverageChanged(Sender: TObject);
 var
   I: Integer;
 begin
@@ -16789,7 +16821,7 @@ end;
 
 { the view's Go to Code and Go to Failure: a test's method (its implementation), a class's declaration, a unit, the
   line where a test failed }
-procedure TMainForm.TestGoto(Sender: TObject; Node: TSdTestNode; Failure: Boolean);
+procedure TAppBuilder.TestGoto(Sender: TObject; Node: TSdTestNode; Failure: Boolean);
 var
   Nav: TCINavigation;
   I, Line: Integer;
@@ -16819,7 +16851,7 @@ begin
 end;
 
 { a line of Messages' Tests group: where its test failed }
-procedure TMainForm.TestMessagesDblClick(Sender: TObject);
+procedure TAppBuilder.TestMessagesDblClick(Sender: TObject);
 var
   L: TListBox;
   M: TCompilerMessage;
@@ -16835,7 +16867,7 @@ end;
 
 { the tests at the caret of the page shown: the test method or test class whose mark is on its line, else the one
   whose code or declaration holds it }
-procedure TMainForm.TestsAtCaret(Nodes: TList);
+procedure TAppBuilder.TestsAtCaret(Nodes: TList);
 var
   P: TEditorPage;
   Nav: TCINavigation;
@@ -16865,7 +16897,7 @@ end;
 { the tests' marks of Page in the gutter - a class's at its declaration, a test method's at its implementation, in
   the image of its last result - and the coverage of its file; a page of a test unit the model does not know yet has
   the tests found again }
-procedure TMainForm.ApplyTestMarks(Page: TEditorPage);
+procedure TAppBuilder.ApplyTestMarks(Page: TEditorPage);
 const
   MaxMarks = 1024;
   GutterIcons: array[TSdTestState] of TSdIcon = (iiGutterRun, iiTestMissing, iiGutterPassed, iiTestQueued,
@@ -16913,7 +16945,7 @@ begin
 end;
 
 { a test's mark clicked in the gutter (Line 1-based): the caret to it, the mark's menu at P }
-procedure TMainForm.TestMarkClick(Page: TEditorPage; Line: Integer; const P: TPoint);
+procedure TAppBuilder.TestMarkClick(Page: TEditorPage; Line: Integer; const P: TPoint);
 begin
   ShowFileLine(Page.FileName, Line, 1);
   UpdateActionStates;
@@ -16921,7 +16953,7 @@ begin
 end;
 
 { the tip of a test's mark (Line 1-based): each test of it with its state and message, a class with its counts }
-function TMainForm.TestMarkNote(Page: TEditorPage; Line: Integer): string;
+function TAppBuilder.TestMarkNote(Page: TEditorPage; Line: Integer): string;
 var
   Nav: TCINavigation;
   Found: TList;
@@ -16957,7 +16989,7 @@ begin
 end;
 
 { the code the tests run: the Pascal units of the group's projects that are not the tests' own (RefreshTests' list) }
-procedure TMainForm.TestedUnits(Files: TStrings);
+procedure TAppBuilder.TestedUnits(Files: TStrings);
 var
   Tests: TStringList;
   I: Integer;
@@ -16975,7 +17007,7 @@ end;
 
 
 { New Test Case's choices of a unit: its routines (''), then its classes, each with its public methods }
-procedure TMainForm.TestMembers(const FileName: string; Classes: TStrings);
+procedure TAppBuilder.TestMembers(const FileName: string; Classes: TStrings);
 var
   Model: TCIBrowseModel;
   U: TCIBrowseUnit;
@@ -17011,7 +17043,7 @@ end;
 
 { File | New | Other | Test Project's partner: a test unit of a unit of the group (New Test Case), in the test project -
   the active one, else the group's first -, the unit it tests joining that project when it is not in it }
-procedure TMainForm.NewTestCase;
+procedure TAppBuilder.NewTestCase;
 var
   Prj, P: TSdProject;
   Units, Methods: TStringList;
@@ -17077,7 +17109,7 @@ begin
   TestsWanted;
 end;
 
-procedure TMainForm.ActTests(Sender: TObject);
+procedure TAppBuilder.ActTests(Sender: TObject);
 var
   L: TList;
   Kind: TSdTestRunKind;
@@ -17111,7 +17143,7 @@ begin
 end;
 
 { the files of Find / Replace in Files (FFindFiles): the project's, the open ones, or a folder's by its masks }
-procedure TMainForm.FindFilesOf(Files: TStrings);
+procedure TAppBuilder.FindFilesOf(Files: TStrings);
 var
   I: Integer;
 
@@ -17172,7 +17204,7 @@ end;
 { the matches of Find / Replace in Files (FFindFiles) in Text, editor text of encoding E: a TSciMatch each in Matches -
   Replace: with its replacement. The code editor's search does it (case, whole words, regular expressions as the
   Replace dialog's), on a text of its own that no window shows }
-function TMainForm.MatchText(const Text: string; const E: TSdEncoding; Replace: Boolean; Matches: TList): Integer;
+function TAppBuilder.MatchText(const Text: string; const E: TSdEncoding; Replace: Boolean; Matches: TList): Integer;
 var
   Hi: Integer;
 begin
@@ -17183,7 +17215,7 @@ begin
     FFindFiles.WholeWord, FFindFiles.RegExp, Replace, 0, Hi, Matches);
 end;
 
-procedure TMainForm.DoFindInFiles;
+procedure TAppBuilder.DoFindInFiles;
 var
   Files, Unread: TStringList;
   Found: TList;
@@ -17264,7 +17296,7 @@ end;
 { Search | Replace in Files: every match a change of a refactoring, shown in the Refactorings view - each with its
   box, nothing changed before Apply (open files then as one undo step each, the others written in their encodings,
   their texts before in the History tab) }
-procedure TMainForm.DoReplaceInFiles;
+procedure TAppBuilder.DoReplaceInFiles;
 var
   Files: TStringList;
   Found: TList;
@@ -17325,7 +17357,7 @@ end;
 { The file of a new project, asked as Delphi does (Save Project As): the name must be an
   identifier, then the group before is closed - not when the project joins it (Add New Project:
   FNewProjectMode), nor when a new package opens beside it (File | New | Package). }
-function TMainForm.AskNewProject(const Kind, Ext: string; var FileName, ProjName: string): Boolean;
+function TAppBuilder.AskNewProject(const Kind, Ext: string; var FileName, ProjName: string): Boolean;
 begin
   Result := False;
   if Ext = 'dpk' then FileName := 'Package1.dpk' else FileName := 'Project1.dpr';
@@ -17342,7 +17374,7 @@ begin
     Result := CloseForProject(FileName, FNewProjectMode);
 end;
 
-procedure TMainForm.ActNewApp(Sender: TObject);
+procedure TAppBuilder.ActNewApp(Sender: TObject);
 var
   FileName, ProjName: string;
   Def: string;
@@ -17359,7 +17391,7 @@ end;
 
 { the template the repository has for Key (DefaultNewForm, DefaultMainForm, DefaultProject): its
   files without extension, '' none (or gone) }
-function TMainForm.RepositoryDefault(const Key: string): string;
+function TAppBuilder.RepositoryDefault(const Key: string): string;
 var
   Repo: TRepository;
   It: TRepoItem;
@@ -17377,7 +17409,7 @@ end;
 
 { File | New | Application at FileName (the project is closed already): the .dpr, a form unit and
   the project's .res; the project is opened }
-procedure TMainForm.NewApplication(const FileName: string);
+procedure TAppBuilder.NewApplication(const FileName: string);
 var
   Dir, ProjName, UnitName, FormName, Def, Pas, Dfm, Cls, Src: string;
   E: TSdEncoding;
@@ -17415,21 +17447,21 @@ begin
   OpenProject(Dir + ProjName + '.dpr', FNewProjectMode);
 end;
 
-procedure TMainForm.ActNewConsole(Sender: TObject);
+procedure TAppBuilder.ActNewConsole(Sender: TObject);
 begin
   NewProjectOfKind(npConsole);
 end;
 
 { File | New | Package: a .dpk without units (New Unit, New Form, Add to Project fill its
   contains clause) }
-procedure TMainForm.ActNewPackage(Sender: TObject);
+procedure TAppBuilder.ActNewPackage(Sender: TObject);
 begin
   NewProjectOfKind(npPackage);
 end;
 
 { a new project of one file - a console application, a package, a DLL (New Items): its name
   asked as Delphi asks it, the file written, the project opened }
-procedure TMainForm.NewProjectOfKind(Kind: TNewProjectKind);
+procedure TAppBuilder.NewProjectOfKind(Kind: TNewProjectKind);
 const
   KindNames: array[TNewProjectKind] of string = ('Console Application', 'Package', 'DLL', 'Test Project');
   Exts: array[TNewProjectKind] of string = ('dpr', 'dpk', 'dpr', 'dpr');
@@ -17468,7 +17500,7 @@ begin
   OpenProject(FileName, FNewProjectMode);
 end;
 
-procedure TMainForm.ActNewUnit(Sender: TObject);
+procedure TAppBuilder.ActNewUnit(Sender: TObject);
 var
   Name: string;
 begin
@@ -17486,7 +17518,7 @@ begin
   Result := IdeToSystem(Text, Lost);
   if Lost then Result := Text;
 end;
-procedure TMainForm.NewProjectUnit(const Name, Source: string);
+procedure TAppBuilder.NewProjectUnit(const Name, Source: string);
 var
   FileName, Src: string;
 begin
@@ -17503,7 +17535,7 @@ begin
     NewUntitledPage(Name + '.pas', Source);
 end;
 
-procedure TMainForm.NewUntitledPage(const Name, Text: string; const Dfm: string; Named: Boolean);
+procedure TAppBuilder.NewUntitledPage(const Name, Text: string; const Dfm: string; Named: Boolean);
 var
   P: TEditorPage;
 begin
@@ -17515,7 +17547,7 @@ begin
 end;
 
 { File | New | Other: Delphi's New Items }
-procedure TMainForm.NewItems;
+procedure TAppBuilder.NewItems;
 var
   It: TNewItem;
   Mode: TNewItemMode;
@@ -17583,7 +17615,7 @@ end;
   folder, the form under a free name when the project has its name already (Form1 -> Form4, its
   class T + the name, as Delphi does); Use - the repository's own files in the project (changes
   go to the repository) }
-procedure TMainForm.AddFormTemplate(const Path: string; Use: Boolean);
+procedure TAppBuilder.AddFormTemplate(const Path: string; Use: Boolean);
 var
   Src, Pas, Dfm, Text, N, C, NewN, NewC, UnitName, FileName, Rel: string;
   I: Integer;
@@ -17631,7 +17663,7 @@ begin
 end;
 
 { a project of the repository: its folder copied to one the user chooses, then opened }
-procedure TMainForm.CopyProjectTemplate(const Path: string);
+procedure TAppBuilder.CopyProjectTemplate(const Path: string);
 var
   Dir, Src, Failed: string;
   SR: TSearchRec;
@@ -17684,7 +17716,7 @@ end;
 { Add to Repository: a form of the project (the designer's menu: the active page's form chosen
   in the dialog's list) or the project (Project | Add to Repository) - an item of the repository
   that names its files where they are (saved first) }
-procedure TMainForm.AddToRepository(Project: Boolean);
+procedure TAppBuilder.AddToRepository(Project: Boolean);
 var
   Repo: TRepository;
   Item: TRepoItem;
@@ -17750,7 +17782,7 @@ begin
 end;
 
 { Tools | Repository: Delphi's dialog on a copy, kept with OK }
-procedure TMainForm.EditRepository;
+procedure TAppBuilder.EditRepository;
 var
   Repo: TRepository;
 begin
@@ -17765,7 +17797,7 @@ end;
 
 { the component templates onto the palette (the Components view): Delphi 7's VCL templates (a CLX
   one stays in its file), their components' streams as one template text }
-procedure TMainForm.LoadCompTemplates;
+procedure TAppBuilder.LoadCompTemplates;
 var
   T: TCompTemplates;
   I, K: Integer;
@@ -17817,7 +17849,7 @@ end;
 { Component | Create Component Template: the selected components (with what they contain) as a
   template - Delphi's dialog: its name, its page, its icon - into Delphi 7's file, its form: a
   stream per top-level component, the extent, the icon }
-procedure TMainForm.CreateCompTemplate;
+procedure TAppBuilder.CreateCompTemplate;
 var
   D: TFormDesigner;
   Text, Name, Page, Icon, Cls: string;
@@ -17869,7 +17901,7 @@ end;
 { a new unit and its form file in the project's folder, into the project (Src: the project's
   source, Comment: its uses entry's comment; the form auto-created when CanCreate and Environment
   Options say so), shown in the designer }
-procedure TMainForm.AddFormUnit(Src: string; const UnitName, RootName, Code, Dfm, Comment: string;
+procedure TAppBuilder.AddFormUnit(Src: string; const UnitName, RootName, Code, Dfm, Comment: string;
   CanCreate: Boolean);
 var
   FileName: string;
@@ -17882,7 +17914,7 @@ begin
   ProjectSourceChanged(Src);
   OpenFileView(FileName, True, True);
 end;
-procedure TMainForm.AddInheritedForm(const AncestorFile, AncestorClass: string);
+procedure TAppBuilder.AddInheritedForm(const AncestorFile, AncestorClass: string);
 var
   UnitName, RootName, Src, AncUnit, Rel: string;
 begin
@@ -17898,7 +17930,7 @@ begin
     NewInheritedFormDfm(RootName), RootName, True);
 end;
 
-procedure TMainForm.ActNewForm(Sender: TObject);
+procedure TAppBuilder.ActNewForm(Sender: TObject);
 var
   UnitName, RootName, Src, Code, Dfm, Comment, Def: string;
 begin
@@ -17941,7 +17973,7 @@ begin
   AddFormUnit(Src, UnitName, RootName, Code, Dfm, Comment, Sender <> FileNewVclFrameCommand);
 end;
 
-procedure TMainForm.ActOpen(Sender: TObject);
+procedure TAppBuilder.ActOpen(Sender: TObject);
 var
   Files: TStringList;
   I: Integer;
@@ -17956,14 +17988,14 @@ begin
   end;
 end;
 
-procedure TMainForm.ActOpenProject(Sender: TObject);
+procedure TAppBuilder.ActOpenProject(Sender: TObject);
 var
   F: string;
 begin
   if AskProjectFile(True, F) then OpenProject(F);
 end;
 
-procedure TMainForm.ActSave(Sender: TObject);
+procedure TAppBuilder.ActSave(Sender: TObject);
 begin
   if ActiveDoc <> nil then SaveDoc(ActiveDoc);
 end;
@@ -17971,7 +18003,7 @@ end;
 { every project of the group whose unit the page is (a unit of two projects: both) follows: the
   unit's entry in its uses clause under the new name and path. Write: Save As; else the page and
   the projects' sources are renamed unsaved (Delphi 7's IOTAModule.FileName) }
-function TMainForm.RenamePage(P: TEditorPage; const FileName: string; Write: Boolean): Boolean;
+function TAppBuilder.RenamePage(P: TEditorPage; const FileName: string; Write: Boolean): Boolean;
 var
   Src, Rel, Full: string;
   U: TProjectUnit;
@@ -18027,7 +18059,7 @@ begin
   end;
 end;
 
-function TMainForm.SaveDocAs(P: TEditorPage): Boolean;
+function TAppBuilder.SaveDocAs(P: TEditorPage): Boolean;
 var
   FileName: string;
 begin
@@ -18036,12 +18068,12 @@ begin
     RenamePage(P, FileName, True);
 end;
 
-procedure TMainForm.ActSaveAs(Sender: TObject);
+procedure TAppBuilder.ActSaveAs(Sender: TObject);
 begin
   if ActivePage <> nil then SaveDocAs(ActivePage);
 end;
 
-procedure TMainForm.ActSaveAll(Sender: TObject);
+procedure TAppBuilder.ActSaveAll(Sender: TObject);
 begin
   SaveAllFiles;
 end;
@@ -18049,7 +18081,7 @@ end;
 { File | Save All (Delphi's Modules.SaveModifiedModules): every modified page, the active
   project's options (the other projects' are written whenever they change), and the project group
   when it has more than one project and changed - a group without a file asks for its name }
-function TMainForm.SaveAllFiles: Boolean;
+function TAppBuilder.SaveAllFiles: Boolean;
 begin
   FlushOtaOptions;
   Result := SaveAllPages;
@@ -18057,12 +18089,12 @@ begin
   if (FGroup.Count > 1) and FGroup.Modified and not SaveGroup(FGroup.FileName = '') then Result := False;
 end;
 
-procedure TMainForm.ActClose(Sender: TObject);
+procedure TAppBuilder.ActClose(Sender: TObject);
 begin
   if ActiveDoc <> nil then CloseDoc(ActiveDoc, True);
 end;
 
-function TMainForm.CloseAllFiles: Boolean;
+function TAppBuilder.CloseAllFiles: Boolean;
 begin
   if FGroup.AllCount > 0 then
   begin
@@ -18074,12 +18106,12 @@ begin
     Result := CloseAllDocs(True);
 end;
 
-procedure TMainForm.ActCloseAll(Sender: TObject);
+procedure TAppBuilder.ActCloseAll(Sender: TObject);
 begin
   CloseAllFiles;
 end;
 
-procedure TMainForm.ActExit(Sender: TObject);
+procedure TAppBuilder.ActExit(Sender: TObject);
 begin
   Close;
 end;
@@ -18092,7 +18124,7 @@ begin
   Result := (Ctl <> nil) and Ctl.HandleAllocated and ((Wnd = Ctl.Handle) or IsChild(Ctl.Handle, Wnd));
 end;
 
-procedure TMainForm.ActEdit(Sender: TObject);
+procedure TAppBuilder.ActEdit(Sender: TObject);
 var
   Ed: TSciEdit;
   D: TFormDesigner;
@@ -18178,7 +18210,7 @@ begin
 end;
 
 { the editor's own commands: lines, carets, the selection, folding }
-procedure TMainForm.ActEditor(Sender: TObject);
+procedure TAppBuilder.ActEditor(Sender: TObject);
 var
   Ed: TSciEdit;
   FA: TSciFoldAction;
@@ -18208,7 +18240,7 @@ begin
 end;
 
 { the action of a folding command (Edit | Folding) }
-function TMainForm.FoldAction(FA: TSciFoldAction): TAction;
+function TAppBuilder.FoldAction(FA: TSciFoldAction): TAction;
 begin
   case FA of
     sfFoldAll: Result := aFoldAll;
@@ -18229,7 +18261,7 @@ end;
 { an editor option a command turns on or off, kept in the settings and applied to every editor: Edit |
   Folding | Code Folding - Editor Options' Code folding (off: everything folded is shown) -,
   aStickyScroll - its Sticky scroll (an action of no menu) }
-procedure TMainForm.ActEditorSwitch(Sender: TObject);
+procedure TAppBuilder.ActEditorSwitch(Sender: TObject);
 begin
   if Sender = aCodeFolding then EditorOptions.ShowFolding := not EditorOptions.ShowFolding
   else if Sender = aStickyScroll then EditorOptions.StickyScroll := not EditorOptions.StickyScroll
@@ -18238,14 +18270,14 @@ begin
 end;
 
 { a sticky line clicked (TSciWindow.OnStickyJump): Back returns to where the caret was }
-procedure TMainForm.StickyJumped(Sender: TObject);
+procedure TAppBuilder.StickyJumped(Sender: TObject);
 begin
   NavMark;
 end;
 
 { an editor option a command changed: into the settings, then applied as the Options dialog's OK applies
   the options - every editor, the minimap, the experts told }
-procedure TMainForm.EditorOptionChanged;
+procedure TAppBuilder.EditorOptionChanged;
 begin
   SaveEditorOptions(Settings);
   SaveSettings;
@@ -18254,7 +18286,7 @@ end;
 
 { the minimap's menu (the code view's page bar): Editor Options' Minimap shown or not (shown again as it was, else Enabled +
   preview), with or without its tip, Layout's whole text, its large cells }
-procedure TMainForm.ActMinimap(Sender: TObject);
+procedure TAppBuilder.ActMinimap(Sender: TObject);
 begin
   if Sender = aMinimapShow then
   begin
@@ -18281,7 +18313,7 @@ end;
 
 { View | Zoom and the zoom bar's buttons: the zoom of the view shown (SdZoom) - the editors' (one for
   every editor), the designer's, the diagram's, a resource editor's }
-procedure TMainForm.ActZoom(Sender: TObject);
+procedure TAppBuilder.ActZoom(Sender: TObject);
 var
   V: ISdZoomView;
 begin
@@ -18294,13 +18326,13 @@ begin
   UpdateStatus;
 end;
 
-procedure TMainForm.ApplyZoom;
+procedure TAppBuilder.ApplyZoom;
 begin
   SciApplyZoom;
   UpdateStatus;
 end;
 
-procedure TMainForm.ToggleNonVisual;
+procedure TAppBuilder.ToggleNonVisual;
 var
   I: Integer;
 begin
@@ -18309,7 +18341,7 @@ begin
     if Pages[I].Designer <> nil then Pages[I].Designer.UpdateHelpers;
 end;
 
-procedure TMainForm.ActDesign(Sender: TObject);
+procedure TAppBuilder.ActDesign(Sender: TObject);
 var
   D: TFormDesigner;
 begin
@@ -18333,7 +18365,7 @@ end;
   when the page is closed. The experts are told as Delphi 7 tells them (measured): the text opens
   as a module of its own and the unit's module closes; back, the unit's module opens and the
   text's closes }
-procedure TMainForm.ActFormText(Sender: TObject);
+procedure TAppBuilder.ActFormText(Sender: TObject);
 var
   P, T: TEditorPage;
 begin
@@ -18378,7 +18410,7 @@ end;
 { the designer's page bar: Delphi's ten alignments of the selected controls (TFormDesigner.
   AlignSelected); the edges and centers need two controls, spacing three, centering one. False
   for an action that is none of the ten }
-function TMainForm.AlignActionKind(A: TObject; out Kind: TAlignKind; out Need: Integer): Boolean;
+function TAppBuilder.AlignActionKind(A: TObject; out Kind: TAlignKind; out Need: Integer): Boolean;
 begin
   Result := True;
   if A = aAlignLeftEdges then Kind := akLeftEdges
@@ -18406,7 +18438,7 @@ begin
   end;
 end;
 
-procedure TMainForm.ActAlign(Sender: TObject);
+procedure TAppBuilder.ActAlign(Sender: TObject);
 var
   Kind: TAlignKind;
   Need: Integer;
@@ -18416,7 +18448,7 @@ begin
 end;
 
 { Edit | Align: Delphi's Alignment dialog on the designer's alignments }
-procedure TMainForm.AlignSelection(D: TFormDesigner);
+procedure TAppBuilder.AlignSelection(D: TFormDesigner);
 const
   HKinds: array[1..5] of TAlignKind = (akLeftEdges, akHCenters, akRightEdges, akSpaceEquallyH, akCenterInWindowH);
   VKinds: array[1..5] of TAlignKind = (akTopEdges, akVCenters, akBottomEdges, akSpaceEquallyV, akCenterInWindowV);
@@ -18440,7 +18472,7 @@ begin
 end;
 
 { Edit | Form Designer | Size: the width and height of the selected controls }
-procedure TMainForm.SizeSelection(D: TFormDesigner);
+procedure TAppBuilder.SizeSelection(D: TFormDesigner);
 var
   L: TList;
   I, HMode, VMode, W, H, MinW, MaxW, MinH, MaxH: Integer;
@@ -18487,7 +18519,7 @@ begin
 end;
 
 { Edit | Form Designer | Scale: the form and everything on it, in percent }
-procedure TMainForm.ScaleRoot(D: TFormDesigner);
+procedure TAppBuilder.ScaleRoot(D: TFormDesigner);
 var
   N: Integer;
 begin
@@ -18501,7 +18533,7 @@ end;
 
 { Edit | Form Designer | Tab Order: the windowed controls of the parent of the selection (of the form when the
   form is selected), in tab order - a placed frame's own as well (a change of TabOrder) }
-procedure TMainForm.EditTabOrder(D: TFormDesigner);
+procedure TAppBuilder.EditTabOrder(D: TFormDesigner);
 var
   P: TWinControl;
   L: TStringList;
@@ -18535,7 +18567,7 @@ end;
 { Edit | Form Designer | Creation Order: the non-visual components of the form in the order they are created;
   they are moved to the end of the form's components in the new order (a form writes its
   non-visual components before its controls, so nothing else changes) }
-procedure TMainForm.EditCreationOrder(D: TFormDesigner);
+procedure TAppBuilder.EditCreationOrder(D: TFormDesigner);
 var
   L: TStringList;
   I: Integer;
@@ -18558,7 +18590,7 @@ begin
 end;
 
 type
-  { a closed file's text as the To-Do List read it (TMainForm.TodoSource), and the file's stamp
+  { a closed file's text as the To-Do List read it (TAppBuilder.TodoSource), and the file's stamp
     then (SdFileNames): while the stamp is the same, the text is the same }
   TTodoText = class
     Stamp: TSdFileStamp;
@@ -18569,7 +18601,7 @@ type
   files), of the open files (Open source files) - as the editor has them - and of the project's
   To-Do file (Project To-Do file: the items of Add...; SdTodo). A closed file is read only when it
   changed since the list read it last (FTodoTexts): the list is the same as if every file were read }
-procedure TMainForm.RefreshTodoList;
+procedure TAppBuilder.RefreshTodoList;
 var
   Files, Old: TStringList;
   Ext: TList;
@@ -18694,7 +18726,7 @@ end;
 { IOTAToDoServices.UpdateList: the experts' items collected again (the files are not read again)
   and shown - at once, so that the expert's GetItemCount right after it sees them. Nothing before
   the view was first shown: Delphi 7's list collects only once its window was made }
-procedure TMainForm.TodoExpertsChanged;
+procedure TAppBuilder.TodoExpertsChanged;
 var
   Ext: TList;
   I, OldLine: Integer;
@@ -18731,7 +18763,7 @@ end;
 { a package goes (Module), or the IDE ends (0): the experts' items of its code out at once - their
   interfaces released while the code is still there -, the rows made anew without asking any
   expert }
-procedure TMainForm.TodoDropModule(Module: HMODULE);
+procedure TAppBuilder.TodoDropModule(Module: HMODULE);
 var
   I, OldLine: Integer;
   It: TSdTodoItem;
@@ -18757,14 +18789,14 @@ begin
   FTodoView.Fill(OldFile, OldLine, OldExt);
 end;
 
-procedure TMainForm.TodoUnlock;
+procedure TAppBuilder.TodoUnlock;
 begin
   Dec(FTodoLock);
   if (FTodoLock = 0) and FTodoPending then TodoRefreshLater;
 end;
 
 { the list made anew after what runs now }
-procedure TMainForm.TodoRefreshLater;
+procedure TAppBuilder.TodoRefreshLater;
 begin
   FTodoPending := False;
   if FTodoPosted or not HandleAllocated then Exit;
@@ -18774,7 +18806,7 @@ end;
 
 { a file opened in a page: the list takes its text from the editor from now on, and reads the file
   again once it is closed (its encoding may change while it is open, its stamp then not) }
-procedure TMainForm.TodoForget(const FileName: string);
+procedure TAppBuilder.TodoForget(const FileName: string);
 var
   K: Integer;
 begin
@@ -18786,7 +18818,7 @@ begin
 end;
 
 { the project goes, or the IDE ends: the texts are let go }
-procedure TMainForm.ClearTodoTexts;
+procedure TAppBuilder.ClearTodoTexts;
 var
   I: Integer;
 begin
@@ -18796,7 +18828,7 @@ begin
 end;
 
 { the files read again when a refresh of the view asked for it, else the experts' items }
-procedure TMainForm.WMTodoRefresh(var Message: TMessage);
+procedure TAppBuilder.WMTodoRefresh(var Message: TMessage);
 var
   Full: Boolean;
 begin
@@ -18810,14 +18842,14 @@ end;
 { the active project changed (opened, closed, another of the group): the experts' To-Do managers
   are asked for their items once the change is over - not told IOTAToDoManager.ProjectChanged, which
   Delphi 7 calls on no expert's manager }
-procedure TMainForm.TodoProjectLater;
+procedure TAppBuilder.TodoProjectLater;
 begin
   if FTodoProjectPosted or not HandleAllocated then Exit;
   FTodoProjectPosted := True;
   PostMessage(Handle, WM_SDTODOPROJECT, 0, 0);
 end;
 
-procedure TMainForm.WMTodoProject(var Message: TMessage);
+procedure TAppBuilder.WMTodoProject(var Message: TMessage);
 var
   F: string;
 begin
@@ -18830,12 +18862,12 @@ end;
 
 { Delphi collects the list again after each pause in typing while its window shows: here the
   files and the experts' items, when a text changed since the list was made }
-procedure TMainForm.TodoTypingPause;
+procedure TAppBuilder.TodoTypingPause;
 begin
   if (FTodoEdits <> FTodoEditsSeen) and not FClosing and FBottomPanels[BT_TODO].Showing then RefreshTodoList;
 end;
 
-procedure TMainForm.TodoExpertCommand(Item: TSdTodoItem; Action: TSdTodoAction);
+procedure TAppBuilder.TodoExpertCommand(Item: TSdTodoItem; Action: TSdTodoAction);
 begin
   if (Item = nil) or (Item.Ext = nil) then Exit;
   Inc(FTodoLock);
@@ -18850,7 +18882,7 @@ end;
 
 { the palette's components by name (without their T), sorted, once each; the objects their
   palette items }
-procedure TMainForm.PaletteComponents(L: TStringList);
+procedure TAppBuilder.PaletteComponents(L: TStringList);
 var
   I, J: Integer;
   Item: TPaletteItem;
@@ -18870,7 +18902,7 @@ end;
 
 { View | Component List: the palette's components, each with its icon; the one chosen goes onto
   the form being designed }
-procedure TMainForm.ShowComponentList;
+procedure TAppBuilder.ShowComponentList;
 var
   L: TStringList;
   I: Integer;
@@ -18889,7 +18921,7 @@ end;
   page bar's buttons and drop-downs and the page's tabs have -, the files (open, the project group's,
   recent), the Options pages and their settings, the palette's components while a form is designed,
   the desktops; the one chosen is done (RunInsightEntry) and kept first among those chosen before }
-procedure TMainForm.ShowInsight;
+procedure TAppBuilder.ShowInsight;
 const
   CodeEditor = 'Code Editor';
 var
@@ -18921,7 +18953,7 @@ end;
 
 { IDE Insight's pop-up over Entries; the one chosen is done (RunInsightEntry) and kept first among those
   chosen before (the settings' list Section) }
-procedure TMainForm.ChooseInsightEntry(Entries: TList; const Section, Cue: string);
+procedure TAppBuilder.ChooseInsightEntry(Entries: TList; const Section, Cue: string);
 var
   Recent: TStringList;
   E: TInsightEntry;
@@ -18943,7 +18975,7 @@ end;
 { a command's entry - Target, a menu item or an action, is what runs it; A its action (nil: none) -
   unless Seen, the commands listed already, has its command: A, or the command A is a menu's twin of
   (Cut of the editor's menu is Edit | Cut) }
-procedure TMainForm.InsightCommand(Entries, Seen: TList; Target: TComponent; A: TBasicAction; const Name, Path: string;
+procedure TAppBuilder.InsightCommand(Entries, Seen: TList; Target: TComponent; A: TBasicAction; const Name, Path: string;
   ShortCut: TShortCut; ImageIndex: Integer);
 var
   E: TInsightEntry;
@@ -18961,7 +18993,7 @@ begin
 end;
 
 { an action's entry, when it can run now: a tool bar's button, a page's tab }
-procedure TMainForm.InsightAction(Entries, Seen: TList; A: TBasicAction; const Path: string);
+procedure TAppBuilder.InsightAction(Entries, Seen: TList; A: TBasicAction; const Path: string);
 var
   Name: string;
 begin
@@ -18975,7 +19007,7 @@ end;
 { the commands of a menu and its submenus that can run now - not the lists that IDE Insight has as
   files (Reopen, the open files of the Tabs menu), nor Quick Fix of the editor's menu (its fixes
   are made as it opens) -, each with the path of menus above it }
-procedure TMainForm.InsightCommands(Entries, Seen: TList; Menu: TMenuItem; const Path: string);
+procedure TAppBuilder.InsightCommands(Entries, Seen: TList; Menu: TMenuItem; const Path: string);
 var
   I: Integer;
   Item: TMenuItem;
@@ -18998,7 +19030,7 @@ end;
 
 { the commands of a page bar's tool bar: its buttons' and those of their drop-downs (under the
   button's name) }
-procedure TMainForm.InsightBar(Entries, Seen: TList; Bar: TToolBar; const Path: string);
+procedure TAppBuilder.InsightBar(Entries, Seen: TList; Bar: TToolBar; const Path: string);
 var
   I: Integer;
   B: TToolButton;
@@ -19016,7 +19048,7 @@ end;
 
 { the open files, the project group's projects and units, the recent projects and files: once
   each }
-procedure TMainForm.InsightFiles(Entries: TList);
+procedure TAppBuilder.InsightFiles(Entries: TList);
 var
   Seen, L: TStringList;
   I, J: Integer;
@@ -19060,7 +19092,7 @@ end;
 
 { every page of Environment, Editor, Debugger, Formatter and Project Options, and the settings on
   them (Text: the control that gets the keyboard) }
-procedure TMainForm.InsightOptions(Entries: TList);
+procedure TAppBuilder.InsightOptions(Entries: TList);
 var
   S: TOptionsSection;
   Pages, Settings, Controls: TStringList;
@@ -19101,7 +19133,7 @@ begin
 end;
 
 { the palette's components, with their pages }
-procedure TMainForm.InsightComponents(Entries: TList);
+procedure TAppBuilder.InsightComponents(Entries: TList);
 var
   L: TStringList;
   I: Integer;
@@ -19123,7 +19155,7 @@ begin
 end;
 
 { the saved desktops }
-procedure TMainForm.InsightDesktops(Entries: TList);
+procedure TAppBuilder.InsightDesktops(Entries: TList);
 var
   L: TStringList;
   I: Integer;
@@ -19146,7 +19178,7 @@ end;
 { what an entry of IDE Insight stands for: a command runs (its menu item, or its action), a file
   opens, the Options dialog opens at the page - at the setting's control -, the component goes onto
   the form, the desktop is loaded }
-procedure TMainForm.RunInsightEntry(E: TInsightEntry);
+procedure TAppBuilder.RunInsightEntry(E: TInsightEntry);
 begin
   case E.Kind of
     ikCommand:
@@ -19169,7 +19201,7 @@ end;
   the members of their classes, interfaces and records, as the Browser has them (TCodeInsight.Browse),
   in IDE Insight's pop-up; the one chosen is opened at its declaration and kept first among those chosen
   before }
-procedure TMainForm.GotoSymbol;
+procedure TAppBuilder.GotoSymbol;
 var
   Files: TStringList;
   Model: TCIBrowseModel;
@@ -19221,7 +19253,7 @@ end;
 
 { New Component's ancestor types (the base classes and every registered component class) and
   palette pages }
-procedure TMainForm.GetComponentClasses(Classes, Pages: TStrings);
+procedure TAppBuilder.GetComponentClasses(Classes, Pages: TStrings);
 const
   BaseClasses: array[0..5] of string = ('TComponent', 'TControl', 'TWinControl', 'TGraphicControl',
     'TCustomControl', 'TCustomPanel');
@@ -19250,7 +19282,7 @@ end;
 
 { the unit of a new component (New Component, the package editor's Add), written and opened:
   its uses are SysUtils, Classes, Controls for a control and the ancestor's own unit }
-procedure TMainForm.WriteNewComponent(const Info: TNewCompInfo);
+procedure TAppBuilder.WriteNewComponent(const Info: TNewCompInfo);
 var
   Units: TStringList;
   Cls: TPersistentClass;
@@ -19277,7 +19309,7 @@ end;
 
 { Component | New Component: Delphi's wizard; the unit is written and opened, Install... then
   installs it into a package (Install Component) }
-procedure TMainForm.NewComponent;
+procedure TAppBuilder.NewComponent;
 var
   Classes, Pages: TStringList;
   Info: TNewCompInfo;
@@ -19303,7 +19335,7 @@ end;
 { Search | Find Error: the source line of a run-time error address ("Access violation at
   address 00452A1C") in the project's program, from its TD32 debug information or its detailed
   map file (Project Options | Linker) }
-procedure TMainForm.FindErrorAddress;
+procedure TAppBuilder.FindErrorAddress;
 var
   S, Src: string;
   Addr: Cardinal;
@@ -19358,7 +19390,7 @@ end;
 { Search | Browse Symbol: a symbol - "Unit", "TClass", "TClass.Member", "Unit.Ident" - found by
   code insight as from a unit that uses the project's units, shown in the Browser (else its
   declaration) }
-procedure TMainForm.BrowseSymbol;
+procedure TAppBuilder.BrowseSymbol;
 const
   Common = 'Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms, Dialogs, StdCtrls';
 var
@@ -19386,7 +19418,7 @@ end;
 
 { a symbol code insight found: in the Browser, as Delphi shows it; one the Browser does not have
   (outside its scope): its declaration }
-procedure TMainForm.ShowBrowsedSymbol(const Item: TCIItem);
+procedure TAppBuilder.ShowBrowsedSymbol(const Item: TCIItem);
 begin
   if FProject <> nil then
   begin
@@ -19404,7 +19436,7 @@ end;
 
 { the editor's Browse Symbol at Cursor: the declaration of the name at the caret, as Find
   Declaration finds it, in the Browser }
-procedure TMainForm.BrowseSymbolAtCursor;
+procedure TAppBuilder.BrowseSymbolAtCursor;
 var
   P: TEditorPage;
   Item: TCIItem;
@@ -19416,14 +19448,14 @@ begin
 end;
 
 { Help in the menus of the Object Inspector and the Object TreeView }
-procedure TMainForm.ViewHelp;
+procedure TAppBuilder.ViewHelp;
 begin
   PropertyHelp(FMenuPanel = FInspPanel);
 end;
 
 { Delphi 7's VCL help at the inspector's chosen property, else at the Object TreeView's chosen
   component's class: their menus' Help and F1 }
-procedure TMainForm.PropertyHelp(FromInspector: Boolean);
+procedure TAppBuilder.PropertyHelp(FromInspector: Boolean);
 var
   G: TPropGrid;
   O: TPersistent;
@@ -19444,7 +19476,7 @@ begin
 end;
 
 { Project | Information: Delphi's figures from the last compile }
-procedure TMainForm.ShowProjectInfo;
+procedure TAppBuilder.ShowProjectInfo;
 var
   Info: TCompileInfo;
   S: string;
@@ -19489,7 +19521,7 @@ end;
 
 { Edit | Form Designer | Flip Children: the controls mirrored right to left, as TControl.FlipChildren does it -
   All: every control of the form, Selected: the selected controls and what they contain }
-procedure TMainForm.FlipDesignChildren(D: TFormDesigner; All: Boolean);
+procedure TAppBuilder.FlipDesignChildren(D: TFormDesigner; All: Boolean);
 var
   I: Integer;
 begin
@@ -19514,7 +19546,7 @@ end;
 { the text Find, Replace and Find in Files start with (the dialogs hold text of the system code
   page, the editor its file's encoding): the selection of the code editor when it is one line,
   else, with Editor Options | Find text at cursor, the word at the caret; else FindText stays }
-procedure TMainForm.InitialFindText(var FindText: string);
+procedure TAppBuilder.InitialFindText(var FindText: string);
 var
   P: TEditorPage;
   Sel: string;
@@ -19529,7 +19561,7 @@ begin
   else if EditorOptions.FindTextAtCursor and (P.WordAtCaret <> '') then
     FindText := P.WordAtCaret;                          // ANSI already
 end;
-procedure TMainForm.ActSearch(Sender: TObject);
+procedure TAppBuilder.ActSearch(Sender: TObject);
 var
   P: TEditorPage;
   Line: Integer;
@@ -19600,7 +19632,7 @@ end;
 
 { the History tab's commands (SdHistoryFrame) on the page shown's tab; its switches on every page's -
   kept in the settings (SaveState) }
-procedure TMainForm.ActHistory(Sender: TObject);
+procedure TAppBuilder.ActHistory(Sender: TObject);
 var
   P: TEditorPage;
   Hv: TSdHistoryView;
@@ -19646,7 +19678,7 @@ end;
 
 { the History tab's menu: the timeline's commands on its list (Tag 1), the diff's on its windows
   (Tag 2), the switches on both - every one when it opens on neither (a command of its own) }
-procedure TMainForm.HistoryMenuPopup(Sender: TObject);
+procedure TAppBuilder.HistoryMenuPopup(Sender: TObject);
 var
   I: Integer;
   OnList, OnDiff: Boolean;
@@ -19660,7 +19692,7 @@ begin
 end;
 
 { the Preview tab's menu: the link's commands only when it opens on a link }
-procedure TMainForm.PreviewMenuPopup(Sender: TObject);
+procedure TAppBuilder.PreviewMenuPopup(Sender: TObject);
 var
   OnLink: Boolean;
 begin
@@ -19672,7 +19704,7 @@ begin
 end;
 
 { the Diagram tab's menu: Why Does It Use It? with the two units it would answer for (Units mode only) }
-procedure TMainForm.DiagramPopupPopup(Sender: TObject);
+procedure TAppBuilder.DiagramPopupPopup(Sender: TObject);
 var
   FromName, ToName: string;
   Units: Boolean;
@@ -19688,7 +19720,7 @@ begin
 end;
 
 { the Preview tab's commands, at the place its menu opened on }
-procedure TMainForm.ActPreview(Sender: TObject);
+procedure TAppBuilder.ActPreview(Sender: TObject);
 var
   V: TSdRichView;
 begin
@@ -19701,7 +19733,7 @@ end;
 
 { every few minutes: the unsaved text of each page, when it changed since its last version (one
   Unsaved version per file, replaced each time, gone with the save) }
-procedure TMainForm.HistoryTimerTick(Sender: TObject);
+procedure TAppBuilder.HistoryTimerTick(Sender: TObject);
 var
   I: Integer;
 begin
@@ -19711,7 +19743,7 @@ begin
 end;
 
 { the versions of a file changed (SdHistory): the History tab of its page - the unit's or its form's }
-procedure TMainForm.HistoryFileChanged(const FileName: string);
+procedure TAppBuilder.HistoryFileChanged(const FileName: string);
 var
   I: Integer;
 begin
@@ -19722,7 +19754,7 @@ begin
 end;
 
 { Editor Options | Display | Keep file history and the versions kept per file }
-procedure TMainForm.ApplyHistoryOptions;
+procedure TAppBuilder.ApplyHistoryOptions;
 begin
   SdHistory.HistoryEnabled := EditorOptions.KeepHistory;
   if EditorOptions.HistoryLimit < 1 then SdHistory.HistoryLimit := 1
@@ -19730,7 +19762,7 @@ begin
   HistoryTimer.Enabled := SdHistory.HistoryEnabled;
 end;
 
-procedure TMainForm.ActView(Sender: TObject);
+procedure TAppBuilder.ActView(Sender: TObject);
 var
   L, Sel: TStringList;
   I, Idx: Integer;
@@ -19900,7 +19932,7 @@ end;
 
 { the design package entry of the project's .bpl, nil when it is not installed (a design
   package is a 32-bit Delphi 7 package: a Win64 build never is one) }
-function TMainForm.InstalledPackage(P: TSdProject): TPackageEntry;
+function TAppBuilder.InstalledPackage(P: TSdProject): TPackageEntry;
 begin
   Result := nil;
   if (P <> nil) and P.IsPackage and (P.Platform = spWin32) then
@@ -19910,7 +19942,7 @@ end;
 { compiles a package and installs its .bpl (its components appear in the Components view), then says what it
   registered (Project | Install Package, Component | Install Component); installed already, it
   is compiled and loaded again }
-function TMainForm.InstallPackageProject(P: TSdProject): Boolean;
+function TAppBuilder.InstallPackageProject(P: TSdProject): Boolean;
 var
   E: TPackageEntry;
   Err: string;
@@ -19940,7 +19972,7 @@ end;
 
 { Project | Uninstall Package, as the Uninstall button of Delphi's package editor: P's .bpl out of
   the installed packages }
-procedure TMainForm.UninstallPackageOf(P: TSdProject);
+procedure TAppBuilder.UninstallPackageOf(P: TSdProject);
 var
   E: TPackageEntry;
   Err: string;
@@ -19967,7 +19999,7 @@ end;
 { P's search path: SearchPath (a dialog's), with Dir added when it is neither P's folder nor in
   the path already - Delphi adds the folder of a unit it installs to its library path, so that the
   unit's other units (or a required package's .dcp) are found }
-procedure TMainForm.SetPackageSearchPath(P: TSdProject; const SearchPath, Dir: string);
+procedure TAppBuilder.SetPackageSearchPath(P: TSdProject; const SearchPath, Dir: string);
 var
   Dirs, D: string;
 begin
@@ -20004,7 +20036,7 @@ end;
 { a unit into the contains clause of package P (Install Component, the package editor's Add) with
   its form, and the search path; False (said) when no contains clause could be written or the
   package's folder cannot be written }
-function TMainForm.AddUnitToPackage(P: TSdProject; const UnitFile, SearchPath: string): Boolean;
+function TAppBuilder.AddUnitToPackage(P: TSdProject; const UnitFile, SearchPath: string): Boolean;
 var
   UnitName, Src, Rel: string;
 begin
@@ -20043,7 +20075,7 @@ end;
   PackageEditor2 ..., the name an arrangement keeps its place by -, floating at first as Delphi's
   window, hidden until a package takes it (PackageViewOf); its status line shows the chosen item's
   file }
-function TMainForm.NewPackageView(const AName: string): TSdPackageView;
+function TAppBuilder.NewPackageView(const AName: string): TSdPackageView;
 var
   Panel: TSdDockPanel;
   R: TRect;
@@ -20083,7 +20115,7 @@ end;
 
 { the package editors an arrangement names (PackageEditor<n>) are made before it is applied, so
   that it places them }
-procedure TMainForm.ReservePackageViews(Names: TStrings);
+procedure TAppBuilder.ReservePackageViews(Names: TStrings);
 var
   I: Integer;
 begin
@@ -20095,7 +20127,7 @@ end;
 { the package editor of package P (nil: P is none). Make: one is given to it when it has none - the
   free one named AName (a desktop's), else the first free one, else a new one -, hidden until it
   is shown }
-function TMainForm.PackageViewOf(P: TSdProject; Make: Boolean; const AName: string): TSdPackageView;
+function TAppBuilder.PackageViewOf(P: TSdProject; Make: Boolean; const AName: string): TSdPackageView;
 var
   I, N: Integer;
   V, Free: TSdPackageView;
@@ -20132,14 +20164,14 @@ begin
 end;
 
 { the package editor of an action, a tree or a menu of one (they belong to its frame) }
-function TMainForm.SenderPackageView(Sender: TObject): TSdPackageView;
+function TAppBuilder.SenderPackageView(Sender: TObject): TSdPackageView;
 begin
   Result := TSdPackageView(TComponent(Sender).Owner);
 end;
 
 { P's package editor shown (one given to it when it has none): a package that opens, View | Package
   Editor, a package opened again; Focus: the keyboard to it too (ViewDockPanel) }
-procedure TMainForm.ShowPackageEditor(P: TSdProject; Focus: Boolean);
+procedure TAppBuilder.ShowPackageEditor(P: TSdProject; Focus: Boolean);
 var
   V: TSdPackageView;
 begin
@@ -20150,7 +20182,7 @@ end;
 
 { P goes (closed, out of the group, the group closed): its package editor is hidden and free for the
   next package - its package let go first, so that hiding it closes nothing (DockPanelHide) }
-procedure TMainForm.ReleasePackageView(P: TSdProject);
+procedure TAppBuilder.ReleasePackageView(P: TSdProject);
 var
   V: TSdPackageView;
 begin
@@ -20163,7 +20195,7 @@ end;
 
 { a package editor brought up to date: its title (Delphi's "Package - X.dpk"; its tab the file's
   name, which tells several apart), its clauses, the chosen item's file in the status line }
-procedure TMainForm.RefreshPackageView(V: TSdPackageView);
+procedure TAppBuilder.RefreshPackageView(V: TSdPackageView);
 var
   Panel: TSdDockPanel;
 begin
@@ -20181,7 +20213,7 @@ begin
 end;
 
 { every package's editor (a package's units are new objects after a change of its source) }
-procedure TMainForm.RefreshPackageViews;
+procedure TAppBuilder.RefreshPackageViews;
 var
   I: Integer;
 begin
@@ -20193,13 +20225,13 @@ end;
   package closes too, as Delphi's TPackageManager.CanCloseEditor closes it - from the message loop,
   after the dock's work (its questions may keep it open: then the editor shows again). The editor
   of a package of the group only hides. }
-procedure TMainForm.DockPanelHide(Sender: TObject; Panel: TSdDockPanel);
+procedure TAppBuilder.DockPanelHide(Sender: TObject; Panel: TSdDockPanel);
 begin
   if not FClosing and (Panel.Control is TSdPackageView) and FGroup.IsBeside(TSdPackageView(Panel.Control).Project) then
     PostMessage(Handle, WM_SDCLOSEBESIDE, 0, LPARAM(Panel.Control));
 end;
 
-procedure TMainForm.WMCloseBeside(var Message: TMessage);
+procedure TAppBuilder.WMCloseBeside(var Message: TMessage);
 var
   V: TSdPackageView;
   P: TSdProject;
@@ -20215,7 +20247,7 @@ end;
 
 { an expert's View as Text / View as Form (TOtaMainHost.SwapSourceFormLater): on its page, if it is
   still open }
-procedure TMainForm.WMSwapForm(var Message: TMessage);
+procedure TAppBuilder.WMSwapForm(var Message: TMessage);
 var
   P: TEditorPage;
 begin
@@ -20225,7 +20257,7 @@ begin
   FOtaHost.ExecuteAction(ViewSwapSourceFormCommand.Name);
 end;
 
-procedure TMainForm.PkgTreeChange(Sender: TObject; Node: TTreeNode);
+procedure TAppBuilder.PkgTreeChange(Sender: TObject; Node: TTreeNode);
 var
   V: TSdPackageView;
 begin
@@ -20233,12 +20265,12 @@ begin
   FDock.PanelOf(V).StatusText := V.SelectedFile;
 end;
 
-procedure TMainForm.PkgTreeDblClick(Sender: TObject);
+procedure TAppBuilder.PkgTreeDblClick(Sender: TObject);
 begin
   SenderPackageView(Sender).aPkgOpen.Execute;
 end;
 
-procedure TMainForm.PkgTreeKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TAppBuilder.PkgTreeKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   if Shift <> [] then Exit;
   if Key = VK_RETURN then SenderPackageView(Sender).aPkgOpen.Execute
@@ -20251,7 +20283,7 @@ end;
   pretends while the menu is open, and the menu's command runs after it closed) - the Project
   Manager's, the package editor's, the resources', the Code Explorer's and the Object TreeView's
   trees }
-procedure TMainForm.PkgTreeMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure TAppBuilder.PkgTreeMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   N: TTreeNode;
 begin
@@ -20261,14 +20293,14 @@ begin
 end;
 
 { a unit of the project in the editor, its form in the designer }
-procedure TMainForm.OpenProjectUnit(U: TProjectUnit);
+procedure TAppBuilder.OpenProjectUnit(U: TProjectUnit);
 begin
   OpenFileView(U.FileName, True, True);
 end;
 
 { Add: Delphi's dialog - a unit, a required package, a new component or an ActiveX control's
   import into package P }
-procedure TMainForm.AddToPackage(P: TSdProject);
+procedure TAppBuilder.AddToPackage(P: TSdProject);
 var
   Info: TPackageAddInfo;
   Classes, Pages, ImportPages, Added: TStringList;
@@ -20325,7 +20357,7 @@ end;
 
 { Remove: the unit chosen in package editor V out of the contains clause (its file stays), or the
   chosen package out of the requires clause - asked first }
-procedure TMainForm.RemoveFromPackage(V: TSdPackageView);
+procedure TAppBuilder.RemoveFromPackage(V: TSdPackageView);
 var
   P: TSdProject;
   U: TProjectUnit;
@@ -20351,7 +20383,7 @@ end;
 { a package editor's commands: its tool bar (Compile | Add, Remove | Install, Options) and its menu,
   on its own package - active, another one of the group or one beside it: the Project menu's
   routines for that package }
-procedure TMainForm.ActPackage(Sender: TObject);
+procedure TAppBuilder.ActPackage(Sender: TObject);
 var
   V: TSdPackageView;
   P: TSdProject;
@@ -20385,7 +20417,7 @@ end;
 { the resources of the active project's .res, Key's chosen ('' the one
   chosen before); the title names the file, the status line the chosen resource or what is
   special about the file }
-procedure TMainForm.RefreshResourceView(const Key: string);
+procedure TAppBuilder.RefreshResourceView(const Key: string);
 var
   R: TSdResources;
 begin
@@ -20407,7 +20439,7 @@ begin
   ResTreeChange(ResTree, ResTree.Selected);
 end;
 
-procedure TMainForm.ResTreeChange(Sender: TObject; Node: TTreeNode);
+procedure TAppBuilder.ResTreeChange(Sender: TObject; Node: TTreeNode);
 var
   It: TSdResItem;
 begin
@@ -20417,12 +20449,12 @@ begin
   else FResPanel.StatusText := Format('%s: %s bytes', [ResourceTitle(It), FormatFloat('#,##0', It.Size)]);
 end;
 
-procedure TMainForm.ResTreeDblClick(Sender: TObject);
+procedure TAppBuilder.ResTreeDblClick(Sender: TObject);
 begin
   if FResView.Selected <> nil then FResView.aResEdit.Execute;
 end;
 
-procedure TMainForm.ResTreeKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TAppBuilder.ResTreeKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   if Shift <> [] then Exit;
   if (Key = VK_RETURN) and (FResView.Selected <> nil) then FResView.aResEdit.Execute
@@ -20432,7 +20464,7 @@ begin
   Key := 0;
 end;
 
-procedure TMainForm.UpdateResourceActions;
+procedure TAppBuilder.UpdateResourceActions;
 var
   R: TSdResources;
   It: TSdResItem;
@@ -20456,7 +20488,7 @@ begin
 end;
 
 { after a command: the view again with Key's resource chosen }
-procedure TMainForm.ResourceDone(const Key: string);
+procedure TAppBuilder.ResourceDone(const Key: string);
 begin
   RefreshResourceView(Key);
   UpdateResourceActions;
@@ -20466,7 +20498,7 @@ end;
 
 { the resources of a project's .res: the Resources view's (the active project's), else made for
   the call (Own: the caller frees them) }
-function TMainForm.ResourcesOf(const ProjectFile: string; out Own: Boolean): TSdResources;
+function TAppBuilder.ResourcesOf(const ProjectFile: string; out Own: Boolean): TSdResources;
 begin
   Own := False;
   Result := FResView.Resources;
@@ -20476,7 +20508,7 @@ begin
   Result.Refresh;
 end;
 
-function TMainForm.FindResPage(const ProjectFile, Key: string): TSdResPage;
+function TAppBuilder.FindResPage(const ProjectFile, Key: string): TSdResPage;
 var
   I: Integer;
 begin
@@ -20492,7 +20524,7 @@ end;
 { a resource in its page of the file area (Hex: its bytes). Edit shows the page open already as
   it is; Edit as Hex shows its bytes - a page with another editor of it goes first, its changes
   saved or let go (Cancel: it stays). Raises what keeps the page from being made }
-function TMainForm.OpenResPage(R: TSdResources; It: TSdResItem; Hex: Boolean): TSdResPage;
+function TAppBuilder.OpenResPage(R: TSdResources; It: TSdResItem; Hex: Boolean): TSdResPage;
 var
   Key: string;
 begin
@@ -20520,7 +20552,7 @@ end;
 
 { New String Table: the page of a table the file does not have yet - written when it is saved
   with strings }
-function TMainForm.OpenNewStringTable(R: TSdResources; Language: Integer): TSdResPage;
+function TAppBuilder.OpenNewStringTable(R: TSdResources; Language: Integer): TSdResPage;
 begin
   Result := FindResPage(R.ProjectFile, StringTableKey(Language));
   if Result = nil then Result := MakeResPage(R, nil, False, Language);
@@ -20529,7 +20561,7 @@ end;
 
 { a new page of a resource, with its tab: It's editor (Hex: its bytes), or with It nil the new
   string table of Language; raises what keeps it from being made (the page goes again) }
-function TMainForm.MakeResPage(R: TSdResources; It: TSdResItem; Hex: Boolean; Language: Integer): TSdResPage;
+function TAppBuilder.MakeResPage(R: TSdResources; It: TSdResItem; Hex: Boolean; Language: Integer): TSdResPage;
 begin
   Result := TSdResPage.Create(Self);
   AddPageTab(Result);
@@ -20544,7 +20576,7 @@ end;
 
 { Save: a resource page's edits into its project's .res (what keeps them from it is said, the
   editor shows the place); the Resources view shows them }
-function TMainForm.SaveResPage(P: TSdResPage): Boolean;
+function TAppBuilder.SaveResPage(P: TSdResPage): Boolean;
 var
   R: TSdResources;
   Own: Boolean;
@@ -20583,7 +20615,7 @@ end;
   ('' none) - a copy of the file's entries, which is not written (the scratch build takes it).
   What would keep a page from being saved is a warning of the compile (a manifest Windows
   cannot read) }
-function TMainForm.UnsavedResources(const ProjectFile: string; Warnings: TStrings): string;
+function TAppBuilder.UnsavedResources(const ProjectFile: string; Warnings: TStrings): string;
 var
   I: Integer;
   P: TSdResPage;
@@ -20622,7 +20654,7 @@ end;
 { Add: a new bitmap, icon or cursor (its size and colours asked; written, then its page), string
   table (its page: written when it is saved with strings), manifest (the one Project Options would
   write, as the project's own; written, then its page) }
-procedure TMainForm.AddResource(Kind: TSdResKind);
+procedure TAppBuilder.AddResource(Kind: TSdResKind);
 const
   IconSet: array[0..4] of Integer = (16, 24, 32, 48, 256);
 var
@@ -20697,7 +20729,7 @@ begin
   ResourceDone(Key);
 end;
 
-procedure TMainForm.ImportResource;
+procedure TAppBuilder.ImportResource;
 var
   R: TSdResources;
   FileName, Key: string;
@@ -20722,7 +20754,7 @@ end;
   data that is text in the text editor, other data (and with Hex any data or such a manifest) in
   the hex editor; what Project Options writes (the version information, D7 Studio's manifest) in
   Project Options }
-procedure TMainForm.EditResource(Hex: Boolean);
+procedure TAppBuilder.EditResource(Hex: Boolean);
 var
   R: TSdResources;
   It: TSdResItem;
@@ -20757,7 +20789,7 @@ end;
 { Delete, asked first. The version information is taken out by switching Project | Options |
   Version Info off, D7 Studio's manifest by switching off what it is for - else the next compile
   would write them again. The resource's page closes with it }
-procedure TMainForm.DeleteResource;
+procedure TAppBuilder.DeleteResource;
 var
   R: TSdResources;
   It: TSdResItem;
@@ -20816,7 +20848,7 @@ begin
 end;
 
 { Properties: the type (data only), the name, the language }
-function TMainForm.ResPropsCheck(const AType, AName: string; Language: Integer; var Bad: Integer): string;
+function TAppBuilder.ResPropsCheck(const AType, AName: string; Language: Integer; var Bad: Integer): string;
 var
   R: TSdResources;
   It, Other: TSdResItem;
@@ -20845,7 +20877,7 @@ begin
     Result := Format('There is a resource %s %s in that language already.', [It.TypeText, UpperCase(AName)]);
 end;
 
-procedure TMainForm.RenameResource;
+procedure TAppBuilder.RenameResource;
 var
   R: TSdResources;
   It: TSdResItem;
@@ -20892,7 +20924,7 @@ end;
 
 { Export: the resource as a file - a bitmap .bmp, an icon .ico, a cursor .cur, a manifest
   .manifest, data as it is }
-procedure TMainForm.ExportResource;
+procedure TAppBuilder.ExportResource;
 var
   R: TSdResources;
   It: TSdResItem;
@@ -20915,7 +20947,7 @@ end;
 
 { the Resources view's commands: its tool bar (Add | Edit, Delete | Export), its menu and the
   Add menu }
-procedure TMainForm.ActResources(Sender: TObject);
+procedure TAppBuilder.ActResources(Sender: TObject);
 var
   P: TPoint;
 begin
@@ -20940,18 +20972,18 @@ begin
 end;
 
 
-function TMainForm.ProjectAddUnit(const FileName: string): Boolean;
+function TAppBuilder.ProjectAddUnit(const FileName: string): Boolean;
 begin
   Result := ProjectAddUnitTo(FProject, FileName, UnitFormName(FileName));
 end;
 
-procedure TMainForm.AddFileToProject(const FileName: string);
+procedure TAppBuilder.AddFileToProject(const FileName: string);
 begin
   if SameText(ExtractFileExt(FileName), '.rc') then ProjectAddResScriptTo(FProject, FileName)
   else ProjectAddUnit(FileName);
 end;
 
-procedure TMainForm.ProjFilesDropped(Control: TControl; Files: TStrings);
+procedure TAppBuilder.ProjFilesDropped(Control: TControl; Files: TStrings);
 var
   I: Integer;
 begin
@@ -20964,7 +20996,7 @@ end;
 
 { a project file, a unit or its form, a resource script of a project of the group, or the group's
   file; its page, and that page's unsaved changes }
-function TMainForm.FileExpState(const FileName: string): TFxFileStates;
+function TAppBuilder.FileExpState(const FileName: string): TFxFileStates;
 var
   P: TEditorPage;
   Ext: string;
@@ -20991,7 +21023,7 @@ begin
 end;
 
 { a file or folder renamed in the File Explorer: the pages of its files take the new names }
-procedure TMainForm.FileExpRenamed(const OldName, NewName: string; Folder: Boolean);
+procedure TAppBuilder.FileExpRenamed(const OldName, NewName: string; Folder: Boolean);
 var
   I: Integer;
   F: string;
@@ -21007,7 +21039,7 @@ end;
 
 { a unit into P, a project of the group (the active one, or another: the Open Tools API's
   IOTAProject.AddFile, a creator's owner) - its uses clause, a package's contains clause }
-function TMainForm.ProjectAddUnitTo(P: TSdProject; const FileName, FormName: string): Boolean;
+function TAppBuilder.ProjectAddUnitTo(P: TSdProject; const FileName, FormName: string): Boolean;
 var
   Src, Rel: string;
 begin
@@ -21029,7 +21061,7 @@ begin
   end;
 end;
 
-function TMainForm.ProjectAddResScriptTo(P: TSdProject; const FileName: string): Boolean;
+function TAppBuilder.ProjectAddResScriptTo(P: TSdProject; const FileName: string): Boolean;
 var
   Src, Old, Rel: string;
 begin
@@ -21047,13 +21079,13 @@ begin
 end;
 
 { a unit out of the active project (its file stays): its entry and its form's CreateForm }
-procedure TMainForm.RemoveProjectUnit(U: TProjectUnit);
+procedure TAppBuilder.RemoveProjectUnit(U: TProjectUnit);
 begin
   RemoveProjectUnitOf(FProject, U);
 end;
 
 { ... out of P, the project U is a unit of; a resource script (TProjectResScript): its $R }
-procedure TMainForm.RemoveProjectUnitOf(P: TSdProject; U: TProjectUnit);
+procedure TAppBuilder.RemoveProjectUnitOf(P: TSdProject; U: TProjectUnit);
 var
   Src, UnitName, FormName, FileName: string;
 begin
@@ -21076,7 +21108,7 @@ end;
 { the Project Manager's Save on a project (Delphi's TStdProjectContainer.SaveProject, the project
   active or not): its modified pages - its project file, its units, its resources' - and its
   options }
-function TMainForm.SaveProject(P: TSdProject): Boolean;
+function TAppBuilder.SaveProject(P: TSdProject): Boolean;
 var
   I: Integer;
   D: TWinControl;
@@ -21117,7 +21149,7 @@ begin
 end;
 
 { a project's source in the code editor (Project | View Source, the Project Manager's) }
-procedure TMainForm.ViewProjectSource(P: TSdProject);
+procedure TAppBuilder.ViewProjectSource(P: TSdProject);
 var
   Page: TEditorPage;
 begin
@@ -21126,7 +21158,7 @@ begin
   if Page <> nil then Page.ShowDesign(False);
 end;
 
-procedure TMainForm.ActProject(Sender: TObject);
+procedure TAppBuilder.ActProject(Sender: TObject);
 var
   I, Idx: Integer;
   L: TStringList;
@@ -21174,14 +21206,14 @@ end;
 
 { Project | Options (and Component | Install Packages: its Packages page); without a project
   the default options }
-procedure TMainForm.ShowProjectOptions(Page: Integer);
+procedure TAppBuilder.ShowProjectOptions(Page: Integer);
 begin
   ShowProjectOptionsOf(FProject, Page);
 end;
 
 { the options of P, a project of the group - the active one, or another (the Project Manager's
   Options, an expert's IOTAProjectOptions.EditOptions); nil: the default options }
-procedure TMainForm.ShowProjectOptionsOf(P: TSdProject; Page: Integer);
+procedure TAppBuilder.ShowProjectOptionsOf(P: TSdProject; Page: Integer);
 var
   Src, Old, OldVersion: string;
 begin
@@ -21214,7 +21246,7 @@ end;
 
 { The program Run starts: the project's own, or for a library or package the host application
   of Run | Parameters (asked for before anything is compiled) }
-function TMainForm.RunTarget(var Exe: string): Boolean;
+function TAppBuilder.RunTarget(var Exe: string): Boolean;
 var
   Kind: string;
 begin
@@ -21235,7 +21267,7 @@ end;
   caller closes it). A program that asks for administrator rights in its manifest gets Windows' question
   (ShellExecuteEx); one with an environment of its own is made by CreateProcess - Hidden: without a window of a
   console; Dir: the folder it starts in (else Run | Parameters'). Says why when it cannot start }
-function TMainForm.StartProgram(P: TSdProject; const Exe: string; out Process: THandle; const Env: string = '';
+function TAppBuilder.StartProgram(P: TSdProject; const Exe: string; out Process: THandle; const Env: string = '';
   Hidden: Boolean = False; const Dir: string = ''): Boolean;
 var
   Params, Path, WorkDir, Block, Cmd: string;
@@ -21295,7 +21327,7 @@ begin
 end;
 
 { Run | Run Without Debugging: compiles, then starts the program (or the host application) }
-function TMainForm.RunWithoutDebugging: Boolean;
+function TAppBuilder.RunWithoutDebugging: Boolean;
 var
   Exe: string;
   Process: THandle;
@@ -21306,7 +21338,7 @@ begin
   if Process <> 0 then CloseHandle(Process);
 end;
 
-procedure TMainForm.ActRun(Sender: TObject);
+procedure TAppBuilder.ActRun(Sender: TObject);
 var
   P: TEditorPage;
   Kind: TDbgBPKind;
@@ -21419,7 +21451,7 @@ end;
   editor: it joins the group (a group of its own when none is open) as the active project - a
   package open beside the group becomes the active project where it is -, its package editor shows
   it, and it stays open whatever the build does. }
-procedure TMainForm.InstallComponent(const UnitFile: string);
+procedure TAppBuilder.InstallComponent(const UnitFile: string);
 const
   Section = 'Install Component';
 var
@@ -21474,7 +21506,7 @@ end;
 
 { Import Type Library's and Import ActiveX's values of the last time (unit folder, palette page,
   search path, wrappers), the palette pages and the library files added with Add... }
-procedure TMainForm.LoadImportInfo(ActiveX: Boolean; var Info: TImportTLBInfo; Pages, Added: TStrings);
+procedure TAppBuilder.LoadImportInfo(ActiveX: Boolean; var Info: TImportTLBInfo; Pages, Added: TStrings);
 var
   I: Integer;
   Dir: string;
@@ -21495,7 +21527,7 @@ end;
 
 { ... kept for the next time: the files added, and the values when one was Chosen (the search
   path is Import's own: the caller keeps it) }
-procedure TMainForm.SaveImportInfo(ActiveX: Boolean; const Info: TImportTLBInfo; Added: TStrings; Chosen: Boolean);
+procedure TAppBuilder.SaveImportInfo(ActiveX: Boolean; const Info: TImportTLBInfo; Added: TStrings; Chosen: Boolean);
 begin
   Settings.WriteString(ImportSection, 'Added', StringReplace(Trim(Added.Text), #13#10, ';', [rfReplaceAll]));
   if not Chosen then Exit;
@@ -21506,7 +21538,7 @@ end;
 
 { the units of the library chosen and of the libraries it needs, written to the unit folder;
   the library's unit, '' when nothing was written }
-function TMainForm.ImportTypeLibUnit(ActiveX: Boolean; const Info: TImportTLBInfo): string;
+function TAppBuilder.ImportTypeLibUnit(ActiveX: Boolean; const Info: TImportTLBInfo): string;
 var
   Ref: TTypeLibRef;
   TL: ITypeLib;
@@ -21534,7 +21566,7 @@ end;
   of the libraries it needs go to the unit
   folder (SdTypeLib); Create Unit adds the library's unit to the open project and shows it,
   Install... puts it into a package as Component | Install Component does }
-procedure TMainForm.ImportTypeLibrary(ActiveX: Boolean);
+procedure TAppBuilder.ImportTypeLibrary(ActiveX: Boolean);
 var
   Info: TImportTLBInfo;
   Pages, Added: TStringList;
@@ -21572,7 +21604,7 @@ end;
 
 { the units of a type library and of the libraries it needs, written to UnitDir (asked first
   when some are there already); the library's unit, '' when nothing was written }
-function TMainForm.WriteTypeLibUnits(TL: ITypeLib; const Options: TTLBOptions; const UnitDir: string): string;
+function TAppBuilder.WriteTypeLibUnits(TL: ITypeLib; const Options: TTLBOptions; const UnitDir: string): string;
 var
   Imp: TTLBImport;
   Existing: TStringList;
@@ -21607,7 +21639,7 @@ end;
 { a type library in the Type Library view (its file holds none: a message). The view's library
   is a module of the Open Tools API: the experts hear it open, and the library shown before close
   (its module goes) }
-function TMainForm.OpenTypeLibrary(const FileName: string): Boolean;
+function TAppBuilder.OpenTypeLibrary(const FileName: string): Boolean;
 var
   Old: string;
   Same: Boolean;
@@ -21641,7 +21673,7 @@ end;
 
 { View | Type Library: the library shown, else the project's (<project>.tlb), else one chosen;
   the view's Open, Save as Unit (the units, as Import Type Library writes them), Refresh }
-procedure TMainForm.ActTypeLib(Sender: TObject);
+procedure TAppBuilder.ActTypeLib(Sender: TObject);
 var
   F, Dir: string;
   O: TTLBOptions;
@@ -21679,12 +21711,12 @@ begin
   if (F <> '') and OpenTypeLibrary(F) and (Sender = ViewTypeLibraryCommand) then FDock.FocusPanel(FTypeLibPanel);
 end;
 
-procedure TMainForm.ActImport(Sender: TObject);
+procedure TAppBuilder.ActImport(Sender: TObject);
 begin
   ImportTypeLibrary(Sender = ComponentImportAXCCommand);
 end;
 
-procedure TMainForm.ActTools(Sender: TObject);
+procedure TAppBuilder.ActTools(Sender: TObject);
 begin
   if Sender = ComponentAddtoPackageCommand then
     InstallComponent
@@ -21711,11 +21743,13 @@ begin
   else if Sender = aCheckUpdates then
     CheckForUpdates(True)
   else if Sender = aBugReport then
-    CreateBugReport;
+    CreateBugReport
+  else if Sender = aReleaseNotes then
+    OpenReleaseNotes;
 end;
 
 { Edit | Format Source (Ctrl+D) and Project | Format Project Sources }
-procedure TMainForm.ActFormat(Sender: TObject);
+procedure TAppBuilder.ActFormat(Sender: TObject);
 var
   P: TEditorPage;
   Msg: string;
@@ -21732,7 +21766,7 @@ begin
   UpdateStatus;
 end;
 
-procedure TMainForm.FormatProjectSources;
+procedure TAppBuilder.FormatProjectSources;
 var
   Files, Problems: TStringList;
   I, Changed: Integer;
@@ -21805,7 +21839,7 @@ end;
 
 { File | Reopen with Encoding (the bytes read again) and Convert to Encoding (the text kept,
   written in the new encoding) }
-procedure TMainForm.ActEncoding(Sender: TObject);
+procedure TAppBuilder.ActEncoding(Sender: TObject);
 var
   P: TEditorPage;
   L, Names: TStringList;

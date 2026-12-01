@@ -88,7 +88,7 @@ The colors are the elements **Inline values** and **Changed inline values** of t
 
 @topic debug_visualizers
 @title Debugger visualizers
-@keywords visualizers, debugger; debugging, visualizers; TDateTime values (debugger); TColor values (debugger); TStrings values (debugger); sets, debugging
+@keywords visualizers, debugger; debugging, visualizers; TDateTime values (debugger); TColor values (debugger); TStrings values (debugger); sets, debugging; components, debugging; exceptions, debugging; TList values (debugger); TCollection values (debugger); streams, debugging; interfaces, debugging; as operator (debugger); TRect values (debugger); TGUID values (debugger); HRESULT values (debugger); TFileTime values (debugger); TFont values (debugger); event handlers (debugger); TTreeNode values (debugger); window messages (debugger); TRegistry values (debugger); ini files (debugger); threads, debugging; HWND values (debugger); byte arrays (debugger); datasets, debugging; fields, debugging; variant arrays (debugger)
 @see dbg_visualizers; watch_properties; inline_values
 @link dbg_visualizers Visualizers page
 
@@ -96,20 +96,38 @@ Wherever the debugger shows a value - the value tip in the Code editor, Local Va
 
 | Visualizer | What it shows |
 |---|---|
-| Date and time (TDateTime, TDate, TTime) | The date and time in Windows' short date and long time formats, then the number in parentheses: `29/02/2024 13:14:15 (45351.5515625)`. A `TDate` shows the date alone, a `TTime` the time alone. |
+| Date and time (TDateTime, TDate, TTime, TFileTime, TSystemTime) | The date and time in Windows' short date and long time formats, then the number in parentheses: `29/02/2024 13:14:15 (45351.5515625)`. A `TDate` shows the date alone, a `TTime` the time alone; a type declared as another name for one of them (`TMyDate = TDateTime`) shows as it does. A `TFileTime` shows its local time, then its time in UTC; a `TSystemTime` its date and time. |
 | TColor | The color's name (`clBtnFace`), else its value as `$00BBGGRR`, with a swatch of the color in the Watch List, Local Variables and the value tip. |
-| TStrings | A string list's number of lines and its first lines: `TStringList(3) ('alpha', 'beta', 'gamma')`. Opened, its lines come before its fields. Another `TStrings` (a memo's `Lines`) shows its lines only where function calls are allowed: Evaluate/Modify, the Debug Inspector, a watch with *Allow Function Calls*. |
-| Variant | The Variant's type after its value: `'text' (varString)`. A `varDate` shows as a date, a variant array with its element type and bounds. |
+| TStrings | A string list's number of lines and its first lines: `TStringList(3) ('alpha', 'beta', 'gamma')`. Opened, its lines come before its fields, each with the object it holds: `'alpha' -> Button1: TButton`. Another `TStrings` (a memo's `Lines`) shows its lines only where function calls are allowed: Evaluate/Modify, the Debug Inspector, a watch with *Allow Function Calls*. |
+| Variant | The Variant's type after its value: `'text' (varString)`. A `varDate` shows as a date, a variant array with its element type and bounds. Opened, a variant array shows its elements - one of more dimensions its slices along the first index, each opening into the next -; `V[2]` and `V[1, 2]` give them in any expression. |
 | Sets | A set opens into its members: every value of an enumeration with True or False, as the Object Inspector shows a set. |
+| Components, controls, menu items and exceptions | A component's name before its class: `Button1: TButton` (a component without a name as before). A control adds its text, its place and size, and `hidden` when it is not visible: `Button1: TButton 'OK' (10, 20, 75 x 25)`; a control without a name shows them after its class: `TButton 'OK' (10, 20, 75 x 25)`. A windowed control's text is its window's, read without a message to it. A menu item shows its caption: `File1: TMenuItem '&File'`. An exception's class and message: `EConvertError('''x'' is not a valid integer value')`. |
+| Lists and collections (TList, TObjectList, TCollection, TInterfaceList, TBits) | The number of items and the first items: `TList(2) ($00A1B2C0, nil)`. The items of a `TObjectList` and a `TCollection` are shown as objects, a `TInterfaceList`'s as the objects behind them: `TObjectList(2) (Button1: TButton, Edit1: TEdit)`. Opened, the items come before the fields. A `TBits` shows its size and the bits that are set: `TBits(16) [1, 3, 8]`. |
+| Streams | A stream's size and position: `TMemoryStream(Size 1024, Position 16)`. A file stream shows its file too: `TFileStream('C:\Data\orders.dat', Size 10, Position 4)`. Another stream shows them only where function calls are allowed, as another `TStrings` does. |
+| Interfaces | The object behind an interface: `IShape -> TSquare($00A1B2C0)`. Opened, the object's fields. Only for an interface a Delphi class implements. |
+| TRect, TPoint, TSize | A rectangle's corners and size: `(10, 20)-(110, 70) 100 x 50`. A point: `(10, 20)`. A size: `100 x 50`. Opened, the fields. |
+| TGUID | The GUID as text, with the name of the interface or class the registry has for it: `{00000000-0000-0000-C000-000000000046} (IUnknown)`. |
+| HRESULT | The code's name when it is a well-known one, its number and Windows' message for it: `E_NOINTERFACE ($80004002): No such interface supported`. `S_OK` and `S_FALSE` show their names alone, another success code its number alone. |
+| TFont, TPen, TBrush, pictures | A font's name, size, style and color: `TFont(Tahoma, 9 pt, [fsBold], clRed)`; a pen's style, width and color; a brush's style and color. A swatch of the color in the Watch List, Local Variables and the value tip. A bitmap's size and bits per pixel: `TBitmap(32 x 16, 24 bits)`; an icon's size; a picture's graphic: `TPicture(TBitmap(32 x 16, 24 bits))`. |
+| TThread | A thread's ID and its state - running, suspended, terminated or finished: `TWorker(ThreadID 4312, running)`. |
+| Window handles (HWND) | The window's class and text: `$0001A2B3 (Button 'OK')`, or `(no window)` when the handle names none (a window destroyed, an uninitialised variable). The text is read without a message to the window, whose thread is stopped. |
+| Byte arrays | An array of `Byte` - static, dynamic or open - as hexadecimal, then as text between two bars: `48 65 6C 6C 6F 00`, then `Hello.` (a byte that is no printable character as a dot). Longer arrays show their first 32 bytes and their length. Opened, the elements as before. |
+| Event handlers | An event - a method pointer such as `OnClick` - as its object's method: `Form1.Button1Click`, an object without a name by its class and address. |
+| Tree and list items | A tree node's text and data: `TTreeNode('Root', Data $00000007)`; a list item's caption, data and sub-items: `TListItem('Item1', TSubItems(1) ('sub'))`. |
+| Window messages | `TMessage`, `TMsg` and the `TWM...` records by the message's name and parameters: a mouse message's place and keys, `WM_LBUTTONDOWN (X 20, Y 16, MK_LBUTTON)`, another's `WParam` and `LParam`; a `TMsg` its window too. The VCL's `CM_` and `CN_` messages and registered messages show their names, `WM_USER + n` and `WM_APP + n` theirs. |
+| Registry and ini files | A `TRegistry`'s root key and path: `TRegistry(HKEY_CURRENT_USER\Software\MyApp)`; an `HKEY` by its name. An ini file's name: `TIniFile('C:\MyApp\settings.ini')`; a `TMemIniFile`'s sections, opened with their values. |
+| Datasets and fields | Only where function calls are allowed. A dataset's record and number of records: `TClientDataSet(record 1 of 2)`, or `(inactive)`; opened, its fields with their values come before its other fields. A field's name and value: `CustomerName = 'Smith'`, or `= Null`. |
 
 The date and time visualizer uses the type the source declares at the line the program stopped on: the compiler writes these types as `Double`.
+
+The rows of an opened interface are read through the operator `as`, which you can use in any expression too: `(Shape as TSquare).FSide` gives a field of the object behind the interface `Shape`, and `Obj as TDog` gives the object `Obj` as a `TDog` - or the message "Invalid class typecast" when it is none.
 
 A value is not visualized when its expression has a format specifier (`C,x`), when its watch has **Use visualizer** unchecked (Watch Properties), or when the visualizer is turned off on the Visualizers page of Tools|Debugger Options.
 
 @topic debug_locals
 @title Local Variables window
 @keywords Local Variables window; debugging, local variables; objects, opening in Local Variables
-@f1 TMainForm.LocalsTree
+@f1 TAppBuilder.LocalsTree
 @see debugger; watch_list; debug_visualizers
 
 Choose View|Debug Windows|Local Variables (Ctrl+Alt+L) to display the Local Variables window. While the program is stopped, it holds one row for each parameter and local variable of the routine whose frame is chosen in the Call Stack, with its value: `Count: 3`. Choose another frame in the Call Stack ([[call_stack]]) to see the variables of that routine. While the program runs the window is empty.
@@ -375,11 +393,27 @@ Use the Visualizers page of the Debugger Options to turn each of the debugger's 
 
 | Visualizer | When checked |
 |---|---|
-| Date and time (TDateTime, TDate, TTime) | Shows dates and times in Windows' formats, the number after them. |
+| Date and time (TDateTime, TDate, TTime, TFileTime, TSystemTime) | Shows dates and times in Windows' formats, the number after them. |
 | TColor | Shows colors by their names, with a swatch. |
 | TStrings | Shows a string list's lines. |
 | Variant | Shows a Variant's type after its value. |
 | Sets | Opens a set into its members. |
+| Components, controls, menu items and exceptions | Shows a component's name, a control's text and place, a menu item's caption, an exception's message. |
+| Lists and collections (TList, TObjectList, TCollection, TInterfaceList, TBits) | Shows a list's or a collection's items, a TBits' set bits. |
+| Streams | Shows a stream's size and position, and a file stream's file. |
+| Interfaces | Shows the object behind an interface, and opens into its fields. |
+| TRect, TPoint, TSize | Shows rectangles, points and sizes in a short form. |
+| TGUID | Shows a GUID as text, with its registered name. |
+| HRESULT | Shows an HRESULT's name and message. |
+| TFont, TPen, TBrush, pictures | Shows fonts, pens and brushes with a swatch of their color, and bitmaps, icons and pictures. |
+| TThread | Shows a thread's ID and state. |
+| Window handles (HWND) | Shows a window handle's class and text. |
+| Byte arrays | Shows arrays of Byte as hexadecimal and text. |
+| Datasets and fields | Shows a dataset's record and its fields' values, where function calls are allowed. |
+| Event handlers | Shows an event as its object's method. |
+| Tree and list items | Shows tree nodes and list items with their text and data. |
+| Window messages | Shows window messages by their names and parameters. |
+| Registry and ini files | Shows registry keys and ini files by their paths. |
 
 Choose a visualizer in the list to read below it what it shows. [[debug_visualizers]] has the details; **Use visualizer** in the Watch Properties dialog box turns them off for one watch.
 
@@ -1033,7 +1067,7 @@ $PROMPT, $SAVE and $SAVEALL leave nothing on the command line. Program and Worki
 @topic call_stack
 @title Call Stack window
 @keywords Call Stack window; call stack, viewing; debugging, call stack; View Source command (Call Stack); Edit Source command (Call Stack)
-@f1 TMainForm.CallStackList
+@f1 TAppBuilder.CallStackList
 @see debugger; debug_locals; thread_status; inline_values
 
 Choose View|Debug Windows|Call Stack (Ctrl+Alt+S) to display the Call Stack window. While the program is stopped, it lists the calls that led to the point where the current thread stands: the routine it stopped in at the top, the routine that called it under it, and so on back to where the thread began. While the program runs the list is empty.
@@ -1056,7 +1090,7 @@ To see the calls of another thread, double-click it in the Thread Status window 
 @topic thread_status
 @title Thread Status window
 @keywords Thread Status window; threads, debugging; current thread, changing; Threads command (View Debug Windows)
-@f1 TMainForm.ThreadList
+@f1 TAppBuilder.ThreadList
 @see call_stack; debugger; dbg_eventlog
 
 Choose View|Debug Windows|Threads (Ctrl+Alt+T) to display the Thread Status window. While the program is stopped, it has a row for each thread of the program; while the program runs it is empty.
@@ -1075,7 +1109,7 @@ The window's context menu has the dock's commands ([[docking]]).
 @topic modules_window
 @title Modules window
 @keywords Modules window; modules, debugging; DLLs, loaded by the program; packages, loaded by the program; debug information, modules
-@f1 TMainForm.ModuleList
+@f1 TAppBuilder.ModuleList
 @see add_module; debugger; dbg_eventlog
 
 Choose View|Debug Windows|Modules (Ctrl+Alt+M) to display the Modules window. While the program is stopped, it lists the program file and every DLL and package the program has loaded, by name; while the program runs it is empty.
@@ -1095,7 +1129,7 @@ The window's context menu has the dock's commands ([[docking]]).
 @topic event_log
 @title Event Log window
 @keywords Event Log window; debugging, events; OutputDebugString, Event Log; Add Comment command (Event Log); Save Events to File command
-@f1 TMainForm.EventLogList
+@f1 TAppBuilder.EventLogList
 @see dbg_eventlog; debugger; breakpoint_properties
 
 Choose View|Debug Windows|Event Log (Ctrl+Alt+V) to display the Event Log window. It records what happens in the program being debugged, one line for each event, the newest at the bottom:
@@ -1123,7 +1157,7 @@ The context menu ends with the dock's commands ([[docking]]).
 @topic fpu_window
 @title FPU window
 @keywords FPU window; floating-point unit, debugging; FPU registers; FPU status word; FPU control word
-@f1 TMainForm.FpuList
+@f1 TAppBuilder.FpuList
 @see cpu_view; debugger
 
 Choose View|Debug Windows|FPU (Ctrl+Alt+F) to display the FPU window. While the program is stopped, it shows the state of the floating-point unit for the current thread; while the program runs it is empty.

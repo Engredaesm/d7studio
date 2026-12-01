@@ -19,7 +19,7 @@ unit SdHelp;
   - a page control: its active sheet's key;
   - a named control: its owner's class and its name - an Options page, a tab sheet owned by its
     frame ("TEnvOptionsFrame.tsPreferences"), a view that is one control of the main form
-    ("TMainForm.ErrorList");
+    ("TAppBuilder.ErrorList");
   - any control: its class ("TFindInFilesDlg", "TProjectManagerView").
   The first key the help map knows decides (SdHelpMap.inc, generated with the help file from its
   topics): a topic of D7Studio.hlp (its context number), a keyword of Delphi 7's help (the dialogs

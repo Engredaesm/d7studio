@@ -106,6 +106,9 @@ function OtaDebugText: string;
 { the rows of a list of the Messages view as the state dump shows them: a message with children
   '+' (closed) or '-' (open) before its text }
 procedure OtaMessageRows(List: TListBox; Rows: TStrings);
+{ Control is a list of the Messages view whose selected row is an expert's message: F1 there is
+  the message's own help (its ShowHelp, as in Delphi 7), not the IDE's }
+function OtaMessageHasOwnHelp(Control: TWinControl): Boolean;
 { the IDE's keystroke macro (Edit | Record Macro, Play Macro - Delphi's record of the keyboard
   services): Record starts and stops it, Play plays it in the active code editor; the state of
   the keyboard services' records - one records (not paused), one plays; the macro's items }
@@ -4126,38 +4129,27 @@ begin
   if E = nil then Result := '' else Result := ChangeFileExt(ExtractFileName(E.FileName), '');
 end;
 
+{ experts ask for every component of every package, one call each, often (CnWizards: at each
+  update of its commands): the package's list is the host's, made once per change of the palette }
 function TSdOtaPackages.GetComponentCount(PkgIndex: Integer): Integer;
 var
   E: TPackageEntry;
-  L: TStringList;
 begin
   Result := 0;
   E := OtaPackageEntry(PkgIndex);
-  if E = nil then Exit;
-  L := TStringList.Create;
-  try
-    DesignHost.GetPackageComponents(E, L);
-    Result := L.Count;
-  finally
-    L.Free;
-  end;
+  if E <> nil then Result := DesignHost.PackageComponents(E).Count;
 end;
 
 function TSdOtaPackages.GetComponentName(PkgIndex, CompIndex: Integer): string;
 var
   E: TPackageEntry;
-  L: TStringList;
+  L: TStrings;
 begin
   Result := '';
   E := OtaPackageEntry(PkgIndex);
   if E = nil then Exit;
-  L := TStringList.Create;
-  try
-    DesignHost.GetPackageComponents(E, L);
-    if (CompIndex >= 0) and (CompIndex < L.Count) then Result := L.Names[CompIndex];
-  finally
-    L.Free;
-  end;
+  L := DesignHost.PackageComponents(E);
+  if (CompIndex >= 0) and (CompIndex < L.Count) then Result := L.Names[CompIndex];
 end;
 
 { ---------------------------------------------------------------- the IDE's events }
@@ -4546,6 +4538,22 @@ begin
     else
       Rows.Add(List.Items[I]);
   end;
+end;
+
+function OtaMessageHasOwnHelp(Control: TWinControl): Boolean;
+var
+  H: TUIWindowHook;
+  L: TListBox;
+  Row: Integer;
+begin
+  Result := False;
+  if not (Control is TListBox) then Exit;
+  H := UIFindHook(Control, TSdMsgListHook);
+  if (H = nil) or (TSdMsgListHook(H).FMessages = nil) then Exit;
+  L := TListBox(Control);
+  Row := L.ItemIndex;
+  Result := (Row >= 0) and (Row < L.Items.Count) and (L.Items.Objects[Row] is TSdOtaMessage) and
+    (TSdOtaMessage(L.Items.Objects[Row]).Custom <> nil);
 end;
 
 function OtaRecordMacro: Boolean;

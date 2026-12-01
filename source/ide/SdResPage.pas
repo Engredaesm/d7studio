@@ -98,7 +98,7 @@ type
     procedure FocusEditor;
     function EditorText: string;                 // the editor's state (test instance)
     { the page bar holds the zoom bar (the main form's, lent to the page shown:
-      TMainForm.ArrangePageBar) when the editor zooms, then the editor's bar }
+      TAppBuilder.ArrangePageBar) when the editor zooms, then the editor's bar }
     procedure ArrangePageBar;
     property PageBar: TSdPageBar read FPageBar;
     function ZoomView: ISdZoomView;              // the editor's zoom (nil: it does not zoom)

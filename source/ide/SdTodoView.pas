@@ -14,7 +14,7 @@ unit SdTodoView;
   the whole text of a cut cell as a hint, the local menu and the actions only that menu has. A
   view made once (TSdView: its list, menu and actions in the .dfm), docked by the IDE. What needs the IDE - the items' files, the project, the experts' To-Do
   managers - goes through Host (TTodoHost); the dock's commands at the menu's end are the IDE's
-  (TMainForm.AddDockItems). }
+  (TAppBuilder.AddDockItems). }
 
 interface
 
