@@ -12,8 +12,8 @@ unit SdAboutDlg;
 { D7 Studio - Help | About, laid out as Delphi 7's About box: a picture on the left - the Tholos of
   Delphi -; beside it the name and its line, the version, the copyright, the license and the source
   repository as a link, and at the picture's foot a line, Windows, Delphi's folder and the code
-  pages; under both the licenses of D7 Studio and of the parts made by others in a read-only box; OK
-  in the band of the buttons. }
+  pages; under both the licenses of D7 Studio and of the parts made by others in a read-only box; in the
+  band of the buttons Personal Note... at its left, which shows the author's note, and OK. }
 
 interface
 
@@ -39,7 +39,9 @@ type
     pnlFooter: TPanel;
     lnFooter: TShape;
     btnOK: TButton;
+    btnNote: TButton;
     procedure FormCreate(Sender: TObject);
+    procedure btnNoteClick(Sender: TObject);
     procedure lblRepoClick(Sender: TObject);
     procedure lblRepoMouseEnter(Sender: TObject);
     procedure lblRepoMouseLeave(Sender: TObject);
@@ -53,7 +55,7 @@ var
 implementation
 
 uses
-  SdUI, SdDelphiDir, SdEncoding, SdSysInfo;
+  SdUI, SdDelphiDir, SdEncoding, SdSysInfo, SdPersonalNoteDlg;
 
 {$R *.dfm}
 
@@ -176,6 +178,11 @@ end;
 procedure TAboutDlg.lblRepoClick(Sender: TObject);
 begin
   UIOpenUrl(RepositoryURL);
+end;
+
+procedure TAboutDlg.btnNoteClick(Sender: TObject);
+begin
+  TPersonalNoteDlg.Execute(Self);
 end;
 
 procedure TAboutDlg.lblRepoMouseEnter(Sender: TObject);

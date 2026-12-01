@@ -10,6 +10,7 @@ TSdColumnTree = a base class of views
 TSdView = the base class of the views
 TInputDlg = asks one value for many commands: the command's topic describes it
 TListDlg = a choice from a list for many commands: the command's topic describes it
+TPersonalNoteDlg = the author's note, text only, opened from the About box
 TObjectInspector = F1 gives Delphi 7's VCL help at the chosen property
 TObjTreeView = F1 gives Delphi 7's VCL help at the chosen component's class
 TEnvOptionsFrame = a section of the Options dialog: its pages have their keys

@@ -163,6 +163,7 @@ uses
   SdDesignWin in 'ide\SdDesignWin.pas',
   SdDialogs in 'ide\SdDialogs.pas',
   SdAboutDlg in 'ide\SdAboutDlg.pas' {AboutDlg},
+  SdPersonalNoteDlg in 'ide\SdPersonalNoteDlg.pas' {PersonalNoteDlg},
   SdSplash in 'ide\SdSplash.pas' {SplashForm},
   SdCompileDlg in 'ide\SdCompileDlg.pas' {CompileDlg},
   SdEnvOptionsFrame in 'ide\SdEnvOptionsFrame.pas' {EnvOptionsFrame: TFrame},

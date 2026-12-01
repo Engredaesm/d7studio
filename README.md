@@ -131,7 +131,7 @@ copy.
 
 ## A personal note
 
-It all began in 1990, with Turbo Pascal 1.5 and a blinking cursor.
+It all began in 1990, with Turbo Pascal 5.0 and a blinking cursor.
 
 Pascal became my language, and Delphi became my craft. I used every version of it until 2015, and
 most of the applications of my professional life were written in Delphi.

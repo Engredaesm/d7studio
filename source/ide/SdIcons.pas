@@ -138,14 +138,16 @@ type
       marks of a test - run it, its last run passed, failed, ended in an error -, Debug Tests }
     iiTestPassed, iiTestFailed, iiTestError, iiTestNotRun, iiTestMissing, iiTestQueued, iiTestRunning, iiTestExplorer,
     iiTestRunFailed, iiTestCoverage, iiTestCoverageView, iiTestCoverageShow, iiTestProject, iiTestCase, iiGutterRun,
-    iiGutterPassed, iiGutterFailed, iiGutterError, iiTestDebug);
+    iiGutterPassed, iiGutterFailed, iiGutterError, iiTestDebug,
+    { Help | About's personal note }
+    iiHeart);
 
 const
-  { the icons that also come at 32 x 32 (ICONS32, in this order): File | New | Other's items.
-    The generator of ICONS32 reads this list. }
-  LargeIcons: array[0..18] of TSdIcon = (iiProject, iiBatchFile, iiNonVisual, iiConsole,
+  { the icons that also come at 32 x 32 (ICONS32, in this order): File | New | Other's items, and the
+    heart of Help | About's personal note. The generator of ICONS32 reads this list. }
+  LargeIcons: array[0..19] of TSdIcon = (iiProject, iiBatchFile, iiNonVisual, iiConsole,
     iiDataModule, iiLibrary, iiForm, iiFrameTool, iiPmPackage, iiTextFile, iiThread, iiUnit,
-    iiService, iiServiceApp, iiWebServerApp, iiXmlBinding, iiWizard, iiTestProject, iiTestCase);
+    iiService, iiServiceApp, iiWebServerApp, iiXmlBinding, iiWizard, iiTestProject, iiTestCase, iiHeart);
 
 var
   IconList: TImageList;                       // every icon, 16 x 16, 32 bits
