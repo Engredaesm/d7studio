@@ -573,7 +573,7 @@ The pages are those of Delphi 7, and D7 Studio's own options sit on the page tha
 | [[prj_application]] | Title, icon and help file; runtime themes, target platform, Target Windows, DPI awareness and execution level. |
 | [[prj_compiler]] | Compiler switches and debugging; memory leaks reported on exit. |
 | [[prj_messages]] | Hints and warnings. |
-| [[prj_linker]] | Map file, linker output, memory sizes; the modern program header. |
+| [[prj_linker]] | Map file, linker output, memory sizes; the modern program header and exception reports. |
 | [[prj_directories]] | Output folders, search paths, conditional defines and unit aliases. |
 | [[prj_versioninfo]] | The version information of the program. |
 | [[prj_packages]] | Design packages and runtime packages. |
@@ -709,7 +709,7 @@ The choices are written into the project's options, so that the compiler gets th
 @link project_options Project options
 @f1 TProjOptionsFrame.tsLinker
 
-Use the Linker page of Project Options to set what the linker writes besides the program file and how the program file is laid out. *Modern program header* is D7 Studio's own; the other options are those of Delphi 7.
+Use the Linker page of Project Options to set what the linker writes besides the program file and how the program file is laid out. *Modern program header* and *Report unhandled exceptions* are D7 Studio's own; the other options are those of Delphi 7.
 
 # Map file
 
@@ -740,6 +740,7 @@ A map file is a text file beside the program that lists where the code of each u
 | Include TD32 debug info | The debug information of the units goes into the program file itself, in the format external debuggers and profilers read. The file gets much larger. |
 | Include remote debug symbols | A `.rsm` file of symbols is written beside the program, for Delphi 7's remote debugger. D7 Studio's remote debugging reads the debug information of the program here and does not need it. |
 | Modern program header (DEP, ASLR) | Gives a Win32 program a current program header after it is linked: Windows version 6.0, DEP, ASLR, terminal-server aware and its checksum. On by default. See [[modern_header]]. |
+| Report unhandled exceptions | A Win32 program writes a report of an exception nothing handled - its stacks with routines and source lines, its modules, the system - beside itself and shows the error. Off by default. See [[exception_reports]]. |
 
 # Memory sizes
 
@@ -927,6 +928,32 @@ A program whose source does not link `{$R *.res}` gets no manifest from D7 Studi
 *Large address aware* is not set. The option is for programs only, not libraries or packages.
 
 Note: Turn the option off for a program that runs code from data memory - its own code or a unit's that makes code at run time. Delphi 7's VCL and the modernized RTL are safe with DEP.
+
+@topic exception_reports
+@title Exception reports
+@keywords Report unhandled exceptions; exception reports; crash report; unhandled exception; crash.txt; call stack, program; symbol table; source line, crash report
+@see prj_linker; modern_header
+@link prj_linker Linker page
+
+*Report unhandled exceptions* on the Linker page of Project Options makes a Win32 program you build write a report when an exception reaches the top without a handler of its own: in a form's event, in the main block of a console program, or in a thread started with BeginThread. The option is off by default; it is not for libraries or packages.
+
+D7 Studio adds the code to the program when it compiles it. Your project source does not change, and Delphi 7 builds the project without it.
+
+The report holds:
+- the time, the program, its version, and the exception with its address and thread;
+- the call stack of the exception, with routines and source lines;
+- the exceptions raised before it, each with its stack;
+- the call stack of every other thread;
+- the modules the program has loaded, with their versions;
+- Windows, the code pages, the memory and the monitors.
+
+Each address is written as its module and its offset in that module, and an address in the program itself also as its routine and source line - `Unit1.TForm1.Button1Click (Unit1.pas, line 42)`. D7 Studio puts a table of the program's routines and lines into the program file when it builds it, so the report names them on any computer, without a map file. Code compiled without debug information, as the VCL's, gets its routine and the offset in it. The table comes from a detailed map file, which the linker then writes beside the program whatever *Map file* says.
+
+The report is added to `<program>.crash.txt` beside the program; when that folder cannot be written, to a folder of the program's name in the user's local application data. A program with windows shows the error in a dialog box: *See details* shows the stack, *Copy Report* puts the report on the clipboard, and the link opens the report's folder. A console program writes the error and the report's file to its error output.
+
+After the report a program with windows goes on, as without the option; a console program or a thread ends the program with exit code 1.
+
+Note: A program that sets its own Application.OnException, or has a TApplicationEvents with an OnException, handles its exceptions itself, and they get no report.
 
 @topic target_platform
 @title Target platform (Win64)

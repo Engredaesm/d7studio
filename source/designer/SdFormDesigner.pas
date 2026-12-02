@@ -1708,7 +1708,7 @@ begin
   CH := ClientHeight;
   SetWindowLong(Handle, GWL_STYLE, Longint(S));
   SetWindowLong(Handle, GWL_EXSTYLE, Longint(E));
-  SetWindowPos(Handle, 0, 0, 0, 0, 0, SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  UIFrameChanged(Self);
   if (ClientWidth <> CW) or (ClientHeight <> CH) then
   begin
     ClientWidth := CW;
@@ -1832,8 +1832,7 @@ begin
   if (WR.Left <> FHitOrigin.X) or (WR.Top <> FHitOrigin.Y) then
   begin
     FHitOrigin := WR.TopLeft;
-    SetWindowPos(Handle, 0, 0, 0, 0, 0, SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or
-      SWP_NOACTIVATE);
+    UIFrameChanged(Self);
   end;
   inherited;
   if FBarHeight > 0 then
@@ -1864,8 +1863,7 @@ begin
   if not HandleAllocated then Exit;
   if BarWanted then Want := GetSystemMetrics(SM_CYMENU) else Want := 0;
   if Want <> FBarHeight then
-    SetWindowPos(Handle, 0, 0, 0, 0, 0, SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE or
-      SWP_FRAMECHANGED)
+    UIFrameChanged(Self)
   else
     PaintBar;
 end;
@@ -1939,9 +1937,9 @@ end;
 procedure TRawWnd.WndProc(var Msg: TMessage);
 var
   PS: TPaintStruct;
-  DC, MemDC: HDC;
+  DC: HDC;
   R: TRect;
-  Bmp, OldBmp: HBITMAP;
+  B: TUIBuffer;
 begin
   case Msg.Msg of
     WM_PAINT:
@@ -1949,19 +1947,12 @@ begin
         DC := BeginPaint(FHandle, PS);
         try
           Windows.GetClientRect(FHandle, R);
-          if (R.Right > 0) and (R.Bottom > 0) then
-          begin
-            MemDC := CreateCompatibleDC(DC);
-            Bmp := CreateCompatibleBitmap(DC, R.Right, R.Bottom);
-            OldBmp := SelectObject(MemDC, Bmp);
-            try
-              Paint(MemDC);
-              BitBlt(DC, 0, 0, R.Right, R.Bottom, MemDC, 0, 0, SRCCOPY);
-            finally
-              SelectObject(MemDC, OldBmp);
-              DeleteObject(Bmp);
-              DeleteDC(MemDC);
-            end;
+          if UIBufferBegin(DC, R, B) then
+          try
+            Paint(B.MemDC);
+            UIBufferCopy(B);
+          finally
+            UIBufferFree(B);
           end;
         finally
           EndPaint(FHandle, PS);

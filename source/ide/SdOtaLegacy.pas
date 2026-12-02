@@ -920,55 +920,45 @@ begin
 end;
 
 { the project source first (its name as the unit's), then the further files: a unit with its
-  name and form, the others with neither; EnumProc's False stops }
-function TSdToolServices.EnumProjectUnits(EnumProc: TProjectEnumProc; Param: Pointer): Boolean;
+  name and form, the others with neither - to Units, else to Modules (no design class); their False
+  stops. Where: the call, for the report of an error. False without a project or a procedure }
+function EnumProject(Units: TProjectEnumProc; Modules: TProjectEnumModuleProc; Param: Pointer;
+  const Where: string): Boolean;
 var
   L: TStringList;
   I: Integer;
   UnitName, FormName: string;
+  Go: Boolean;
 begin
   Result := False;
   L := TStringList.Create;
   try
     try
-      if not Assigned(EnumProc) or not ProjectFileList(L) then Exit;
+      if not (Assigned(Units) or Assigned(Modules)) or not ProjectFileList(L) then Exit;
       Result := True;
       for I := 0 to L.Count - 1 do
       begin
         ProjectEntry(L, I, UnitName, FormName);
-        if not EnumProc(Param, L[I], UnitName, FormName) then Break;
+        if Assigned(Units) then Go := Units(Param, L[I], UnitName, FormName)
+        else Go := Modules(Param, L[I], UnitName, FormName, '');
+        if not Go then Break;
       end;
     except
-      LegacyFailed('TIToolServices.EnumProjectUnits');
+      LegacyFailed(Where);
     end;
   finally
     L.Free;
   end;
 end;
 
-function TSdToolServices.EnumProjectModules(EnumProc: TProjectEnumModuleProc; Param: Pointer): Boolean;
-var
-  L: TStringList;
-  I: Integer;
-  UnitName, FormName: string;
+function TSdToolServices.EnumProjectUnits(EnumProc: TProjectEnumProc; Param: Pointer): Boolean;
 begin
-  Result := False;
-  L := TStringList.Create;
-  try
-    try
-      if not Assigned(EnumProc) or not ProjectFileList(L) then Exit;
-      Result := True;
-      for I := 0 to L.Count - 1 do
-      begin
-        ProjectEntry(L, I, UnitName, FormName);
-        if not EnumProc(Param, L[I], UnitName, FormName, '') then Break;
-      end;
-    except
-      LegacyFailed('TIToolServices.EnumProjectModules');
-    end;
-  finally
-    L.Free;
-  end;
+  Result := EnumProject(EnumProc, nil, Param, 'TIToolServices.EnumProjectUnits');
+end;
+
+function TSdToolServices.EnumProjectModules(EnumProc: TProjectEnumModuleProc; Param: Pointer): Boolean;
+begin
+  Result := EnumProject(nil, EnumProc, Param, 'TIToolServices.EnumProjectModules');
 end;
 
 function TSdToolServices.GetFormCount: Integer;

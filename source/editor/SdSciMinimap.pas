@@ -965,9 +965,7 @@ begin
   FHot := False;
   FDirty := True;
   { the client area changes: the frame is made again (WM_NCCALCSIZE) and painted }
-  if FControl.HandleAllocated then
-    SetWindowPos(FControl.Handle, 0, 0, 0, 0, 0, SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or
-      SWP_NOACTIVATE or SWP_FRAMECHANGED);
+  UIFrameChanged(FControl);
 end;
 
 procedure TSciMinimap.SetEntire(Value: Boolean);

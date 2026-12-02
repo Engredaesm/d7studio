@@ -44,7 +44,7 @@ Above the code, the page bar holds the commands of the code view:
 | Ctrl+0 ... Ctrl+9 | Goes to that bookmark. |
 | Alt+G | Search\|Go to Line Number: asks for a line and goes there. |
 | Ctrl+E | Search\|Incremental Search: finds the text as you type it, letter by letter. |
-| Back and Forward | The buttons before the file tabs return to the places you jumped from. |
+| Back and Forward | The buttons after the file tabs return to the places you jumped from. |
 
 # The context menu
 

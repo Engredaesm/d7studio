@@ -13,7 +13,8 @@ unit SdCompBar;
   packages as a list that is filtered as one types, after Component Bar (an expert for Delphi
   5 ... 2006). It replaced the component palette.
 
-  * in the view's frame, as Component Bar's, from the top: the tool bar (Bar, hidden by default) - its four sort
+  * in the view's frame, as Component Bar's, from the top: the tool bar (Bar, hidden by default; the dock lays it out
+    inside the frame, as every view's bar - OnToolBarChange: its owner gives it to the view's panel) - its four sort
     modes (by name, last used, most used, the palette's), Match Anywhere (its Extended filter mode), Letter Bar,
     Reset Usage Statistics, Properties -; Component Bar's header: what the list shows - All
     Components, a page of the palette (Delphi's order; Environment Options | Palette arranges and hides them) or
@@ -175,7 +176,7 @@ type
     FCategory: string;                // the category shown ('': All Components)
     FMatchAnywhere: Boolean;          // the filter also keeps names that hold it further on
     FOnCanAdd: TSdCompCanAddEvent;
-    FBarLine, FHeaderLine: Integer;   // the lines under the tool bar and the header (client y)
+    FHeaderLine: Integer;             // the line under the header (client y)
     FToolBar: Boolean;                // the tool bar shown (hidden by default)
     FLetterBar: Boolean;              // the letter bar beside the list (Component Bar's letter box)
     FLettersLeft: Boolean;            // ... at its left, else at its right
@@ -200,6 +201,7 @@ type
     FOnDrop: TSdCompDropEvent;
     FOnCanDrop: TSdCompCanDropEvent;
     FOnStatusChange: TNotifyEvent;
+    FOnToolBarChange: TNotifyEvent;
     FFilter: string;              // typed in the list: TSdNameFilter's text or mask
     FClassic: Boolean;
     FHideCategory: Boolean;
@@ -322,7 +324,8 @@ type
     { the letter bar: A to Z beside the list, a click filters by a letter (Component Bar's letter box); shown
       by default, at the list's right (LettersLeft False) }
     property LetterBar: Boolean read FLetterBar write SetLetterBar;
-    { the tool bar at the frame's top; hidden by default (the menu's Tool Bar shows it) }
+    { the tool bar at the frame's top; hidden by default (the menu's Tool Bar shows it); OnToolBarChange when it
+      comes or goes }
     property ToolBar: Boolean read FToolBar write SetToolBar;
     property LettersLeft: Boolean read FLettersLeft write SetLettersLeft;
     property ResetDelay: Integer read FResetDelay write FResetDelay;           // 0: never
@@ -338,6 +341,8 @@ type
     { the list or the filter changed - StatusText says something new -, or the list's colour, the
       status line's ground (List.Color, the text CategoryLabel.Font.Color) }
     property OnStatusChange: TNotifyEvent read FOnStatusChange write FOnStatusChange;
+    { ToolBar changed: Bar is to be laid out above the view's header, or no longer (the dock's panel's ToolBar) }
+    property OnToolBarChange: TNotifyEvent read FOnToolBarChange write FOnToolBarChange;
   end;
 
 const
@@ -565,7 +570,6 @@ begin
 end;
 
 const
-  BarSpace = 2;               // the rows above the tool bar, in its colour
   LetterUp = -2;              // the letter bar's arrows (TSdComponentBar.LetterAt)
   LetterDown = -3;
   { the sort modes in the status line, after the count (the tool bar's captions) }
@@ -733,9 +737,6 @@ begin
   CategoryBar.Images := IconList;
   CategoryPopup.Images := IconList;
   LetterPopup.Images := IconList;
-  { the tool bar lies in the view's frame, as Component Bar's: the view lays it out, in a view
-    bar's look (hidden by default: the .dfm) }
-  UIViewToolBar(Bar);
   UIToolBarOwnGround(CategoryBar);     // on the header's colour: the header is double-buffered
   FCategories := TStringList.Create;
   FMatchAnywhere := True;
@@ -804,7 +805,7 @@ begin
   CategoryBar.Color := List.Color;
   if FClassic then CategoryLabel.Font.Color := clBtnText else CategoryLabel.Font.Color := clWindowText;
   StatusChanged;                  // the status line on the list's colour
-  if HandleAllocated then Invalidate;      // the rows above the tool bar, the letter bar
+  if HandleAllocated then Invalidate;      // the letter bar (the tool bar's frame paints itself)
 end;
 
 procedure TSdComponentBar.SetClassic(Value: Boolean);
@@ -907,12 +908,6 @@ procedure TSdComponentBar.Paint;
 begin
   if FListFrame.Bottom <= FListFrame.Top then Exit;
   UIDrawBorder(Canvas.Handle, FListFrame);
-  if FToolBar then
-  begin
-    UIFill(Canvas.Handle, Rect(FListFrame.Left + 1, FListFrame.Top + 1, FListFrame.Right - 1, FListFrame.Top + 1 + BarSpace),
-      Bar.Color);
-    UIHLine(Canvas.Handle, FListFrame.Left + 1, FListFrame.Right - 1, FBarLine, clBtnShadow);
-  end;
   UIHLine(Canvas.Handle, FListFrame.Left + 1, FListFrame.Right - 1, FHeaderLine, clBtnShadow);
   if FLetterRect.Right > FLetterRect.Left then
   begin
@@ -935,15 +930,13 @@ var
   Old: TRect;
 begin
   inherited;
-  { Component Bar's frame: tool bar, header and list have no border of their own - they lie in a
-    flat 1 px border, as the Object Inspector's list, BarSpace px above the tool bar (when it is
-    shown), a line under it and under the header (as high as its buttons and 2 px), the letter bar
-    beside the list behind a line }
+  { Component Bar's frame: header and list have no border of their own - they lie in a flat 1 px border, as the
+    Object Inspector's list, whose top is the line under the tool bar when the dock lays it out above, a line under
+    the header (as high as its buttons and 2 px), the letter bar beside the list behind a line }
   W := ClientWidth;
   H := ClientHeight;
   FListFrame := Rect(0, 0, W, H);
-  if FToolBar then FBarLine := 1 + BarSpace + Bar.Height else FBarLine := 0;
-  FHeaderLine := FBarLine + 1 + CategoryBar.Height + 2;
+  FHeaderLine := 1 + CategoryBar.Height + 2;
   Top := FHeaderLine + 1;
   L := 1;
   R := W - 1;
@@ -969,11 +962,7 @@ begin
       R := FLetterLine;
     end;
   end;
-  if FToolBar then
-    UIMoveControls([Bar, Header, List], [Rect(1, 1 + BarSpace, W - 1, FBarLine), Rect(1, FBarLine + 1, W - 1, FHeaderLine),
-      Rect(L, Top, R, H - 1)])
-  else
-    UIMoveControls([Header, List], [Rect(1, 1, W - 1, FHeaderLine), Rect(L, Top, R, H - 1)]);
+  UIMoveControls([Header, List], [Rect(1, 1, W - 1, FHeaderLine), Rect(L, Top, R, H - 1)]);
   LayoutHeader;
   { the letters' bands follow the bar's height: all of it painted again, and where it was }
   if HandleAllocated and not EqualRect(Old, FLetterRect) then
@@ -993,8 +982,7 @@ procedure TSdComponentBar.SetToolBar(Value: Boolean);
 begin
   if FToolBar = Value then Exit;
   FToolBar := Value;
-  Bar.Visible := Value;
-  LayoutChanged;
+  if Assigned(FOnToolBarChange) then FOnToolBarChange(Self);
 end;
 
 procedure TSdComponentBar.SetLetterBar(Value: Boolean);

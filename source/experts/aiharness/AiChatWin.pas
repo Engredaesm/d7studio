@@ -376,6 +376,7 @@ begin
   KitFlatEdit(ProviderCombo);
   { the row as high as the provider box, whose height follows the font }
   if TopBar.Height < ProviderCombo.Height + 2 then TopBar.Height := ProviderCombo.Height + 2;
+  KitFrameBar(TopBar, MainBar);
   KitFlatFrame(InputPanel);
   KitCueText(Input, 'Ask the assistant about your code');
 end;
@@ -428,9 +429,10 @@ begin
   end;
 end;
 
-{ the provider box at the right end of the tool bar's row, its right edge on the view's edge, in
-  line with the conversation's frame below it: as wide as its widest item, but not over the bar (8 px
-  after it); its list as wide as the widest item }
+{ the provider box at the right end of the tool bar's row, inside the frame round the row (KitFrameBar) as
+  the bar's buttons are, at the row's top as they are - 2 px from the frame's lines all round, the row 2 px higher
+  than the box: as wide as its widest item, but not over the bar (8 px after it); its list as wide as the widest
+  item }
 procedure TAiChatWindow.LayoutProviderBox;
 var
   Full, W, Most, Right: Integer;
@@ -442,7 +444,7 @@ begin
   W := Full;
   if W > Most then W := Most;
   if W < 40 then W := 40;
-  ProviderCombo.SetBounds(Right - W, (TopBar.ClientHeight - ProviderCombo.Height) div 2, W, ProviderCombo.Height);
+  ProviderCombo.SetBounds(Right - W, 0, W, ProviderCombo.Height);
   if ProviderCombo.HandleAllocated then SendMessage(ProviderCombo.Handle, CB_SETDROPPEDWIDTH, Full, 0);
 end;
 

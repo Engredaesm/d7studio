@@ -32,7 +32,7 @@ unit SdDbgTD32;
 interface
 
 uses
-  Windows, SysUtils, Classes;
+  Windows, SysUtils, Classes, SdHash;
 
 const
   { symbol record kinds }
@@ -150,10 +150,6 @@ const
 type
   TCardinalArray = array of Cardinal;
   TIntegerArray = array of Integer;
-
-  { the order of the items I and J of a table (< 0, 0, > 0) and their exchange: QuickSort }
-  TSortCompare = function(I, J: Integer): Integer of object;
-  TSortSwap = procedure(I, J: Integer) of object;
 
   { names in upper case with a number each, sorted by name and then number: the least number of
     a name is a binary search away (TTD32Info.FindProcByName) }
@@ -439,6 +435,9 @@ type
       first such procedure in address order, -1: none (an index of the names, made at the first
       search) }
     function FindProcByName(const Name: string): Integer;
+    { the procedures and lines as a program's symbol table (SdDiag: TSymHeader and what follows it),
+      '' when there are no procedures }
+    function SymbolTable: string;
 
     { module level symbols: variables, typed constants, constants }
     function FindGlobal(const Name: string; PreferModule: Integer; OnlyModule: Boolean;
@@ -483,11 +482,7 @@ function GetPrimitiveType(Idx: Cardinal; out TI: TTDTypeInfo): Boolean;
 { Delphi name of a primitive (index < $1000) type ('Integer', 'PChar', '^Word' ...), '?' if unknown. }
 function PrimitiveTypeName(Idx: Cardinal): string;
 
-{ Sorts the items L..R of a table: Compare tells the order of two, Swap exchanges them (a quicksort:
-  items that compare equal keep no particular order). Every sort of the debugger goes through it. }
-procedure QuickSort(L, R: Integer; Compare: TSortCompare; Swap: TSortSwap);
-
-{ Sorts Keys[L..R] ascending; Values move along with their keys. }
+{ Sorts Keys[L..R] ascending; Values move along with their keys (SdHash.QuickSort). }
 procedure SortPairs(var Keys, Values: array of Cardinal; L, R: Integer);
 
 var
@@ -497,6 +492,9 @@ var
   TD32SideFile: function(const FileName: string): string = nil;
 
 implementation
+
+uses
+  SdDiag;
 
 const
   SIG_FB09 = $39304246;
@@ -539,36 +537,6 @@ begin
       end;
     end;
   end;
-end;
-
-{ The pivot is an item (P), followed as the exchanges move it: the comparisons and exchanges are
-  those of a quicksort that keeps the pivot's value. }
-procedure QuickSort(L, R: Integer; Compare: TSortCompare; Swap: TSortSwap);
-var
-  I, J, P: Integer;
-begin
-  if L >= R then Exit;
-  repeat
-    I := L;
-    J := R;
-    P := (L + R) shr 1;
-    repeat
-      while Compare(I, P) < 0 do Inc(I);
-      while Compare(J, P) > 0 do Dec(J);
-      if I <= J then
-      begin
-        if I <> J then
-        begin
-          Swap(I, J);
-          if P = I then P := J else if P = J then P := I;
-        end;
-        Inc(I);
-        Dec(J);
-      end;
-    until I > J;
-    if L < J then QuickSort(L, J, Compare, Swap);
-    L := I;
-  until I >= R;
 end;
 
 function CompareCardinals(A, B: Cardinal): Integer;
@@ -1834,6 +1802,83 @@ begin
   K := UpperCase(Name);
   Result := FProcFull.Find(K);
   if Result < 0 then Result := FProcShort.Find(K);
+end;
+
+function TTD32Info.SymbolTable: string;
+var
+  H: TSymHeader;
+  Procs: array of TSymProc;
+  Lines: array of TSymLine;
+  FileOfs: array of Cardinal;
+  SrcFile: TIntegerArray;          // a source file's index in the table, -1 not yet
+  Strs, Name: string;
+  I, NP, NL, F, StrLen: Integer;
+
+  { S's offset in the strings (StrLen of Strs used), added }
+  function AddStr(const S: string): Cardinal;
+  begin
+    Result := StrLen;
+    if StrLen + Length(S) + 1 > Length(Strs) then SetLength(Strs, 2 * (StrLen + Length(S) + 1));
+    if S <> '' then Move(S[1], Strs[StrLen + 1], Length(S));
+    Inc(StrLen, Length(S));
+    Strs[StrLen + 1] := #0;
+    Inc(StrLen);
+  end;
+
+begin
+  Result := '';
+  if FProcCount = 0 then Exit;
+  Strs := '';
+  StrLen := 0;
+  { the procedures by address, one for each address }
+  SetLength(Procs, FProcCount);
+  NP := 0;
+  for I := 0 to FProcCount - 1 do
+  begin
+    if (NP > 0) and (Procs[NP - 1].RVA = FProcs[I].Start) then Continue;
+    Name := ProcName(I);
+    if Name = '' then Continue;
+    Procs[NP].RVA := FProcs[I].Start;
+    Procs[NP].Name := AddStr(Name);
+    Inc(NP);
+  end;
+  { the lines by address, the files named once }
+  SetLength(SrcFile, Length(FSrcFiles));
+  for I := 0 to High(SrcFile) do SrcFile[I] := -1;
+  SetLength(Lines, FLineCount);
+  NL := 0;
+  for I := 0 to FLineCount - 1 do
+  begin
+    F := FLines[I].Src;
+    if (F < 0) or (F > High(SrcFile)) or (FLines[I].Line <= 0) or (FLines[I].Line > SymMaxLine) then Continue;
+    if SrcFile[F] < 0 then
+    begin
+      if Length(FileOfs) >= SymMaxFiles then Continue;
+      SrcFile[F] := Length(FileOfs);
+      SetLength(FileOfs, Length(FileOfs) + 1);
+      FileOfs[High(FileOfs)] := AddStr(ExtractFileName(FSrcFiles[F].Name));
+    end;
+    Lines[NL].RVA := FLines[I].Addr;
+    Lines[NL].LineFile := Cardinal(FLines[I].Line) or (Cardinal(SrcFile[F]) shl SymLineBits);
+    Inc(NL);
+  end;
+  FillChar(H, SizeOf(H), 0);
+  H.Magic := SymMagic;
+  H.Version := SymVersion;
+  H.ProcCount := NP;
+  H.ProcOfs := SizeOf(H);
+  H.LineCount := NL;
+  H.LineOfs := H.ProcOfs + Cardinal(NP) * SizeOf(TSymProc);
+  H.FileCount := Length(FileOfs);
+  H.FileOfs := H.LineOfs + Cardinal(NL) * SizeOf(TSymLine);
+  H.StrOfs := H.FileOfs + H.FileCount * 4;
+  H.StrSize := StrLen;
+  SetLength(Result, H.StrOfs + H.StrSize);
+  Move(H, Result[1], SizeOf(H));
+  if NP > 0 then Move(Procs[0], Result[H.ProcOfs + 1], NP * SizeOf(TSymProc));
+  if NL > 0 then Move(Lines[0], Result[H.LineOfs + 1], NL * SizeOf(TSymLine));
+  if H.FileCount > 0 then Move(FileOfs[0], Result[H.FileOfs + 1], H.FileCount * 4);
+  if H.StrSize > 0 then Move(Strs[1], Result[H.StrOfs + 1], H.StrSize);
 end;
 
 function TTD32Info.DecodeDataSym(Ofs: Integer; out Sym: TTDSymbol): Boolean;

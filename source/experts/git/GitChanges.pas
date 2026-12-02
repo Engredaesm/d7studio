@@ -355,6 +355,7 @@ begin
   KitUseIdeFont(Self);
   KitBitmapIcons(Actions, [MainBar], [ChangesMenu], GitIconsResource, IconCells, Icons, IconsDisabled);
   KitFlatToolBar(MainBar);
+  KitFrameBar(TopBar, MainBar);
   KitFlatFrame(MessagePanel);
   KitFlatFrame(ChangesList);
   KitFlatFrame(EmptyPanel);

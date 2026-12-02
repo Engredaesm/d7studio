@@ -24,7 +24,6 @@ inherited FileExplorerView: TFileExplorerView
     Caption = 'File Explorer'
     EdgeBorders = []
     Flat = True
-    List = True
     ParentShowHint = False
     ShowHint = True
     TabOrder = 0

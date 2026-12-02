@@ -168,6 +168,9 @@ type
     { Project | Options | Compiler | Debugging: the debugger sets System.ReportMemoryLeaksOnShutdown in
       every module of the program, and FastMM4's leak report goes to the Memory Leaks view; on by default }
     function ReportMemoryLeaks: Boolean;
+    { Project | Options | Linker: exception reports - the compile links their units into the program
+      (TSdScratchBuild.LinkExceptionReports); off by default; a Win32 program only }
+    function ExceptionReports: Boolean;
     { Project | Options | Application: Target Windows is Windows XP or later - the modern header
       gets version 5.1 instead of 6.0; a Win32 program only }
     function WindowsXP: Boolean;
@@ -244,6 +247,7 @@ type
     FFinishExe: string;            // FinishNextRun: the program ('' none) ...
     FFinishMajor, FFinishMinor: Word;   // ... its header's version (0: the header stays)
     FFinishMoveDebug: Boolean;     // ... Run's debug information moved out
+    FFinishMap: string;            // ... the detailed map whose symbol table it gets ('' none)
     function GetMessage(Index: Integer): TCompilerMessage;
     procedure ParseLine(const Line, WorkDir, SearchPath: string);
     procedure Progress(const Segment: string);
@@ -252,9 +256,9 @@ type
     destructor Destroy; override;
     { without -Q in Args dcc32 reports its position continuously (OnProgress) }
     function Run(const Dcc32, Args, WorkDir, SearchPath: string): Boolean;
-    { the next Run only: when it succeeds, FinishProgram(Exe, Major, Minor, MoveDebug) before it returns -
-      part of the compile, so the progress dialog stays until the program is finished }
-    procedure FinishNextRun(const Exe: string; Major, Minor: Word; MoveDebug: Boolean);
+    { the next Run only: when it succeeds, FinishProgram(Exe, Major, Minor, MoveDebug, SymbolMap) before it
+      returns - part of the compile, so the progress dialog stays until the program is finished }
+    procedure FinishNextRun(const Exe: string; Major, Minor: Word; MoveDebug: Boolean; const SymbolMap: string);
     { what D7 Studio found about the sources it gives dcc32: Lines (as dcc32 writes its
       messages, with full file names) are the first messages of the next Run }
     procedure Note(Lines: TStrings);
@@ -296,6 +300,14 @@ type
     { another file the compile reads as the IDE holds it: the project's .res with the unsaved
       resource pages (beside the project source, where dcc32 looks for its $R *.res first) }
     procedure AddFile(const RealName, Bytes: string);
+    { a unit of D7 Studio's that the program does not name - the test host's runner, exception
+      reports -: Text, as the file UnitName.pas of the folder Dir, into the scratch build and into
+      the uses clause of the project source Src (as the compiler reads it), on its lines: the program's
+      line numbers stay the file's (the map, the symbol table, the debugger) }
+    procedure LinkUnit(var Src: string; const Dir, UnitName, Text: string);
+    { exception reports (TSdProject.ExceptionReports): SdDiag and D7StudioExceptions linked into the
+      program from D7 Studio's resources, the VCL's handler taken when the program uses Forms }
+    procedure LinkExceptionReports(Project: TSdProject; var Src: string);
     { writes the project source and the .cfg; the result is the project file to compile }
     function Prepare(Project: TSdProject; const ProjectSource: string): string;
     { S (a file name or a message) with the real names in place of the scratch ones }
@@ -365,6 +377,8 @@ function IsProjectAddable(const FileName: string): Boolean;
 function IsAbsolutePath(const Path: string): Boolean;     // "C:..." or "\..."
 { a project source that is a library's: its first word, comments skipped, is "library" }
 function SourceIsLibrary(const Source: string): Boolean;
+{ the bytes of an RCDATA resource of D7 Studio's: a unit it links into the programs it compiles }
+function RcDataText(const Name: string): string;
 { the project source links the project's resource file ($R *.res) }
 function LinksProjectRes(const Source: string): Boolean;
 { Compiles the resource scripts of P (TSdProject.ResScripts) with Brcc32, Delphi 7's resource
@@ -447,9 +461,11 @@ function DebugInfoFile(const ExeName: string): string;
 { the same in ExeName's bytes B (the block written, B cut short; the file stays as it is) }
 function CutDebugInfo(const ExeName: string; var B: string): Boolean;
 { what is done to a program the linker wrote, in one pass over the file (read once, only its header
-  and its end written back): its header modernized (ModernizeHeader with Major.Minor; Major 0: not)
-  and Run's debug information moved out (MoveDebug) }
-function FinishProgram(const ExeName: string; Major, Minor: Word; MoveDebug: Boolean): Boolean;
+  and what changed at its end written back): its header modernized (ModernizeHeader with Major.Minor;
+  Major 0: not), the symbol table of the detailed map SymbolMap added as a section ('' none: exception
+  reports, SdDiag.ModuleSymbol), and Run's debug information moved out (MoveDebug) }
+function FinishProgram(const ExeName: string; Major, Minor: Word; MoveDebug: Boolean;
+  const SymbolMap: string): Boolean;
 { Project Options | Application | Icon: the icon group MAINICON of a project's .res, replaced
   by the images of an .ico stream (other resources stay) / written to Ico as an .ico file }
 function SetProjectIcon(const ResFile: string; Ico: TStream): Boolean;
@@ -499,6 +515,7 @@ const
   WindowsXPKey = 'WindowsXP';
   ModernHeaderKey = 'ModernHeader';
   ReportLeaksKey = 'ReportMemoryLeaks';
+  ExceptReportsKey = 'ExceptionReports';
   DpiKey = 'DpiAwareness';
   PlatformKey = 'Platform';
   { the beginning of the names of the .dof's sections of the build configurations (SdBuildConfigs):
@@ -581,7 +598,7 @@ implementation
 
 uses
   Registry, StrUtils, SdFormSrc, SdFileNames, SdDelphiDir, SdSettings, SdEnvOptions,
-  SdDebuggerOptions, SdPasLex, SdPEHeader, SdResImage;
+  SdDebuggerOptions, SdPasLex, SdPEHeader, SdResImage, SdDbgTD32, SdDiag;
 
 const
   CRLF = #13#10;
@@ -1456,10 +1473,6 @@ end;
 
 { ---------------------------------------------------------------- Run's debug information }
 
-const
-  TD32Sig09 = $39304246;               // 'FB09'
-  TD32Sig0A = $41304246;               // 'FB0A'
-
 function DebugInfoDir: string;
 begin
   Result := SettingsDir + 'Debug\';
@@ -1511,43 +1524,30 @@ end;
 function CutDebugInfo(const ExeName: string; var B: string): Boolean;
 var
   Stem, Block: string;
-  PE, Opt, Sec, N, Last, Raw, Size, Base: Integer;
+  PE, Opt, N, Last, Raw, Size, Base: Integer;
   Init: Cardinal;
   SR: TSearchRec;
 
   function D(Ofs: Integer): Cardinal;
   begin
-    Move(B[Ofs + 1], Result, 4);
-  end;
-
-  function W(Ofs: Integer): Word;
-  begin
-    Move(B[Ofs + 1], Result, 2);
+    Result := PEDWord(B, Ofs);
   end;
 
   procedure SetD(Ofs: Integer; V: Cardinal);
   begin
-    Move(V, B[Ofs + 1], 4);
+    SetPEDWord(B, Ofs, V);
   end;
 
 begin
   Result := False;
   try
+    Last := TD32Section(B, Base);
+    if Last = 0 then Exit;
     Size := Length(B);
-    if Size < 1024 then Exit;
-    if (D(Size - 8) <> TD32Sig09) and (D(Size - 8) <> TD32Sig0A) then Exit;
-    Base := Size - Integer(D(Size - 4));
-    if (Base <= 0) or (Base >= Size - 8) or ((D(Base) <> TD32Sig09) and (D(Base) <> TD32Sig0A)) then Exit;
     PE := PEOffset(B);
-    if PE = 0 then Exit;
-    N := W(PE + 6);
+    N := PEWord(B, PE + 6);
     Opt := PE + 24;
-    if (N < 2) or (W(Opt) <> $10B) then Exit;           // a 32-bit program with more than .debug
-    Sec := Opt + W(PE + 20);
-    Last := Sec + 40 * (N - 1);
     Raw := Integer(D(Last + 20));
-    { the block lies in the last section, which runs to the end of the file }
-    if (Raw <= 0) or (Raw > Base) or (Raw + Integer(D(Last + 16)) <> Size) then Exit;
     ForceDirectories(DebugInfoDir);
     { only the newest build's block is kept for a program }
     Stem := DebugInfoStem(ExeName) + '-';
@@ -1570,8 +1570,7 @@ begin
     SetD(Opt + 96 + 6 * 8, 0);
     SetD(Opt + 96 + 6 * 8 + 4, 0);
     FillChar(B[Last + 1], 40, 0);
-    B[PE + 6 + 1] := Chr((N - 1) and $FF);
-    B[PE + 6 + 2] := Chr((N - 1) shr 8);
+    SetPEWord(B, PE + 6, N - 1);
     B := Copy(B, 1, Raw);
     { a header that carries a checksum (ModernizeProgramHeader) keeps a right one }
     if D(Opt + 64) <> 0 then SetPEChecksum(B, PE);
@@ -1583,26 +1582,49 @@ begin
   end;
 end;
 
-function FinishProgram(const ExeName: string; Major, Minor: Word; MoveDebug: Boolean): Boolean;
+{ the symbol table of a detailed map file (SdDiag.TSymHeader), '' when there is none }
+function MapSymbolTable(const MapName, ExeName: string): string;
+var
+  Info: TTD32Info;
+begin
+  Result := '';
+  if not FileExists(MapName) then Exit;
+  Info := TTD32Info.Create;
+  try
+    if Info.LoadFromMap(MapName, ExeName) then Result := Info.SymbolTable;
+  finally
+    Info.Free;
+  end;
+end;
+
+function FinishProgram(const ExeName: string; Major, Minor: Word; MoveDebug: Boolean;
+  const SymbolMap: string): Boolean;
 var
   H: THandle;
-  B: string;
-  PE: Integer;
+  B, Symbols: string;
+  PE, Changed: Integer;
+  Header: Boolean;
 begin
   Result := False;
   try
+    { read before the program is opened for writing: the map reader reads its section table }
+    if SymbolMap <> '' then Symbols := MapSymbolTable(SymbolMap, ExeName) else Symbols := '';
     B := ReadProgram(ExeName, H);
     try
       PE := PEOffset(B);
       if PE = 0 then Exit;
-      if (Major <> 0) and ModernizeHeader(B, Major, Minor) then
+      Changed := MaxInt;
+      Header := (Major <> 0) and ModernizeHeader(B, Major, Minor);
+      if (Symbols <> '') and AddProgramSection(B, SymSectionName, Symbols, Changed) then Result := True;
+      { a modern header's checksum, or one the linker wrote, right for the bytes as they are }
+      if Header or (Result and (PEDWord(B, PE + 24 + 64) <> 0)) then
       begin
         SetPEChecksum(B, PE);
         Result := True;
       end;
       { the checksum made right again for the bytes that stay }
       if MoveDebug and CutDebugInfo(ExeName, B) then Result := True;
-      if Result then WriteProgramBack(H, B);
+      if Result then WriteProgramBack(H, B, Changed);
     finally
       CloseHandle(H);
     end;
@@ -1613,7 +1635,7 @@ end;
 
 function MoveDebugInfo(const ExeName: string): Boolean;
 begin
-  Result := FinishProgram(ExeName, 0, 0, True);
+  Result := FinishProgram(ExeName, 0, 0, True, '');
 end;
 function EnsureProjectRes(const ProjectFile, Source: string; Themes: Boolean; Dpi: TSdDpiAwareness;
   Utf8: Boolean; Level: TSdExecutionLevel; var Note: string): Boolean;
@@ -2363,6 +2385,19 @@ begin
   Result := (Length(Path) > 1) and ((Path[2] = ':') or (Path[1] = '\'));
 end;
 
+function RcDataText(const Name: string): string;
+var
+  R: TResourceStream;
+begin
+  R := TResourceStream.Create(HInstance, Name, RT_RCDATA);
+  try
+    SetLength(Result, R.Size);
+    if R.Size > 0 then R.ReadBuffer(Result[1], R.Size);
+  finally
+    R.Free;
+  end;
+end;
+
 function SourceIsLibrary(const Source: string): Boolean;
 var
   Lex: TPasLexer;
@@ -2507,6 +2542,12 @@ end;
 function TSdProject.ReportMemoryLeaks: Boolean;
 begin
   Result := OptInt(ThemeSection, ReportLeaksKey, 1) <> 0;
+end;
+
+function TSdProject.ExceptionReports: Boolean;
+begin
+  Result := (OptInt(ThemeSection, ExceptReportsKey, 0) <> 0) and (Platform = spWin32) and
+    not IsLibrary and not IsPackage;
 end;
 
 function TSdProject.WindowsXP: Boolean;
@@ -2834,7 +2875,9 @@ begin
     L.Add('-M');
     L.Add(Format('-$M%d,%d', [OptInt('Linker', 'MinStackSize', 16384), OptInt('Linker', 'MaxStackSize', 1048576)]));
     L.Add('-K$' + IntToHex(OptInt('Linker', 'ImageBase', $400000), 8));
-    case OptInt('Linker', 'MapFile', 0) of
+    { exception reports: the program's symbol table is made from a detailed map }
+    if ExceptionReports then L.Add('-GD')
+    else case OptInt('Linker', 'MapFile', 0) of
       1: L.Add('-GS');
       2: L.Add('-GP');
       3: L.Add('-GD');
@@ -3230,12 +3273,14 @@ begin
   end;
 end;
 
-procedure TSdCompiler.FinishNextRun(const Exe: string; Major, Minor: Word; MoveDebug: Boolean);
+procedure TSdCompiler.FinishNextRun(const Exe: string; Major, Minor: Word; MoveDebug: Boolean;
+  const SymbolMap: string);
 begin
   FFinishExe := Exe;
   FFinishMajor := Major;
   FFinishMinor := Minor;
   FFinishMoveDebug := MoveDebug;
+  FFinishMap := SymbolMap;
 end;
 
 function TSdCompiler.Run(const Dcc32, Args, WorkDir, SearchPath: string): Boolean;
@@ -3344,8 +3389,8 @@ begin
   P := Pos(' lines, ', FSummary);
   if P > 1 then FTotalLines := StrToIntDef(Trim(Copy(FSummary, 1, P - 1)), FTotalLines);
   Result := (FExitCode = 0) and (FErrors = 0) and not FCancelled;
-  if Result and (Exe <> '') and ((FFinishMajor <> 0) or FFinishMoveDebug) then
-    FinishProgram(Exe, FFinishMajor, FFinishMinor, FFinishMoveDebug);
+  if Result and (Exe <> '') and ((FFinishMajor <> 0) or FFinishMoveDebug or (FFinishMap <> '')) then
+    FinishProgram(Exe, FFinishMajor, FFinishMinor, FFinishMoveDebug, FFinishMap);
 end;
 
 { ---------------------------------------------------------------- resource scripts }
@@ -3820,6 +3865,41 @@ end;
 procedure TSdScratchBuild.AddFile(const RealName, Bytes: string);
 begin
   Put(NewName(RealName), RealName, Bytes);
+end;
+
+procedure TSdScratchBuild.LinkUnit(var Src: string; const Dir, UnitName, Text: string);
+var
+  Path: string;
+  Lost: Boolean;
+begin
+  Path := AddUnit(Dir + UnitName + '.pas', Text, '');
+  if not FUtf8Compiler then Path := IdeToSystem(Path, Lost);
+  DprAddUnit(Src, UnitName, Path, '', True);
+end;
+
+procedure TSdScratchBuild.LinkExceptionReports(Project: TSdProject; var Src: string);
+const
+  { the units in their order, each with its resource of D7Studio.exe (D7StudioRes.rc) }
+  Units: array[0..1] of array[0..1] of string = (('SdDiag', 'D7SDIAG'), ('D7StudioExceptions', 'D7SEXCEPTIONS'));
+  Heading = 'unit D7StudioExceptions;';
+var
+  I: Integer;
+  Text: string;
+  Used: TStringList;
+begin
+  Used := TStringList.Create;
+  try
+    DprGetUnits(Src, Used, nil, nil);
+    for I := Low(Units) to High(Units) do
+    begin
+      Text := RcDataText(Units[I][1]);
+      if (Units[I][0] = 'D7StudioExceptions') and (Used.IndexOf('Forms') >= 0) then
+        Text := StringReplace(Text, Heading, Heading + ' {$DEFINE D7S_VCL}', []);
+      LinkUnit(Src, Project.Dir, Units[I][0], Text);
+    end;
+  finally
+    Used.Free;
+  end;
 end;
 
 function TSdScratchBuild.Prepare(Project: TSdProject; const ProjectSource: string): string;

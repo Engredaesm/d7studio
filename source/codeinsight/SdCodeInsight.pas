@@ -460,7 +460,7 @@ var
 implementation
 
 uses
-  SdFormSrc;
+  SdFormSrc, SdHash;
 
 procedure NoteExc;
 begin
@@ -1178,67 +1178,63 @@ type
     Sym: TSymbol;
   end;
 
+  { MakeScanIndex's entries, in the order of their places, then of the table: QuickSort }
+  TScanSorter = class
+  public
+    E: array of TScanEntry;
+    function Compare(I, J: Integer): Integer;
+    procedure Swap(I, J: Integer);
+  end;
+
+function TScanSorter.Compare(I, J: Integer): Integer;
+begin
+  Result := E[I].Start - E[J].Start;
+  if Result = 0 then Result := E[I].Index - E[J].Index;
+end;
+
+procedure TScanSorter.Swap(I, J: Integer);
+var
+  T: TScanEntry;
+begin
+  T := E[I];
+  E[I] := E[J];
+  E[J] := T;
+end;
+
 { the declarations of a part of U by their places (TUnitInfo.ScanSyms): its symbols but enum
   values, by where they begin - a routine at its heading -, those of one place in the table's
   order }
 procedure MakeScanIndex(U: TUnitInfo; Impl: Boolean);
 var
   Tab: TSymTable;
-  E: array of TScanEntry;
+  X: TScanSorter;
   I, N: Integer;
   S: TSymbol;
-
-  function Before(const A, B: TScanEntry): Boolean;
-  begin
-    Result := (A.Start < B.Start) or ((A.Start = B.Start) and (A.Index < B.Index));
-  end;
-
-  procedure Sort(L, R: Integer);
-  var
-    I, J: Integer;
-    P, T: TScanEntry;
-  begin
-    repeat
-      I := L;
-      J := R;
-      P := E[(L + R) shr 1];
-      repeat
-        while Before(E[I], P) do Inc(I);
-        while Before(P, E[J]) do Dec(J);
-        if I <= J then
-        begin
-          T := E[I];
-          E[I] := E[J];
-          E[J] := T;
-          Inc(I);
-          Dec(J);
-        end;
-      until I > J;
-      if L < J then Sort(L, J);
-      L := I;
-    until I >= R;
-  end;
-
 begin
   if Impl then Tab := U.ImplSyms else Tab := U.IntfSyms;
-  SetLength(E, Tab.Count);
-  N := 0;
-  for I := 0 to Tab.Count - 1 do
-  begin
-    S := Tab[I];
-    if S.Kind = skEnumValue then Continue;
-    if S is TRoutineSym then E[N].Start := TRoutineSym(S).HeadStart else E[N].Start := S.DeclStart;
-    E[N].Index := I;
-    E[N].Sym := S;
-    Inc(N);
-  end;
-  if N > 1 then Sort(0, N - 1);
-  SetLength(U.ScanSyms[Impl], N);
-  SetLength(U.ScanStarts[Impl], N);
-  for I := 0 to N - 1 do
-  begin
-    U.ScanSyms[Impl][I] := E[I].Sym;
-    U.ScanStarts[Impl][I] := E[I].Start;
+  X := TScanSorter.Create;
+  try
+    SetLength(X.E, Tab.Count);
+    N := 0;
+    for I := 0 to Tab.Count - 1 do
+    begin
+      S := Tab[I];
+      if S.Kind = skEnumValue then Continue;
+      if S is TRoutineSym then X.E[N].Start := TRoutineSym(S).HeadStart else X.E[N].Start := S.DeclStart;
+      X.E[N].Index := I;
+      X.E[N].Sym := S;
+      Inc(N);
+    end;
+    QuickSort(0, N - 1, X.Compare, X.Swap);
+    SetLength(U.ScanSyms[Impl], N);
+    SetLength(U.ScanStarts[Impl], N);
+    for I := 0 to N - 1 do
+    begin
+      U.ScanSyms[Impl][I] := X.E[I].Sym;
+      U.ScanStarts[Impl][I] := X.E[I].Start;
+    end;
+  finally
+    X.Free;
   end;
   U.ScanMade[Impl] := True;
 end;

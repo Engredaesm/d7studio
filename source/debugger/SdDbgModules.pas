@@ -15,7 +15,7 @@ unit SdDbgModules;
 
   TDbgProcessView does all of it through two reads a descendant gives: ReadMemRaw (the process's
   memory as it is) and ReadCode (its code as the program has it - the debugger hides its breakpoints
-  there). The debugger (TDebugger), the profiler (TSdSampler) and the crash log - D7 Studio's own
+  there). The walk is SdDiag's (TStackWalker), with the routines of the modules' debug information. The debugger (TDebugger), the profiler (TSdSampler) and the crash log - D7 Studio's own
   process - are such views; the modules are added and removed by them (AddModule, RemoveModule).
 
   The module list is guarded by Lock / Unlock: one thread may add and free modules while another
@@ -24,7 +24,7 @@ unit SdDbgModules;
 interface
 
 uses
-  Windows, SysUtils, Classes, SdDbgTD32, SdDbgDisasm;
+  Windows, SysUtils, Classes, SdDbgTD32, SdDbgDisasm, SdDiag;
 
 type
   { a place in the program: a routine, its module, its source line }
@@ -48,15 +48,9 @@ type
     Exported: Boolean;
   end;
 
-  { a frame of a walked stack: its code address, its frame pointer, its stack pointer, where its
-    return address lies (0: the last frame) }
-  TFrameEx = record
-    Addr: Cardinal;
-    EBP: Cardinal;
-    ESP: Cardinal;
-    RetLoc: Cardinal;
-  end;
-  TFrameExArray = array of TFrameEx;
+  { a frame of a walked stack (SdDiag's walk) }
+  TFrameEx = SdDiag.TFrameEx;
+  TFrameExArray = SdDiag.TFrameExArray;
 
   TDbgModule = class
   public
@@ -80,14 +74,16 @@ type
     destructor Destroy; override;
   end;
 
-  TDbgProcessView = class
+  TDbgProcessView = class(TStackWalker)
   private
     FLock: TRTLCriticalSection;
   protected
     FModules: TList;                 // TDbgModule
     FSrcDirs: TStringList;           // the folders ResolveSource searches
-    { Size bytes of the process at Addr as they are: False when not all of them can be read }
-    function ReadMemRaw(Addr: Cardinal; var Buf; Size: Integer): Boolean; virtual; abstract;
+    { the routine by the module's debug information }
+    function ProcAt(Addr: Cardinal; out Start: Cardinal): Boolean; override;
+    { by the disassembler }
+    function IsRetInstr(Addr: Cardinal): Boolean; override;
     { the source file of the name Name found some other way than the folders ('' none): the
       debugger's breakpoints name such files }
     function SourceByName(const Name: string): string; virtual;
@@ -108,8 +104,7 @@ type
     destructor Destroy; override;
     procedure Lock;
     procedure Unlock;
-    { Size bytes of code at Addr as the program has them (the debugger's breakpoints hidden) }
-    function ReadCode(Addr: Cardinal; var Buf; Size: Integer): Boolean; virtual;
+
     { modules }
     function AddModule(Base: Cardinal; const Path: string; Info: TTD32Info; OwnsInfo: Boolean): TDbgModule;
     function ModuleByAddr(Addr: Cardinal): TDbgModule;
@@ -132,10 +127,7 @@ type
     { ExportAt as one name: 'Unit.Routine' or 'module.Name', '+$ofs' after it when Addr is past the start }
     function ExportNameAt(M: TDbgModule; Addr: Cardinal): string;
     { symbols }
-    function IsCodeAddr(Addr: Cardinal): Boolean; virtual;
-    function IsReturnAddr(Addr: Cardinal; out CallTarget: Cardinal): Boolean;
-    function ThunkTarget(Addr: Cardinal): Cardinal;
-    function FindProcStart(Addr: Cardinal; out ProcStart: Cardinal; out Framed: Boolean): Boolean;
+    function IsCodeAddr(Addr: Cardinal): Boolean; override;
     function FindLineAbs(Addr: Cardinal; out M: TDbgModule; out L: TTDLine): Boolean;
     function HasLineAbs(Addr: Cardinal): Boolean;
     function ResolveSource(M: TDbgModule; Src: Integer): string;
@@ -143,10 +135,7 @@ type
     function PlaceOf(Addr: Cardinal; out P: TDbgPlace): Boolean;
     { PlaceOf as a frame: an exported name with '+$ofs' when Addr is past its start }
     function LocationOf(Addr: Cardinal; out Frame: TDbgFrame): Boolean;
-    { the frames of a thread's stack from EIP, EBP, ESP, at most Max: through the frame pointers, the
-      prologues and the stack's return addresses checked against their calls. TLB: the thread's
-      information block (its stack's top), 0 unknown }
-    function WalkFrames(TLB, EIP, EBP, ESP: Cardinal; Max: Integer): TFrameExArray;
+
     property SourceFolders: TStringList read FSrcDirs;
   end;
 
@@ -209,10 +198,6 @@ begin
   LeaveCriticalSection(FLock);
 end;
 
-function TDbgProcessView.ReadCode(Addr: Cardinal; var Buf; Size: Integer): Boolean;
-begin
-  Result := ReadMemRaw(Addr, Buf, Size);
-end;
 
 function TDbgProcessView.SourceByName(const Name: string): string;
 begin
@@ -629,63 +614,28 @@ begin
     end;
 end;
 
-function TDbgProcessView.IsReturnAddr(Addr: Cardinal; out CallTarget: Cardinal): Boolean;
-var
-  B: TCallBytes;
-  Tgt, Slot: Cardinal;
-begin
-  Result := False;
-  CallTarget := 0;
-  if (Addr < $10008) or not IsCodeAddr(Addr) then Exit;
-  if not ReadCode(Addr - 8, B, 8) then Exit;
-  // call rel32 into code
-  if RelCallBefore(B, Addr, Tgt) and IsCodeAddr(Tgt) then
-  begin
-    CallTarget := Tgt;
-    Result := True;
-    Exit;
-  end;
-  // call r/m32; through an import slot the target can be read
-  Result := IndirectCallBefore(B, Slot);
-  if Result and (Slot <> 0) then
-    if ReadMemRaw(Slot, Tgt, 4) and IsCodeAddr(Tgt) then CallTarget := Tgt;
-end;
-
-function TDbgProcessView.ThunkTarget(Addr: Cardinal): Cardinal;
-var
-  B: array[0..5] of Byte;
-  P: Cardinal;
-begin
-  Result := 0;
-  if not ReadCode(Addr, B, 6) then Exit;
-  if (B[0] = $FF) and (B[1] = $25) then
-  begin
-    P := PCardinal(@B[2])^;
-    if not ReadMemRaw(P, Result, 4) then Result := 0;
-  end
-  else if B[0] = $E9 then
-    Result := Addr + 5 + Cardinal(PInteger(@B[1])^)
-  else if B[0] = $EB then
-    Result := Addr + 2 + Cardinal(Integer(ShortInt(B[1])));
-end;
-
-function TDbgProcessView.FindProcStart(Addr: Cardinal; out ProcStart: Cardinal; out Framed: Boolean): Boolean;
+function TDbgProcessView.ProcAt(Addr: Cardinal; out Start: Cardinal): Boolean;
 var
   M: TDbgModule;
   PI: Integer;
-  B: array[0..2] of Byte;
 begin
   Result := False;
-  ProcStart := 0;
-  Framed := False;
+  Start := 0;
   M := ModuleByAddr(Addr);
   if (M = nil) or (M.Info = nil) then Exit;
   PI := M.Info.ProcByAddr(Addr - M.Base);
   if PI < 0 then Exit;
-  ProcStart := M.Base + M.Info.Procs[PI]^.Start;
+  Start := M.Base + M.Info.Procs[PI]^.Start;
   Result := True;
-  if ReadCode(ProcStart, B, 3) then
-    Framed := (B[0] = $55) and (B[1] = $8B) and (B[2] = $EC);
+end;
+
+function TDbgProcessView.IsRetInstr(Addr: Cardinal): Boolean;
+var
+  Info: TInstrInfo;
+  Code: array[0..15] of Byte;
+begin
+  Result := ReadCode(Addr, Code, SizeOf(Code)) and DecodeInstr(@Code, SizeOf(Code), Addr, Info) and
+    (Info.Kind = ikRet);
 end;
 
 function TDbgProcessView.FindLineAbs(Addr: Cardinal; out M: TDbgModule; out L: TTDLine): Boolean;
@@ -835,201 +785,6 @@ begin
   Frame.ModuleName := P.ModuleName;
   Frame.FileName := P.FileName;
   Frame.Line := P.Line;
-end;
-
-{ stack walking }
-
-function TDbgProcessView.WalkFrames(TLB, EIP, EBP, ESP: Cardinal; Max: Integer): TFrameExArray;
-var
-  N: Integer;
-  StackTop, RetLoc, Ret, CallerEBP, ProcStart, Tgt, Best, A, V, LookAddr: Cardinal;
-  HaveProc, Framed, Found, EbpOK, EbpExact, BestExact: Boolean;
-  Info: TInstrInfo;
-  Code: array[0..15] of Byte;
-  Chunk: array[0..1023] of Cardinal;
-  ChunkBase: Cardinal;
-  ChunkValid: Boolean;
-  ScanEnd: Cardinal;
-  ExtraAfterBest: Integer;
-  Res: TFrameExArray;
-
-  function StackWord(Addr: Cardinal; out W: Cardinal): Boolean;
-  begin
-    if not ChunkValid or (Addr < ChunkBase) or (Addr + 4 > ChunkBase + SizeOf(Chunk)) then
-    begin
-      ChunkBase := Addr;
-      ChunkValid := ReadMemRaw(ChunkBase, Chunk, SizeOf(Chunk));
-      if not ChunkValid then
-      begin
-        Result := ReadMemRaw(Addr, W, 4);
-        Exit;
-      end;
-    end;
-    W := Chunk[(Addr - ChunkBase) shr 2];
-    Result := True;
-  end;
-
-  function TargetMatches(Target: Cardinal): Boolean;
-  begin
-    Result := (Target = ProcStart) or (ThunkTarget(Target) = ProcStart);
-  end;
-
-  { no symbols for the code at Addr: a call is taken to be the one that entered it when its
-    target (followed through jump thunks) lies shortly before Addr }
-  function CalleeNear(Target, Addr: Cardinal): Boolean;
-  var
-    Hop: Integer;
-    Next: Cardinal;
-  begin
-    for Hop := 1 to 3 do
-    begin
-      Next := ThunkTarget(Target);
-      if (Next = 0) or not IsCodeAddr(Next) then Break;
-      Target := Next;
-    end;
-    Result := (Target <= Addr) and (Addr - Target < $4000);
-  end;
-
-begin
-  Res := nil;
-  N := 0;
-  StackTop := 0;
-  if TLB <> 0 then ReadMemRaw(TLB + 4, StackTop, 4);
-  if (StackTop <= ESP) or (StackTop - ESP > $4000000) then StackTop := ESP + $100000;
-  ChunkValid := False;
-  ChunkBase := 0;
-  while N < Max do
-  begin
-    SetLength(Res, N + 1);
-    Res[N].Addr := EIP;
-    Res[N].EBP := EBP;
-    Res[N].ESP := ESP;
-    Res[N].RetLoc := 0;
-    if (ESP >= StackTop) or (EIP < $10000) then Break;
-    if N = 0 then LookAddr := EIP else LookAddr := EIP - 1;
-    HaveProc := FindProcStart(LookAddr, ProcStart, Framed);
-    Found := False;
-    RetLoc := 0;
-    CallerEBP := EBP;
-    if N = 0 then
-    begin
-      // exact instruction pointer: prologue / return instruction special cases
-      if HaveProc and Framed then
-      begin
-        if EIP = ProcStart then
-        begin
-          RetLoc := ESP;
-          CallerEBP := EBP;
-          Found := True;
-        end
-        else if EIP = ProcStart + 1 then
-        begin
-          RetLoc := ESP + 4;
-          if not ReadMemRaw(ESP, CallerEBP, 4) then CallerEBP := EBP;
-          Found := True;
-        end;
-      end;
-      if not Found and ReadCode(EIP, Code, SizeOf(Code)) and DecodeInstr(@Code, SizeOf(Code), EIP, Info) and
-        (Info.Kind = ikRet) then
-      begin
-        RetLoc := ESP;
-        CallerEBP := EBP;
-        Found := True;
-      end;
-      if Found and not (ReadMemRaw(RetLoc, Ret, 4) and IsReturnAddr(Ret, Tgt)) then Found := False;
-    end;
-    // candidate through the EBP chain
-    EbpOK := False;
-    EbpExact := False;
-    if not Found and (EBP >= ESP) and (EBP + 8 <= StackTop) and ((EBP and 3) = 0) and
-      ReadMemRaw(EBP + 4, Ret, 4) and IsReturnAddr(Ret, Tgt) then
-    begin
-      EbpOK := True;
-      EbpExact := not HaveProc or (Tgt = 0) or TargetMatches(Tgt);
-    end;
-    if not Found and EbpOK and EbpExact and HaveProc and Framed then
-    begin
-      RetLoc := EBP + 4;
-      if not ReadMemRaw(EBP, CallerEBP, 4) then CallerEBP := 0;
-      Found := True;
-    end;
-    if not Found then
-    begin
-      // scan the stack for a plausible return address
-      Best := 0;
-      BestExact := False;
-      ExtraAfterBest := 0;
-      A := (ESP + 3) and not Cardinal(3);
-      ScanEnd := A + $8000;
-      if ScanEnd > StackTop then ScanEnd := StackTop;
-      if EbpOK and (EBP + 8 < ScanEnd) and (Framed or not HaveProc) then ScanEnd := EBP + 8;
-      while A + 4 <= ScanEnd do
-      begin
-        if not StackWord(A, V) then Break;
-        if (V >= $10000) and IsCodeAddr(V) and IsReturnAddr(V, Tgt) then
-        begin
-          if not HaveProc then
-          begin
-            // module without symbols (system DLL, runtime package)
-            if (Tgt <> 0) and CalleeNear(Tgt, LookAddr) then
-            begin
-              Best := A;
-              BestExact := True;
-              Break;
-            end;
-            if (Tgt = 0) and (Best = 0) and not EbpOK then Best := A;
-          end
-          else if (Tgt <> 0) and TargetMatches(Tgt) then
-          begin
-            Best := A;
-            BestExact := True;
-            Break;
-          end;
-          if HaveProc and (Tgt = 0) and (Best = 0) then Best := A;     // indirect call: possible
-        end;
-        if Best <> 0 then
-        begin
-          Inc(ExtraAfterBest);
-          if ExtraAfterBest > 96 then Break;
-        end;
-        Inc(A, 4);
-      end;
-      if (Best <> 0) and EbpOK and not BestExact and (Best >= EBP) then Best := 0;
-      if (Best <> 0) and EbpOK and (Best = EBP + 4) then Best := 0;    // that is the frame pointer's own slot
-      if Best <> 0 then
-      begin
-        RetLoc := Best;
-        Found := True;
-        CallerEBP := EBP;
-        if HaveProc and Framed and (RetLoc >= ESP + 4) and ((N > 0) or (EIP >= ProcStart + 3)) then
-        begin
-          // a framed routine saved the caller's EBP right below its return address, and its
-          // own frame pointer is the address of that slot
-          if ReadMemRaw(RetLoc - 4, V, 4) and (V > RetLoc) and (V < StackTop) and ((V and 3) = 0) then
-          begin
-            CallerEBP := V;
-            Res[N].EBP := RetLoc - 4;
-          end;
-        end;
-      end
-      else if EbpOK then
-      begin
-        // nothing better: trust the frame pointer
-        RetLoc := EBP + 4;
-        if not ReadMemRaw(EBP, CallerEBP, 4) then CallerEBP := 0;
-        Found := True;
-      end;
-    end;
-    if not Found or not ReadMemRaw(RetLoc, Ret, 4) then Break;
-    Res[N].RetLoc := RetLoc;
-    // frames must move up the stack (which also keeps the walk from running in circles)
-    if RetLoc + 4 <= ESP then Break;
-    ESP := RetLoc + 4;
-    EBP := CallerEBP;
-    EIP := Ret;
-    Inc(N);
-  end;
-  Result := Res;
 end;
 
 end.

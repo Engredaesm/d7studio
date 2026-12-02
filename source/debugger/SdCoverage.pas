@@ -68,6 +68,8 @@ type
     FOnEnded: TNotifyEvent;
     procedure Loop;
     procedure Instrument(Base: Cardinal; const Path: string);
+    function CompareAddr(I, J: Integer): Integer;
+    procedure SwapAddr(I, J: Integer);
     function Hit(ThreadId, Addr: Cardinal): Boolean;
     function FileIndexOf(M: TDbgModule; Src: Integer): Integer;
     procedure ThreadEnded(Sender: TObject);
@@ -95,7 +97,7 @@ type
 implementation
 
 uses
-  SdEncoding;
+  SdEncoding, SdHash;
 
 type
   TCoverThread = class(TThread)
@@ -266,6 +268,26 @@ begin
   Result := -1;
 end;
 
+{ the breakpoints' order by address and their exchange, every table along: QuickSort }
+function TSdCoverage.CompareAddr(I, J: Integer): Integer;
+begin
+  if FAddr[I] < FAddr[J] then Result := -1
+  else if FAddr[I] > FAddr[J] then Result := 1
+  else Result := 0;
+end;
+
+procedure TSdCoverage.SwapAddr(I, J: Integer);
+var
+  T: Cardinal;
+  TI: Integer;
+  TS: string;
+begin
+  T := FAddr[I]; FAddr[I] := FAddr[J]; FAddr[J] := T;
+  TI := FFile[I]; FFile[I] := FFile[J]; FFile[J] := TI;
+  TI := FLine[I]; FLine[I] := FLine[J]; FLine[J] := TI;
+  TS := FProcName[I]; FProcName[I] := FProcName[J]; FProcName[J] := TS;
+end;
+
 { the breakpoints of the program's module: at every line of the covered files, sorted by address, written in one
   piece }
 procedure TSdCoverage.Instrument(Base: Cardinal; const Path: string);
@@ -277,36 +299,6 @@ var
   L: PTDLine;
   Lo, Hi: Cardinal;
   Code: string;
-
-  procedure Sort(A, B: Integer);
-  var
-    I, J: Integer;
-    X, T: Cardinal;
-    TI: Integer;
-    TS: string;
-  begin
-    repeat
-      I := A;
-      J := B;
-      X := FAddr[(A + B) shr 1];
-      repeat
-        while FAddr[I] < X do Inc(I);
-        while FAddr[J] > X do Dec(J);
-        if I <= J then
-        begin
-          T := FAddr[I]; FAddr[I] := FAddr[J]; FAddr[J] := T;
-          TI := FFile[I]; FFile[I] := FFile[J]; FFile[J] := TI;
-          TI := FLine[I]; FLine[I] := FLine[J]; FLine[J] := TI;
-          TS := FProcName[I]; FProcName[I] := FProcName[J]; FProcName[J] := TS;
-          Inc(I);
-          Dec(J);
-        end;
-      until I > J;
-      if A < J then Sort(A, J);
-      A := I;
-    until I >= B;
-  end;
-
 begin
   Info := DebugInfoOf(Path, True);
   if Info = nil then Exit;
@@ -337,7 +329,7 @@ begin
   SetLength(FOrig, N);
   SetLength(FHit, N);
   if N = 0 then Exit;
-  if N > 1 then Sort(0, N - 1);
+  QuickSort(0, N - 1, CompareAddr, SwapAddr);
   { the code from the first breakpoint to the last: read, an int 3 at each address, written back }
   Lo := FAddr[0];
   Hi := FAddr[N - 1] + 1;

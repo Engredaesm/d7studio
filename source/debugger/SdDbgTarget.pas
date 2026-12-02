@@ -207,8 +207,23 @@ type
     function ThreadIds: TDbgIds;
   end;
 
+type
+  { a process as Windows' snapshot of the processes lists it }
+  TSnapProcess = record
+    Pid: Cardinal;
+    Name: string;          // the image's file name
+    Threads: Integer;
+  end;
+  TSnapProcesses = array of TSnapProcess;
+
 { the processes of this machine (TDbgLocalTarget.ListProcesses) }
 function LocalProcesses: TDbgProcessList;
+{ the processes of this machine as Windows' snapshot lists them (Toolhelp): none of them opened }
+function SnapProcesses: TSnapProcesses;
+{ a handle of the process Pid to query it (its image, bitness, times, memory, handles, I/O): the limited right of
+  Windows Vista and later, else (Windows XP, which does not know it) what psapi needs. Rights: what else the caller
+  needs (SYNCHRONIZE: to wait for the end). 0 when Windows refuses it }
+function OpenToQuery(Pid: Cardinal; Rights: DWORD = 0): THandle;
 
 { Size bytes at Addr of the process Process (a handle with PROCESS_VM_READ): False when not all of them can be
   read - the reading of every view of another process here }
@@ -292,12 +307,36 @@ begin
   if QueryFullProcessImageNameW(H, 0, Buf, Size) then SetString(Result, Buf, Size);
 end;
 
-{ a handle of the process Pid to ask for its image and bitness: the limited right of Windows Vista and
-  later, else (Windows XP, which does not know it) what psapi needs to read the image's name }
-function OpenToQuery(Pid: Cardinal): THandle;
+function OpenToQuery(Pid: Cardinal; Rights: DWORD = 0): THandle;
 begin
-  Result := OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, Pid);
-  if Result = 0 then Result := OpenProcess(PROCESS_QUERY_INFORMATION or PROCESS_VM_READ, False, Pid);
+  Result := OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION or Rights, False, Pid);
+  if Result = 0 then Result := OpenProcess(PROCESS_QUERY_INFORMATION or PROCESS_VM_READ or Rights, False, Pid);
+end;
+
+function SnapProcesses: TSnapProcesses;
+var
+  Snap: THandle;
+  PE: TProcessEntry32;
+  N: Integer;
+begin
+  Result := nil;
+  Snap := CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if Snap = INVALID_HANDLE_VALUE then Exit;
+  try
+    N := 0;
+    PE.dwSize := SizeOf(PE);
+    if Process32First(Snap, PE) then
+    repeat
+      if N = Length(Result) then SetLength(Result, N * 2 + 64);
+      Result[N].Pid := PE.th32ProcessID;
+      Result[N].Name := PE.szExeFile;
+      Result[N].Threads := PE.cntThreads;
+      Inc(N);
+    until not Process32Next(Snap, PE);
+    SetLength(Result, N);
+  finally
+    CloseHandle(Snap);
+  end;
 end;
 
 function IsWow64(H: THandle): Boolean;
@@ -387,57 +426,45 @@ function LocalProcesses: TDbgProcessList;
 var
   Scan: TTitleScan;
   I: Integer;
-  Snap, H: THandle;
-  PE: TProcessEntry32;
+  H: THandle;
+  Snap: TSnapProcesses;
   Buf: array[0..MAX_PATH] of Char;
   WinDir: WideString;
   OS64: Boolean;
   OwnSession: DWORD;
   N: Integer;
 begin
-  Result := nil;
   OS64 := IsWow64(GetCurrentProcess);
   OwnSession := SessionOf(GetCurrentProcessId);
   GetWindowsDirectory(Buf, SizeOf(Buf));
   WinDir := WideString(IncludeTrailingPathDelimiter(Buf));
-  Snap := CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-  if Snap = INVALID_HANDLE_VALUE then Exit;
-  try
-    N := 0;
-    PE.dwSize := SizeOf(PE);
-    if Process32First(Snap, PE) then
-    repeat
-      if N = Length(Result) then SetLength(Result, N * 2 + 64);
-      with Result[N] do
-      begin
-        Pid := PE.th32ProcessID;
-        Name := PE.szExeFile;
-        Path := '';
-        Title := '';
-        Is32Bit := True;
-        IsOwn := PE.th32ProcessID = GetCurrentProcessId;
-        H := OpenToQuery(PE.th32ProcessID);
-        if H <> 0 then
-        try
-          Is32Bit := not OS64 or IsWow64(H);
-          Path := ImageOf(H);
-        finally
-          CloseHandle(H);
-        end;
-        { Windows XP names the images of its first processes as the kernel does: '\??\C:\...',
-          '\SystemRoot\...' }
-        if Copy(Path, 1, 4) = '\??\' then Delete(Path, 1, 4)
-        else if WideCompareText(Copy(Path, 1, 12), '\SystemRoot\') = 0 then
-          Path := WinDir + Copy(Path, 13, MaxInt);
-        IsSystem := (Path = '') or (SessionOf(PE.th32ProcessID) <> OwnSession) or
-          (WideCompareText(Copy(Path, 1, Length(WinDir)), WinDir) = 0);
+  Snap := SnapProcesses;
+  SetLength(Result, Length(Snap));
+  for N := 0 to High(Snap) do
+    with Result[N] do
+    begin
+      Pid := Snap[N].Pid;
+      Name := Snap[N].Name;
+      Path := '';
+      Title := '';
+      Is32Bit := True;
+      IsOwn := Pid = GetCurrentProcessId;
+      H := OpenToQuery(Pid);
+      if H <> 0 then
+      try
+        Is32Bit := not OS64 or IsWow64(H);
+        Path := ImageOf(H);
+      finally
+        CloseHandle(H);
       end;
-      Inc(N);
-    until not Process32Next(Snap, PE);
-    SetLength(Result, N);
-  finally
-    CloseHandle(Snap);
-  end;
+      { Windows XP names the images of its first processes as the kernel does: '\??\C:\...',
+        '\SystemRoot\...' }
+      if Copy(Path, 1, 4) = '\??\' then Delete(Path, 1, 4)
+      else if WideCompareText(Copy(Path, 1, 12), '\SystemRoot\') = 0 then
+        Path := WinDir + Copy(Path, 13, MaxInt);
+      IsSystem := (Path = '') or (SessionOf(Pid) <> OwnSession) or
+        (WideCompareText(Copy(Path, 1, Length(WinDir)), WinDir) = 0);
+    end;
   EnumWindows(@ScanTitle, LPARAM(@Scan));
   for N := 0 to High(Result) do
     for I := 0 to High(Scan.Pids) do

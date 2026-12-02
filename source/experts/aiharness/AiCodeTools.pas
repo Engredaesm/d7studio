@@ -273,13 +273,9 @@ var
   B: TStringList;
   I: Integer;
   MI: IOTAModuleInfo;
-  S, Problem: string;
+  S: string;
 begin
-  if not ProjectArg(Input, 'project', P, Problem) then
-  begin
-    Res.Fail(IdeToUtf8(Problem));
-    Exit;
-  end;
+  if not ProjectArgOrFail(Input, Res, P) then Exit;
   B := TStringList.Create;
   try
     B.Add('Project: ' + P.FileName);

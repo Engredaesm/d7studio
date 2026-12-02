@@ -675,14 +675,9 @@ end;
 function TBuildTool.Preview(Input: TJson; Change: TAiChangePreview; Res: TAiToolResult): Boolean;
 var
   P: IOTAProject;
-  Problem: string;
 begin
-  Result := ProjectArg(Input, 'project', P, Problem);
-  if not Result then
-  begin
-    Res.Fail(IdeToUtf8(Problem));
-    Exit;
-  end;
+  Result := ProjectArgOrFail(Input, Res, P);
+  if not Result then Exit;
   Change.IsAction := True;
   Change.FileName := P.FileName;
   if Input.Str('mode') = 'build' then Change.Title := 'Build ' + DisplayPath(P.FileName) + ' (every unit)'

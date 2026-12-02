@@ -101,6 +101,7 @@ begin
   FTabs := TSdTabStrip.Create(Self);
   FTabs.Parent := Self;
   FTabs.Side := tsBottom;
+  FTabs.OuterLine := True;
   FTabs.OnChange := TabsChange;
   MakeChecks;
 end;

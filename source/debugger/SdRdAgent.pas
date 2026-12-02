@@ -73,7 +73,7 @@ type
 implementation
 
 uses
-  Utf8Mode, SdSysInfo, SdFileNames, SdHash, SdDbgTD32;
+  Utf8Mode, SdSysInfo, SdDiag, SdFileNames, SdHash, SdDbgTD32;
 
 const
   HandshakeTimeout = 10000;      // ms a client has for the handshake

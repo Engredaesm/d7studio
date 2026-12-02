@@ -17,6 +17,7 @@ program D7RemoteDebugger;
 uses
   ModernMan,
   Forms,
+  SdDiag in '..\runtime\SdDiag.pas',
   SdSysInfo in '..\ide\SdSysInfo.pas',
   SdHash in '..\codeinsight\SdHash.pas',
   SdEncoding in '..\editor\SdEncoding.pas',

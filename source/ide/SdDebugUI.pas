@@ -91,6 +91,7 @@ type
     FAddressFunc: TAddressFunc;
     FClearTimer: TTimer;            // the views empty only when the program keeps running (no blink at a step)
     FOnRunning: TNotifyEvent;
+    FOnLogEvent: TDbgLogEvent;
     FStopCount: Integer;
     FStopReason: TDbgStopReason;
     FOnEditBreakpoint: TEditBreakpointEvent;
@@ -314,6 +315,9 @@ type
     { the program has been running for a moment (a step is over before): what shows the last stop
       goes now - the views here, the execution point in the editor (the main form) }
     property OnRunning: TNotifyEvent read FOnRunning write FOnRunning;
+    { every line of the engine's log as it comes, before the Event Log's options choose what it shows: the
+      Diagnostic Tools' events (exceptions, debug strings) }
+    property OnLogEvent: TDbgLogEvent read FOnLogEvent write FOnLogEvent;
     { the address an address text names (the breakpoint dialogs): the main form's }
     property AddressFunc: TAddressFunc read FAddressFunc write FAddressFunc;
   end;
@@ -326,7 +330,7 @@ function FrameHeader(const F: TDbgFrame): string;
 implementation
 
 uses
-  CommCtrl, SdFileNames, SdEvalDlg, SdSettings, SdCrashLog, SdSysInfo, SdDbgRemote;
+  CommCtrl, SdFileNames, SdEvalDlg, SdSettings, SdCrashLog, SdSysInfo, SdDiag, SdDbgRemote;
 
 function FrameHeader(const F: TDbgFrame): string;
 begin
@@ -852,6 +856,7 @@ const
 var
   S: string;
 begin
+  if Assigned(FOnLogEvent) then FOnLogEvent(Self, Kind, Text);
   if (Kind <> lkException) and not DebuggerOptions.LogKinds[Kinds[Kind]] then Exit;
   S := Prefix[Kind] + Text;
   { a debug string is the program's text: it has no process info to take away ("Done. Process

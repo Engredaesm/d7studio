@@ -55,7 +55,7 @@ var
 implementation
 
 uses
-  SdUI, SdDelphiDir, SdEncoding, SdSysInfo, SdPersonalNoteDlg;
+  SdUI, SdDelphiDir, SdEncoding, SdSysInfo, SdDiag, SdPersonalNoteDlg;
 
 {$R *.dfm}
 

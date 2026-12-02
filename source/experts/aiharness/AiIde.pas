@@ -17,7 +17,7 @@ unit AiIde;
 interface
 
 uses
-  Windows, SysUtils, Classes, Forms, ExtCtrls, ActnList, ToolsAPI, AiText, AiJson;
+  Windows, SysUtils, Classes, Forms, ExtCtrls, ActnList, ToolsAPI, AiText, AiJson, AiCore;
 
 {$DEFINE KIT_INTERFACE}
 {$I ..\kit\KitIde.inc}
@@ -30,6 +30,8 @@ function FindProject(const NameOrFile: string): IOTAProject;
 { the open project a tool's input member Name names (FindProject; none: the active one); False with
   Problem (an IDE string) when there is none }
 function ProjectArg(Input: TJson; const Name: string; out P: IOTAProject; out Problem: string): Boolean;
+{ ProjectArg of the input member 'project'; False with Res failed, the problem given, when there is none }
+function ProjectArgOrFail(Input: TJson; Res: TAiToolResult; out P: IOTAProject): Boolean;
 
 { a path the model gave (IDE string): relative paths against the active project's folder }
 function ResolvePath(const Path: string): string;
@@ -111,6 +113,14 @@ begin
   if Result then Problem := ''
   else if Input.Str(Name) = '' then Problem := 'No project is open: open one with open_project, or make one with new_project.'
   else Problem := 'No such project is open: ' + ArgIde(Input, Name) + '. Open it with open_project.';
+end;
+
+function ProjectArgOrFail(Input: TJson; Res: TAiToolResult; out P: IOTAProject): Boolean;
+var
+  Problem: string;
+begin
+  Result := ProjectArg(Input, 'project', P, Problem);
+  if not Result then Res.Fail(IdeToUtf8(Problem));
 end;
 
 function ResolvePath(const Path: string): string;

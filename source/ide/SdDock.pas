@@ -165,7 +165,9 @@ type
     property StatusAction: TBasicAction read FStatusAction write FStatusAction;
     { the view's tool bar (one of its .dfm): the dock lays it out under the caption (and tabs on
       top), above the view, while the view is shown - in the look of every view's bar
-      (UIViewToolBar), on its own ground - and moves it with the view }
+      (UIViewToolBar), on its own ground, inside the view's frame: the bar paints the frame's top
+      and sides round it, the view's top border is the line under it - and moves it with the view;
+      nil: none (a bar taken away is hidden) }
     property ToolBar: TToolBar read FToolBar write SetToolBar;
     property FloatOnly: Boolean read FFloatOnly;
     { an icon of the dock's Images before the title on its tabs (the group's and the auto-hide
@@ -602,6 +604,9 @@ type
     procedure HideGroup(G: TSdDockGroup);           // the close box
     procedure MovePanel(P: TSdDockPanel; A: TSdDockArea; Index: Integer = -1);   // a group of its own
     procedure MoveGroup(G: TSdDockGroup; A: TSdDockArea; Index: Integer = -1);
+    { G's size along its area, as its splitter gives it (at least MinGroup; the last visible group of the area has
+      the rest whatever its size) }
+    procedure SizeGroup(G: TSdDockGroup; ASize: Integer);
     procedure TabPanel(P: TSdDockPanel; G: TSdDockGroup);                         // a tab of G
     procedure MergeGroup(G, Target: TSdDockGroup);                                // all of G into Target
     { floating: in a window of its own at R (screen; empty: where it floated last, else beside
@@ -864,10 +869,18 @@ end;
 procedure TSdDockPanel.SetToolBar(Value: TToolBar);
 begin
   if Value = FToolBar then Exit;
+  { a bar taken away stays where it is, hidden: the layout no longer places it }
+  if FToolBar <> nil then FToolBar.Visible := False;
   FToolBar := Value;
-  if Value = nil then Exit;
-  UIViewToolBar(Value);
-  if FGroup <> nil then FDock.PutControl(Value, FDock.HostOf(FGroup));
+  if Value <> nil then
+  begin
+    UIViewToolBar(Value);
+    if FGroup <> nil then
+    begin
+      FDock.PutControl(Value, FDock.HostOf(FGroup));
+      FDock.SetGroupMenus(FGroup);
+    end;
+  end;
   FDock.Layout;
 end;
 
@@ -2529,6 +2542,14 @@ begin
   finally
     Hidden.Free;
   end;
+end;
+
+procedure TSdDock.SizeGroup(G: TSdDockGroup; ASize: Integer);
+begin
+  if G = nil then Exit;
+  if ASize < MinGroup then ASize := MinGroup;
+  G.FSize := ASize;
+  Layout;
 end;
 
 procedure TSdDock.MovePanel(P: TSdDockPanel; A: TSdDockArea; Index: Integer);

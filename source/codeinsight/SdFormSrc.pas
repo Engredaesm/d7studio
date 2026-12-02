@@ -77,7 +77,10 @@ procedure DpkGetRequires(const Source: string; Packages: TStrings);
   contains clause); adding one that is there already is True and changes nothing }
 function DpkAddRequires(var Source: string; const Package: string): Boolean;
 function DpkRemoveRequires(var Source: string; const Package: string): Boolean;
-function DprAddUnit(var Source: string; const UnitName, RelPath, FormName: string): Boolean;
+{ a unit into the uses clause of a project source (a new clause after its heading). KeepLines: on lines
+  that are there, so that every line keeps its number (a copy for the compiler whose line numbers
+  must be the file's) }
+function DprAddUnit(var Source: string; const UnitName, RelPath, FormName: string; KeepLines: Boolean = False): Boolean;
 function DprRemoveUnit(var Source: string; const UnitName: string): Boolean;
 function DprRenameUnit(var Source: string; const OldUnitName, NewUnitName, NewRelPath: string): Boolean;
 procedure DprGetCreateForms(const Source: string; ClassNames, VarNames: TStrings);
@@ -2222,7 +2225,7 @@ begin
   Result := RemoveClauseEntry(Source, Package, DpkParseRequires);
 end;
 
-function DprAddUnit(var Source: string; const UnitName, RelPath, FormName: string): Boolean;
+function DprAddUnit(var Source: string; const UnitName, RelPath, FormName: string; KeepLines: Boolean = False): Boolean;
 var
   RT: TRawToks;
   UT, ST, Ofs: Integer;
@@ -2235,7 +2238,7 @@ begin
     RT := TRawToks.Create(Source);
     try
       S := Source;
-      EOL := DetectEOL(S);
+      if KeepLines then EOL := ' ' else EOL := DetectEOL(S);
       if DprParseUses(RT, UT, ST, Entries) then
       begin
         if FindUsesEntry(RT, Entries, UnitName) >= 0 then

@@ -64,6 +64,9 @@ type
     procedure SetRoot(Root: TObject);
     { the rows again, the chosen one kept }
     procedure Fill;
+    { the texts of the rows shown made new, the rows themselves kept (values that change while they are shown):
+      only a text that changed is set }
+    procedure Refresh;
     procedure Clear;
     { every row below the root opened or closed }
     procedure OpenAll(Value: Boolean);
@@ -87,6 +90,9 @@ type
   end;
 
 implementation
+
+const
+  ValueColumnPad = 28;                 // a column of values: its widest text and the sort mark's room
 
 type
   { the list's hints, and its rows again when its window is made again }
@@ -297,9 +303,51 @@ begin
     Cells.Free;
   end;
   { the columns of values as wide as their widest text, the sort mark's room included }
-  for I := 0 to High(Widths) do FList.Columns[I + 1].Width := Widths[I] + 28;
+  for I := 0 to High(Widths) do FList.Columns[I + 1].Width := Widths[I] + ValueColumnPad;
   ShowSortMark;
   if FList.Selected <> nil then FList.Selected.MakeVisible(False);
+end;
+
+procedure TSdTreeList.Refresh;
+var
+  Cells: TStringList;
+  It: TListItem;
+  I, K, Image, W: Integer;
+  Caption: string;
+  DC: HDC;
+  OldFont: HGDIOBJ;
+begin
+  Cells := TStringList.Create;
+  DC := GetDC(0);
+  OldFont := SelectObject(DC, FList.Font.Handle);
+  try
+    for I := 0 to FList.Items.Count - 1 do
+    begin
+      It := FList.Items[I];
+      Caption := '';
+      Image := -1;
+      Cells.Clear;
+      RowTexts(It.Data, Caption, Image, Cells);
+      if It.Caption <> Caption then It.Caption := Caption;
+      if It.ImageIndex <> Image then It.ImageIndex := Image;
+      for K := 0 to Cells.Count - 1 do
+      begin
+        if K >= It.SubItems.Count then It.SubItems.Add(Cells[K])
+        else if It.SubItems[K] = Cells[K] then Continue
+        else It.SubItems[K] := Cells[K];
+        { a value wider than its column widens it, as Fill would }
+        if K + 1 < FList.Columns.Count then
+        begin
+          W := UITextWidth(DC, Cells[K]) + ValueColumnPad;
+          if W > FList.Columns[K + 1].Width then FList.Columns[K + 1].Width := W;
+        end;
+      end;
+    end;
+  finally
+    SelectObject(DC, OldFont);
+    ReleaseDC(0, DC);
+    Cells.Free;
+  end;
 end;
 
 procedure TSdTreeList.SetRoot(Root: TObject);

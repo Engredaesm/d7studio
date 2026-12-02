@@ -341,6 +341,7 @@ type
     FBookmarkCols: array[0..9] of Integer;   // the column of each bookmark (bytes into its line)
     FBookmarkNames: array[0..9] of string;   // ... the name the Bookmarks view gave it ('' none)
     procedure ViewTabsChange(Sender: TObject);
+    procedure ViewTabsPress(Sender: TObject);
     function GetBookmarkName(N: Integer): string;
     procedure SetBookmarkName(N: Integer; const Value: string);
     procedure UpdateViewTabs;
@@ -582,6 +583,9 @@ type
     { the view Kind shown (its tab chosen), when the file has it; False: it is not shown (the code
       may be in its place: the designer could not be made) }
     function ShowPageView(Kind: TPageViewKind; TakeFocus: Boolean = True): Boolean;
+    { the keyboard to the view shown, as its tab gives it (the view's Activate): the editor, the
+      designed form, the diagram ... - while the main window is active }
+    procedure FocusView;
     { Value: the design view; else the code (also from the other views) }
     procedure ShowDesign(Value: Boolean; TakeFocus: Boolean = True);
     { the Diagram tab: Value - the unit's classes, made again from its text; else the code }
@@ -1482,6 +1486,7 @@ begin
   FViewTabs.Tabs.Add(CodeTab);
   FViewTabs.TabIndex := 0;
   FViewTabs.OnChange := ViewTabsChange;
+  FViewTabs.OnTabPress := ViewTabsPress;
   FViewTabs.Visible := False;
   FViewTabs.TabOrder := 0;            // before the design panel, as when both were made here
   FEditor := TSciEdit.Create(Self);
@@ -3045,6 +3050,11 @@ begin
   if IDE <> nil then IDE.PageChanged(Self);
 end;
 
+procedure TEditorPage.FocusView;
+begin
+  FViews[FView].Activate(True, (GetParentForm(Self) <> nil) and GetParentForm(Self).Active);
+end;
+
 function TEditorPage.ViewTab: string;
 begin
   Result := FViews[FView].Tab;
@@ -3140,6 +3150,13 @@ begin
       if K <> FView then ShowPageView(K);
       Exit;
     end;
+end;
+
+{ a press on a view tab - the one shown too, while another view of the IDE has the keyboard - gives the
+  view shown the keyboard, as a press on the page's file tab does }
+procedure TEditorPage.ViewTabsPress(Sender: TObject);
+begin
+  FocusView;
 end;
 { --- code insight --- }
 

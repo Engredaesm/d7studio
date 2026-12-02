@@ -83,6 +83,7 @@ D7 Studio keeps what your hands know from Delphi 7's IDE: its menus, its default
 - Build configurations: named sets of a project's compiler, linker and directory options - for debugging and for a release, say -, each project its own, chosen in the Project Manager. See [[build_configurations|Build configurations]].
 - Sources in UTF-8 or UTF-16 compile; resource scripts are compiled by brcc32.
 - Programs are per-monitor DPI aware by default, get a current manifest and a modern program header, and can target Windows 10 in UTF-8, Vista or XP. See [[target_windows|Target Windows]], [[dpi_awareness|DPI awareness]] and [[modern_header|Modern program header]].
+- Programs can report their unhandled exceptions, with every thread's stack, the modules and the system. See [[exception_reports|Exception reports]].
 
 # Debugging and profiling
 - Memory leaks in a view, values in the code, visualizers, objects and records opened as trees. See [[debugger|Debugger]], [[memory_leaks|Memory leaks]] and [[dbg_visualizers|Visualizers]].
@@ -383,12 +384,15 @@ A desktop is an arrangement of the views - docked, auto-hidden and floating - sa
 | Save Desktop | Saves the arrangement on screen under the name you type or choose, in the [[desktop_save_dialog|Save Desktop dialog box]]. |
 | Delete | Deletes the desktops you select in the [[desktop_delete_dialog|Delete Saved Desktop dialog box]]. While no desktop is saved, it does nothing. |
 | Set Debug Desktop | Chooses the desktop shown while the debugger runs, in the [[desktop_save_dialog|Select debug desktop dialog box]]. |
-| Reset Layout | Shows D7 Studio's default arrangement of the views, after a question. |
+| Reset Layout | Shows the Default Layout desktop, D7 Studio's default arrangement of the views, and makes it the current desktop, after a question. The IDE starts with it from then on too, unless Autosave Desktop saves another arrangement or you load a desktop. The Default Layout and Debug Layout desktops are put back as D7 Studio made them; your own desktops are kept. |
 
 # At start
 With **Project desktop** checked under Autosave options on the Preferences page, D7 Studio saves the arrangement when it closes and starts with it. Unchecked, it starts with the desktop saved or loaded last.
 
-The default arrangement: the Code Explorer and the Object TreeView above the Object Inspector at the left; the Project Manager and the File Explorer above the Components view at the right; Messages and the other bottom views under the editor.
+The default arrangement: the Code Explorer and the Object TreeView above the Object Inspector at the left; the Project Manager and the File Explorer above the Components view at the right, the Project Manager's group the taller; Messages and the other bottom views under the editor.
+
+# Default Layout and Debug Layout
+D7 Studio comes with two desktops of its own. **Default Layout** is the default arrangement. **Debug Layout** is the debug desktop, unless you chose another one before: while the debugger runs it shows the Call Stack, Watches and Local Variables one above another at the left, the Project Manager at the right with the [[diagnostic_tools|Diagnostic Tools window]] in a column beside it, and the Event Log, Breakpoints and Thread Status as tabs across the whole width at the bottom; the Object Inspector, the Code Explorer, the Components view, Messages and the other bottom views are closed. Both are ordinary desktops: you can update, rename or delete them, and Reset Layout puts them back.
 
 @topic desktops_dialog
 @title Desktops dialog box
@@ -407,7 +411,7 @@ Use the Desktops dialog box to load, save, update, rename and delete desktops an
 | Update | Saves the arrangement on screen into the chosen desktop, after a question. |
 | Rename | Gives the chosen desktop another name. |
 | Delete | Deletes the chosen desktop, after a question. |
-| Reset Layout | Shows D7 Studio's default arrangement of the views, after a question, and closes the dialog box. |
+| Reset Layout | Shows the Default Layout desktop, D7 Studio's default arrangement of the views, and makes it the current desktop, after a question, and closes the dialog box. The IDE starts with it from then on too, unless Autosave Desktop saves another arrangement or you load a desktop. The Default Layout and Debug Layout desktops are put back as D7 Studio made them; your own desktops are kept. |
 | Close | Closes the dialog box. |
 
 | Check box | When checked |
@@ -514,7 +518,7 @@ The file area in the middle of the main window shows the open files - their code
 A form unit opens in its design view; the tabs at the bottom of its page, or F12, switch between Code and Design.
 
 # Back and Forward
-The **Back** and **Forward** buttons at the left end of the row (Alt+Left and Alt+Right) go to the place before or after the one shown. Every jump is remembered: a file shown, a declaration found, a line reached from Messages, Search Results, the To-Do List, the Code Explorer or Go to Line Number. Going back reopens a file that was closed. Their arrows list the places, each as the file's name and its line.
+The **Back** and **Forward** buttons at the right end of the row, before the Open Files button (Alt+Left and Alt+Right), go to the place before or after the one shown. Every jump is remembered: a file shown, a declaration found, a line reached from Messages, Search Results, the To-Do List, the Code Explorer or Go to Line Number. Going back reopens a file that was closed.
 
 # The Tabs menu
 The Tabs menu is Delphi 7's Window menu:

@@ -3,7 +3,7 @@
   D7Studio.hlp's context number, or 0 with Keyword '-': F1 there is the IDE's own command }
 
 const
-  HelpMapCount = 156;
+  HelpMapCount = 157;
   HelpMap: array[0..HelpMapCount - 1] of THelpMapEntry = (
     (Key: 'TAboutDlg'; Context: 9211082; Keyword: ''),
     (Key: 'TAddCodeTemplateDlg'; Context: 8772405; Keyword: ''),
@@ -46,6 +46,7 @@ const
     (Key: 'TDesktopDeleteDlg'; Context: 2806792; Keyword: ''),
     (Key: 'TDesktopDlg'; Context: 13368343; Keyword: ''),
     (Key: 'TDesktopsDlg'; Context: 5095550; Keyword: ''),
+    (Key: 'TDiagToolsView'; Context: 11824475; Keyword: ''),
     (Key: 'TDockFloatForm'; Context: 8826529; Keyword: ''),
     (Key: 'TEditControl'; Context: 0; Keyword: '-'),
     (Key: 'TEditorOptionsFrame.tsCodeInsight'; Context: 2714295; Keyword: ''),

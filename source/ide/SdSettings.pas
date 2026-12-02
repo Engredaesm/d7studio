@@ -62,6 +62,9 @@ procedure ReadOptions(const Table: TSdOptions; Ini: TCustomIniFile; const Sectio
   const Sources: array of TDelphiValues);
 { ... written into Section of Ini, in the table's order }
 procedure WriteOptions(const Table: TSdOptions; Ini: TCustomIniFile; const Section: string);
+{ the keys of SrcSection of Src as DstSection of Dst, which loses what it had before (read first: the same section
+  of the same file, another case of its name, is copied onto itself) }
+procedure CopyIniSection(Src: TCustomIniFile; const SrcSection: string; Dst: TCustomIniFile; const DstSection: string);
 
 procedure LoadSettings;
 { Writes what this instance changed into the settings file (see the implementation). Quiet: a
@@ -301,6 +304,21 @@ begin
         okStr: Ini.WriteString(Section, Key, PString(Value)^);
         okColor: Ini.WriteString(Section, Key, ColorToString(PColor(Value)^));
       end;
+end;
+
+procedure CopyIniSection(Src: TCustomIniFile; const SrcSection: string; Dst: TCustomIniFile; const DstSection: string);
+var
+  L: TStringList;
+  I: Integer;
+begin
+  L := TStringList.Create;
+  try
+    Src.ReadSectionValues(SrcSection, L);
+    Dst.EraseSection(DstSection);
+    for I := 0 to L.Count - 1 do Dst.WriteString(DstSection, L.Names[I], L.ValueFromIndex[I]);
+  finally
+    L.Free;
+  end;
 end;
 
 procedure WriteIniFile(Ini: TMemIniFile);

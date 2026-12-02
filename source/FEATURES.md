@@ -53,6 +53,11 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   _Delete..._, _Set Debug Desktop..._ and _Reset Layout_, which View ▸ Desktops has too. Turn on _Environment Options ▸ Preferences ▸ Show desktops on the title
   bar_ to have a box left of the main window's minimize button instead: it shows the current desktop, and a click
   opens the same menu.
+- **Default Layout and Debug Layout desktops, ready-made**, as in RAD Studio. _Default Layout_ is the default layout;
+  _Debug Layout_ is the debug desktop unless you chose another, so a debug run brings the Call Stack, Watches and
+  Local Variables to the left, the Event Log, Breakpoints and Thread Status across the bottom and Diagnostic Tools to a
+  column beside the Project Manager, and puts the design views away until the debugger stops. Both are ordinary
+  desktops you can change; _Reset Layout_ restores them.
 - **The dock's commands in every view's menu** (right-click its caption or its tab): _Docking_ (_Dock Left_,
   _Dock Right_, _Dock Bottom_, _Dock Bottom (Full Width)_, _Dock in Editor Area_ - left, top, right or
   bottom -, _Floating_), _Tabs_ (top, bottom, left or right), _Auto Hide_ and _Close_.
@@ -533,6 +538,15 @@ Delphi 7 has none of them.
   Compiles name the configuration in the status bar and in Messages, and _Environment Options ▸ Preferences ▸ New
   projects get Debug and Release configurations_ gives every new project both. The options stay where Delphi 7 reads
   them, so Delphi 7 builds the project as it is. Delphi 7 has one set of options per project.
+- **Exception reports.** _Project ▸ Options ▸ Linker ▸ Report unhandled exceptions_ makes your program
+  write a report when an exception reaches the top: its stack, the exceptions before it, every thread's
+  stack, the modules with their versions and the system. It is appended to `<program>.crash.txt` beside the
+  program (else under the user's local application data); a program with windows shows the error in a
+  dialog with the stack, _Copy Report_ and a link to the file, a console program writes it to its error
+  output. Each frame names its routine and source line - `Unit1.TForm1.Button1Click (Unit1.pas, line
+  42)` - from a table of the program's routines and lines that D7 Studio puts into the program when it
+  builds it, so no map file has to go with it. D7 Studio links the code in at the compile; your sources
+  do not change, and Delphi 7 builds the project without it.
 - **A hint about antivirus programs**: when one blocks or removes the program you have just built,
   the message says so and suggests excluding the output folder.
 
@@ -575,6 +589,12 @@ Delphi 7 has none of them.
 
 ## The debugger
 
+- **Diagnostic Tools.** The CPU and memory of every program the IDE runs on this machine - under the debugger, without
+  it, profiled or as a test host - while it runs (_View ▸ Debug Windows ▸ Diagnostic Tools_, and in the Debug Layout desktop while debugging): graphs of its processor share and of its private
+  bytes and working set over the whole run, a lane of its events above them - the debugger's stops, shaded across the
+  graphs while they last, exceptions, debug output -, and a table of its counters now and at their peak: CPU, CPU time,
+  memory, threads, handles, GDI and USER objects, page faults, I/O. The pointer's hint gives the values and events at
+  that moment; _Pause Collection_, _Clear_, _Copy_ and _Export CSV_ in its menu.
 - **Memory leaks in a view.** When a program run under the debugger ends, FastMM4's leak report fills the _Memory
   Leaks_ view (_View ▸ Debug Windows ▸ Memory Leaks_) instead of a message box: every module that leaked, what it leaked - classes,
   strings, medium and large blocks - with counts and sizes. With the `FastMM4` unit in FullDebugMode every leaked

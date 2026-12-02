@@ -137,7 +137,7 @@ The format (`"format": 1`; a list of another format is not read):
 
 - **The window looks like the IDE's own views** (in D7 Studio: its floating and docked panels).
   Its tool bar - New Chat, Stop, Continue, Copy, Settings - sits on the view's grey ground and
-  shows images of its own (IntelliJ's, as D7 Studio's; the IDE's icons are not used), with the provider box at the row's right end, in line with the conversation's frame. The conversation and the input box
+  shows images of its own (IntelliJ's, as D7 Studio's; the IDE's icons are not used), with the provider box at the row's right end, the row inside the conversation's frame. The conversation and the input box
   below it, with its Send button, lie in flat 1 px frames; the dialogs' boxes are flat too. The text is in the IDE's
   font, code in the code editor's font (its Editor Options; in D7 Studio a change there shows at once,
   also in the code already in the transcript).

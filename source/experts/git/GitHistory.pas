@@ -201,6 +201,7 @@ begin
   KitUseIdeFont(Self);
   KitBitmapIcons(Actions, [HistBar], [CommitMenu, FilesMenu], GitIconsResource, IconCells, Icons, IconsDisabled);
   KitFlatToolBar(HistBar);
+  KitFrameBar(TopBar, HistBar);
   KitFlatFrame(ListPanel);
   KitFlatFrame(InfoPanel);
   KitFlatFrame(FilesList);

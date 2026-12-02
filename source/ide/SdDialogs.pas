@@ -486,7 +486,8 @@ end;
 
 function ConfirmResetLayout(Wnd: HWND): Boolean;
 begin
-  Result := MessageBox(Wnd, 'Replace the layout on screen with D7 Studio''s default layout?', 'Confirm',
+  Result := MessageBox(Wnd, 'Replace the layout with D7 Studio''s default layout, now and at the next start? ' +
+    'The Default Layout and Debug Layout desktops are restored; your own desktops are kept.', 'Confirm',
     MB_OKCANCEL or MB_ICONQUESTION) = IDOK;
 end;
 

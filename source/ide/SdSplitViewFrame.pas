@@ -21,8 +21,8 @@ unit SdSplitViewFrame;
   the Browser and the Type Library view are frames inherited from it (their trees and lists in
   their .dfm), made by the main form (CreatePanes); the tab strips, D7 Studio's own control, are
   made in code (NewTabs). Flat: the look of a page of the file area, which has the frame (the
-  History tab) - no frames, no line above the second side, the gap a flat line on the window's
-  colour. }
+  History tab) - no frames, no line above the second side, the gap in the face colour between two
+  flat lines, as the dock's. }
 
 interface
 
@@ -135,6 +135,7 @@ begin
   Result := TSdTabStrip.Create(Self);
   Result.Parent := Self;
   Result.Side := tsTop;
+  Result.InnerLine := FFlat;          // framed, the content's frame is the line under the tabs
   for I := Low(Titles) to High(Titles) do Result.Tabs.Add(Titles[I]);
   Result.TabIndex := 0;
   if First then FFirstTabs := Result else FSecondTabs := Result;
@@ -375,6 +376,8 @@ begin
   if Value = FFlat then Exit;
   FFlat := Value;
   if FFlat then Color := clWindow else Color := clBtnFace;
+  if FFirstTabs <> nil then FFirstTabs.InnerLine := FFlat;
+  if FSecondTabs <> nil then FSecondTabs.InnerLine := FFlat;
   Arrange;
 end;
 
@@ -387,9 +390,10 @@ begin
     C.Brush.Color := clWindow;
     C.FillRect(Canvas.ClipRect);
     if not FDetails then Exit;
-    with FSplitRect do
-      if SideBySide then UIVLine(C.Handle, (Left + Right) div 2, Top, Bottom, clBtnShadow)
-      else UIHLine(C.Handle, Left, Right, (Top + Bottom) div 2, clBtnShadow);
+    { the gap as the dock's: the face colour between the two sides' edges }
+    UIFill(C.Handle, FSplitRect, clBtnFace);
+    if SideBySide then UIFrame(C.Handle, FSplitRect, clBtnShadow, [tsTop, tsBottom])
+    else UIFrame(C.Handle, FSplitRect, clBtnShadow, [tsLeft, tsRight]);
     Exit;
   end;
   C.Brush.Color := clBtnFace;

@@ -216,6 +216,9 @@ function MetricsHtml(Root: TMetricNode; const Settings: TMetricSettings; Ids: TM
 
 implementation
 
+uses
+  SdHash;
+
 { ---------------------------------------------------------------------------- }
 { TMetricNode }
 
@@ -281,16 +284,6 @@ begin
   Result := 0;
   if (S.Upper > 0) and (Value > S.Upper + 1E-9) then Result := 1
   else if (S.Lower > 0) and (Value < S.Lower - 1E-9) then Result := -1;
-end;
-
-{ a number with a dot for its decimals, whatever the locale }
-function DotNumber(V: Double; Decimals: Integer): string;
-var
-  I: Integer;
-begin
-  Result := FloatToStrF(V, ffFixed, 15, Decimals);
-  for I := 1 to Length(Result) do
-    if (Result[I] = ',') or (Result[I] = DecimalSeparator) then Result[I] := '.';
 end;
 
 function MetricValueText(Id: TMetricId; Value: Double): string;
@@ -450,14 +443,6 @@ end;
 
 { ---------------------------------------------------------------------------- }
 { export }
-
-function CsvField(const S: string): string;
-begin
-  if (Pos(',', S) > 0) or (Pos('"', S) > 0) then
-    Result := '"' + StringReplace(S, '"', '""', [rfReplaceAll]) + '"'
-  else
-    Result := S;
-end;
 
 function NodePath(N: TMetricNode): string;
 begin

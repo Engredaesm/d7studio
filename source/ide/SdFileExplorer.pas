@@ -191,7 +191,6 @@ type
     procedure StartDrag(N: TTreeNode);
     procedure DrawMark(N: TTreeNode; DC: HDC);
   protected
-    procedure Paint; override;
     procedure Resize; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -376,20 +375,14 @@ begin
   inherited;
 end;
 
-const
-  FilterGap = 2;          // between the filter box and the tree, as the Components view's
-
-procedure TFileExplorerView.Paint;
-begin
-  Canvas.Brush.Color := Color;
-  Canvas.FillRect(Rect(0, FilterEdit.Height, ClientWidth, Tree.Top));
-end;
-
+{ one frame from the tool bar down, as the Components view's: the filter box's flat border - its top the line under
+  the bar - and the tree's share a line, the tree's top border over the box's bottom one (siblings clip each other:
+  the line is drawn by whichever lies on top, in the same colour) }
 procedure TFileExplorerView.Resize;
 begin
   inherited;
   UIMoveControls([FilterEdit, Tree], [Rect(0, 0, ClientWidth, FilterEdit.Height),
-    Rect(0, FilterEdit.Height + FilterGap, ClientWidth, ClientHeight)]);
+    Rect(0, FilterEdit.Height - 1, ClientWidth, ClientHeight)]);
 end;
 
 procedure TFileExplorerView.Load(Ini: TCustomIniFile);

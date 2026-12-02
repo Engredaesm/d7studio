@@ -720,8 +720,7 @@ begin
           if K >= 0 then R.AddEdit(Info.FileName, K, NextLineStart(Src, K) - K, '');
         end;
         for K := 0 to RT.N - 4 do
-          if RT.IsId(K, Info.Name) and (RT.T[K].Start <> S.DeclStart) and RT.IsSy(K + 1, syEqual) and
-            RT.IsKw(K + 2, kwClass) and RT.IsSy(K + 3, sySemicolon) then
+          if ClassForwardAt(RT, K, Info.Name, S.DeclStart) then
           begin
             AddMoved(RT.T[K].Start, RT.EndOf(K + 3), False);
             RemoveDecl(R, Info.FileName, Src, RT, RT.T[K].Start, RT.EndOf(K + 3), False);

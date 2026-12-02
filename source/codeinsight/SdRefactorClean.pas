@@ -853,8 +853,7 @@ begin
       { the class, its forward declarations, the bodies of its methods and the comment that marks them }
       AddBlock(Info.FileName, Src, S.DeclStart, S.FullEnd);
       for K := 0 to RT.N - 4 do
-        if RT.IsId(K, Info.Name) and (RT.T[K].Start <> S.DeclStart) and RT.IsSy(K + 1, syEqual) and
-          RT.IsKw(K + 2, kwClass) and RT.IsSy(K + 3, sySemicolon) then
+        if ClassForwardAt(RT, K, Info.Name, S.DeclStart) then
           AddBlock(Info.FileName, Src, RT.T[K].Start, RT.EndOf(K + 3));
       U.GetImpls(L, Info.Name, '');
       A := MaxInt;

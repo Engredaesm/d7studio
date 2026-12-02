@@ -214,6 +214,7 @@ begin
   KitUseIdeFont(Self);
   KitBitmapIcons(Actions, [DiffBar], [DiffMenu], GitIconsResource, IconCells, Icons, IconsDisabled);
   KitFlatToolBar(DiffBar);
+  KitFrameBar(TopBar, DiffBar);
   KitFlatFrame(DiffList);
   FitRows;
   DiffList.DoubleBuffered := True;

@@ -293,6 +293,8 @@ function AddUsesNames(R: TRefactoring; const FileName, Src: string; RT: TRawToks
   InImpl: Boolean): Boolean;
 { the routine (a declaration or an implementation) whose name begins at Ofs; nil: none }
 function RoutineNamedAt(U: TUnitInfo; Ofs: Integer): TRoutineSym;
+{ a forward declaration 'Name = class;' begins at the token K, other than the class's own at DeclStart }
+function ClassForwardAt(RT: TRawToks; K: Integer; const Name: string; DeclStart: Integer): Boolean;
 { L holds the file S }
 function InList(L: TStrings; const S: string): Boolean;
 { a new variable's or field's name and type ('': fine) }
@@ -1258,7 +1260,10 @@ begin
   end;
 end;
 
-function SymbolAt(U: TUnitInfo; Ofs: Integer): TSymbol;
+{ the symbol whose declaration begins at Ofs - a routine's only, RoutineOnly -: in U's interface and
+  implementation, their types' members and routines' locals, then the implementations' locals (with
+  RoutineOnly the implementations too); nil: none }
+function DeclaredAt(U: TUnitInfo; Ofs: Integer; RoutineOnly: Boolean): TSymbol;
 
   function InTable(Tab: TSymTable): TSymbol;
   var
@@ -1270,7 +1275,7 @@ function SymbolAt(U: TUnitInfo; Ofs: Integer): TSymbol;
     for I := 0 to Tab.Count - 1 do
     begin
       S := Tab[I];
-      if S.DeclStart = Ofs then
+      if (S.DeclStart = Ofs) and (not RoutineOnly or (S is TRoutineSym)) then
       begin
         Result := S;
         Exit;
@@ -1290,16 +1295,31 @@ function SymbolAt(U: TUnitInfo; Ofs: Integer): TSymbol;
 
 var
   I: Integer;
+  S: TObject;
 begin
   Result := InTable(U.IntfSyms);
   if Result = nil then Result := InTable(U.ImplSyms);
   if Result <> nil then Exit;
   for I := 0 to U.ImplRoutines.Count - 1 do
-    if TRoutineSym(U.ImplRoutines[I]).Locals <> nil then
+  begin
+    S := U.ImplRoutines[I];
+    if not (S is TRoutineSym) then Continue;
+    if RoutineOnly and (TRoutineSym(S).DeclStart = Ofs) then
     begin
-      Result := InTable(TRoutineSym(U.ImplRoutines[I]).Locals);
+      Result := TRoutineSym(S);
+      Exit;
+    end;
+    if TRoutineSym(S).Locals <> nil then
+    begin
+      Result := InTable(TRoutineSym(S).Locals);
       if Result <> nil then Exit;
     end;
+  end;
+end;
+
+function SymbolAt(U: TUnitInfo; Ofs: Integer): TSymbol;
+begin
+  Result := DeclaredAt(U, Ofs, False);
 end;
 
 { the type text of the parameter ArgIdx of a routine whose parameter list Params is (code
@@ -1477,56 +1497,12 @@ end;
 
 { the routine (a declaration or an implementation) whose name begins at Ofs; nil: none }
 function RoutineNamedAt(U: TUnitInfo; Ofs: Integer): TRoutineSym;
-
-  function InTable(Tab: TSymTable): TRoutineSym;
-  var
-    I: Integer;
-    S: TSymbol;
-  begin
-    Result := nil;
-    if Tab = nil then Exit;
-    for I := 0 to Tab.Count - 1 do
-    begin
-      S := Tab[I];
-      if (S is TRoutineSym) and (S.DeclStart = Ofs) then
-      begin
-        Result := TRoutineSym(S);
-        Exit;
-      end;
-      if (S.Kind = skType) and (S.TypeDesc <> nil) and (S.TypeDesc.Members <> nil) and (S.TypeDesc.Sym = S) then
-      begin
-        Result := InTable(S.TypeDesc.Members);
-        if Result <> nil then Exit;
-      end;
-      if (S is TRoutineSym) and (TRoutineSym(S).Locals <> nil) then
-      begin
-        Result := InTable(TRoutineSym(S).Locals);
-        if Result <> nil then Exit;
-      end;
-    end;
-  end;
-
 var
   I: Integer;
   S: TObject;
 begin
-  Result := InTable(U.IntfSyms);
-  if Result = nil then Result := InTable(U.ImplSyms);
+  Result := TRoutineSym(DeclaredAt(U, Ofs, True));
   if Result <> nil then Exit;
-  for I := 0 to U.ImplRoutines.Count - 1 do
-  begin
-    S := U.ImplRoutines[I];
-    if (S is TRoutineSym) and (TRoutineSym(S).DeclStart = Ofs) then
-    begin
-      Result := TRoutineSym(S);
-      Exit;
-    end;
-    if (S is TRoutineSym) and (TRoutineSym(S).Locals <> nil) then
-    begin
-      Result := InTable(TRoutineSym(S).Locals);
-      if Result <> nil then Exit;
-    end;
-  end;
   for I := 0 to U.OwnedExtra.Count - 1 do
   begin
     S := U.OwnedExtra[I];
@@ -1536,6 +1512,12 @@ begin
       Exit;
     end;
   end;
+end;
+
+function ClassForwardAt(RT: TRawToks; K: Integer; const Name: string; DeclStart: Integer): Boolean;
+begin
+  Result := (K + 3 < RT.N) and RT.IsId(K, Name) and (RT.T[K].Start <> DeclStart) and RT.IsSy(K + 1, syEqual) and
+    RT.IsKw(K + 2, kwClass) and RT.IsSy(K + 3, sySemicolon);
 end;
 
 function InList(L: TStrings; const S: string): Boolean;

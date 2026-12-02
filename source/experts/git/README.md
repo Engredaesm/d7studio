@@ -25,7 +25,8 @@ so the settings are the same in both IDEs.
 ## Using it
 
 The views look like the IDE's own (in D7 Studio: its docked and floating panels): the dock's caption
-bar, a tool bar on the view's grey ground with flat buttons, the content in flat 1 px frames, and the
+bar, a tool bar with flat buttons on the view's grey ground inside the frame of the content under it, the
+content in flat 1 px frames, and the
 status line at the foot of the view. In Delphi 7 each view has a status line of its own. Every button
 shows the image of its command - Fetch, Pull, Push, Branch, Stash ... from JetBrains' IntelliJ
 icons, as D7 Studio's icons -, greyed as

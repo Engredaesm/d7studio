@@ -232,7 +232,7 @@ function TestRunnerSource: string;
 implementation
 
 uses
-  Utf8Mode, SdEncoding;
+  Utf8Mode, SdEncoding, SdProject;
 
 const
   WM_TESTLINES = WM_USER + 1;
@@ -267,16 +267,8 @@ begin
 end;
 
 function TestRunnerSource: string;
-var
-  R: TResourceStream;
 begin
-  R := TResourceStream.Create(HInstance, TestRunnerResource, RT_RCDATA);
-  try
-    SetLength(Result, R.Size);
-    if R.Size > 0 then R.ReadBuffer(Result[1], R.Size);
-  finally
-    R.Free;
-  end;
+  Result := RcDataText(TestRunnerResource);
 end;
 
 function IsTestCaseClass(Sym: TCIBrowseSym): Boolean;

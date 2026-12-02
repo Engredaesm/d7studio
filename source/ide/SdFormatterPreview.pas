@@ -44,7 +44,7 @@ implementation
 {$R *.dfm}
 
 uses
-  MultiMon, SdUI, SdSciDefs;
+  SdUI, SdSciDefs;
 
 const
   { what the preview formats: a little of everything the options are about }
@@ -119,14 +119,11 @@ end;
 procedure TFormatterPreview.ShowBeside;
 var
   D, R, A: TRect;
-  Info: TMonitorInfo;
 begin
   if not Visible and (FDialog <> nil) then
   begin
     GetWindowRect(FDialog.Handle, D);
-    Info.cbSize := SizeOf(Info);
-    if GetMonitorInfo(MonitorFromWindow(FDialog.Handle, MONITOR_DEFAULTTONEAREST), @Info) then A := Info.rcWork
-    else A := D;
+    A := UIWorkArea(FDialog.Handle);
     R := Rect(D.Right, D.Top, D.Right + Width, D.Bottom);
     if R.Right > A.Right then
       if D.Left - Width >= A.Left then R := Rect(D.Left - Width, D.Top, D.Left, D.Bottom)

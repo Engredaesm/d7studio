@@ -48,6 +48,10 @@ Choose View|Debug Windows to show them. They are tabs of the IDE's dock ([[docki
 
 - **Memory leaks** that FastMM4 reports appear in the Memory Leaks window instead of a message box, with the stacks that allocated the blocks: [[memory_leaks]].
 
+# While the program runs
+
+- **The Diagnostic Tools window** graphs the program's processor and memory use, with its stops, exceptions and debug strings, and lists its counters: [[diagnostic_tools]].
+
 # More ways to run
 
 - **Debug spawned processes** (Tools|Debugger Options, General page) puts the processes your program starts under the debugger as well. Their start, exit and debug strings appear in the Event Log; their exceptions go back to them.
@@ -469,6 +473,45 @@ To record the allocation stacks:
 Delphi 7, as D7 Studio's Setup patches it, has everything FastMM4 needs for this. A release build leaves FastMM4 out when you take `FULLDEBUG` off the conditional defines (Project|Options, Directories/Conditionals page).
 
 Note: Record Stacks is refused for a package (its blocks leak in the program that loads it), for a program whose uses clause begins with `ShareMem` (FastMM4 would have to come before it), and while the program is running.
+
+@topic diagnostic_tools
+@title Diagnostic Tools window
+@keywords Diagnostic Tools window; CPU usage, of a program; memory usage, of a program; private bytes; working set; handles, counting; GDI objects, counting; USER objects, counting; Pause Collection command; Export CSV command (Diagnostic Tools)
+@f1 TDiagToolsView
+@see debugger; dbg_general; profiler; memory_leaks
+
+Choose View|Debug Windows|Diagnostic Tools to display the Diagnostic Tools window. It shows how much of the processor and of the memory a program uses while it runs. It follows every program the IDE starts on this computer: with Run under the debugger, Run|Attach to Process, Run|Run Without Debugging, Run|Profile, and the test runs of the Test Explorer. Each new program begins a new session.
+
+The window shows while the debugger runs when the Debug Layout desktop is the debug desktop (see [[desktops]]); a run does not bring it forward otherwise, and while it is closed it still follows the runs. The first time, it opens docked in a column of its own at the right edge of the main window, as high as the window, beside the Project Manager and the Components window; you can dock it elsewhere like any other window. A program that runs on another computer (remote debugging) cannot be measured.
+
+# The graphs
+
+The graphs show the whole session, from the program's start to now; they cover 30 seconds at least.
+
+| Part | Meaning |
+|---|---|
+| Events | The debugger's stops, as bars that last until the program runs on; exceptions, as red diamonds; the strings the program sends with `OutputDebugString`, as grey squares. |
+| Process Memory (MB) | The program's private bytes - the memory it committed for itself - and, lighter, its working set - the part of its memory that lies in RAM. |
+| CPU (% of all processors) | The program's share of all the computer's processors. |
+
+The time the program spends stopped by the debugger is shaded across the graphs. Point at a graph to read the time, the values there and the events at that moment.
+
+# The counters
+
+The table under the graphs shows each counter at the last sample and its peak: CPU, CPU time, private bytes, working set, threads, handles, GDI objects, USER objects, page faults, and the bytes read and written. Point at a counter to read what it counts.
+
+# Commands
+
+The window's tool bar and context menu have these commands:
+
+| Command | Description |
+|---|---|
+| Pause Collection | Stops measuring the program; choose it again to go on. |
+| Clear | Removes what was measured. A program that still runs is measured again from now. |
+| Copy | Copies the samples and the events as comma-separated values. |
+| Export CSV | Saves the samples and the events as a CSV file. |
+
+The window's status line shows how long the program has run, its processor share now and on average, and its private bytes.
 
 @topic profiler
 @title Run|Profile

@@ -182,6 +182,7 @@
 3 DPI awareness=dpi_awareness
 3 The program's manifest=program_manifest
 3 Modern program header=modern_header
+3 Exception reports=exception_reports
 3 Target platform (Win64)=target_platform
 1 Environment Options
 2 Tools|Environment Options=env_options
@@ -218,6 +219,7 @@
 2 FPU window=fpu_window
 2 Memory Leaks window=memory_leaks
 2 Recording allocation stacks=leaks_record_stacks
+2 Diagnostic Tools window=diagnostic_tools
 2 Debugger options
 3 Tools|Debugger Options=debugger_options
 3 General=dbg_general

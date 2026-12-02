@@ -72,7 +72,7 @@ type
     Host: string;          // where it takes connections: the address it listens on, else the one it answered from
     Port: Word;
     Name: string;          // its computer's name
-    Windows: string;       // its Windows (SdSysInfo.WindowsDescription)
+    Windows: string;       // its Windows (SdDiag.WindowsDescription)
     Busy: Boolean;         // a client has it
   end;
   TRdFoundList = array of TRdFound;

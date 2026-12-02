@@ -109,6 +109,7 @@ type
     cbConsoleApp: TCheckBox;
     cbRemoteDebug: TCheckBox;
     chkModernHeader: TCheckBox;
+    chkExceptReports: TCheckBox;
     lkGroupBox7: TGroupBox;
     rbGenerateBPUs: TRadioButton;
     rbGenerateCObjs: TRadioButton;
@@ -303,7 +304,7 @@ const
     ('cbAssignConst', 'J'), ('cbDebugInfo', 'D'), ('cbLocalSymbols', 'L'), ('cbAssertions', 'C'));
   { the other check boxes that are an option each (checked: not 0); the D7 Studio section's in the
     order they are first written into a .dof }
-  CheckBoxes: array[0..15] of TOptionCheck = (
+  CheckBoxes: array[0..16] of TOptionCheck = (
     (Name: 'cbDebugDCU'; Section: ThemeSection; Key: 'DebugDCUs'; Default: 0),
     (Name: 'cbReportLeaks'; Section: ThemeSection; Key: ReportLeaksKey; Default: 1),
     (Name: 'cbShowHints'; Section: 'Compiler'; Key: 'ShowHints'; Default: 1),
@@ -319,7 +320,8 @@ const
     (Name: 'SpecialBuild'; Section: 'Version Info'; Key: 'Special'; Default: 0),
     (Name: 'PrivateBuild'; Section: 'Version Info'; Key: 'Private'; Default: 0),
     (Name: 'DLL'; Section: 'Version Info'; Key: 'DLL'; Default: 0),
-    (Name: 'RuntimePackages'; Section: 'Directories'; Key: 'UsePackages'; Default: 0));
+    (Name: 'RuntimePackages'; Section: 'Directories'; Key: 'UsePackages'; Default: 0),
+    (Name: 'chkExceptReports'; Section: ThemeSection; Key: ExceptReportsKey; Default: 0));
   { the folders and lists of Directories/Conditionals: combo box, .dof section and key, history list }
   DirCombos: array[0..7] of TOptionCombo = (
     ('ddOutputDir', 'Directories', 'OutputDir', 'hlOutputDirectorry'),

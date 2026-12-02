@@ -11,6 +11,61 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.5.0.0] - 2026-12-02
+
+### Added
+
+- **Projects**: Exception reports. _Project ▸ Options ▸ Linker ▸ Report unhandled exceptions_ makes a program report
+  every exception that nothing in it handles. A program with a window shows the error in a dialog - the stack under
+  its details, _Copy Report_ and a link to the report's file -, a console program writes the error and the file's name
+  to its error output; the report is appended to `<program>.crash.txt` beside the program, or under the user's local
+  application data when the program's folder cannot be written. A report holds the exception and where it happened,
+  its stack, up to five exceptions raised before it, the stack of every other thread, the loaded modules with their
+  versions and checksums, and the system: Windows, the code pages, the memory, the monitors and how long the program
+  ran. Each frame names its routine, and in the project's own units its source line: the build adds a table of the
+  program's routines and lines to the program itself, so a report names them on any computer, with no map file or
+  debug information beside the program. The stacks are walked as the debugger walks a stack, so they list the calls
+  that were running, not the return addresses that calls which had already returned left on the stack. The
+  project's sources do not change: the reporting code is linked in at the compile. An exception that ends the program
+  ends it with exit code 1, as before; an `Application.OnException` of the program's own, or a `TApplicationEvents`
+  with one, still handles its exceptions.
+- **IDE**: Diagnostic Tools (_View ▸ Debug Windows ▸ Diagnostic Tools_), for every program the IDE runs - under the
+  debugger, with _Run Without Debugging_, _Run ▸ Profile_ and the Test Explorer's runs. Graphs of its process memory
+  (private bytes and working set) and of its CPU over time, the times it stood at a breakpoint shaded, under a lane of
+  its events - stops, exceptions and debug output -, and a table of its counters - CPU, CPU time, private bytes,
+  working set, threads, handles, GDI and USER objects, page faults and I/O -, each now and at its peak. _Pause
+  Collection_ and _Clear_ control the session, _Copy_ and _Export CSV_ take its samples. The view opens in a column of
+  its own at the right edge of the window, the whole height, beside the other views; the _Debug Layout_ desktop shows
+  it while debugging.
+- **IDE**: Two desktops come ready-made, as in RAD Studio. _Default Layout_ is the default layout, for writing code
+  and designing forms; _Debug Layout_ is laid out for debugging - Call Stack, Watches and Local Variables on the left,
+  the Project Manager on the right with Diagnostic Tools in their column beside it, the Event Log, Breakpoints and
+  Thread Status across the whole width below, the design views and the other bottom views hidden. _Debug Layout_ is
+  the debug desktop unless another one is chosen, so the IDE changes to it when a debug session starts and back when
+  it ends. Both are ordinary saved desktops, to change or delete like any other; a desktop of your own with either
+  name is kept. _Reset Layout_ writes both again and makes _Default Layout_ the current desktop, and a new
+  installation starts with _Default Layout_.
+
+### Changed
+
+- **IDE**: In the default layout the Project Manager's group at the right is taller, with the Components view below
+  it.
+- **IDE**: Every view's tool bar lies inside the view's frame, as the Components view's did: one frame round the bar
+  and the view's content, with a little room above the buttons and at their left and right. In the File Explorer the
+  filter box sits right on the tree, both in that frame.
+- **IDE**: The File Explorer's tool bar shows its icons alone by default; _Show Captions_ in its menu shows the
+  buttons' captions again, and a choice made there is kept.
+- **Experts**: The Git expert's views and the AI Assistant have their tool bars inside the view's frame, as D7 Studio's
+  views do; the AI Assistant's provider box sits in that row with the same room round it as the buttons.
+
+### Fixed
+
+- **IDE**: A view's tool bar whose captions were shown and then hidden again (_Show Captions_ in its menu) kept buttons
+  as wide as their captions, with the icons at their left; the buttons are an icon's size again.
+- **IDE**: _Reset Layout_ also applies to the next start. With _Autosave Desktop_ off - Delphi 7's default - the IDE
+  started again with the layout saved last, so a reset lasted only until the IDE was closed; it now also clears that
+  layout and the one kept from before a debug session. The saved desktops are not touched.
+
 ## [1.4.0.0] - 2026-12-01
 
 ### Added
@@ -1106,7 +1161,8 @@ The first release.
   its settings. It also installs Microsoft's WinHelp viewer, which shows Delphi 7's help on
   Windows 10 and 11.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.4.0.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.5.0.0...HEAD
+[1.5.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.4.0.0...v1.5.0.0
 [1.4.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.3.0.0...v1.4.0.0
 [1.3.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.2.1.0...v1.3.0.0
 [1.2.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.2.0.0...v1.2.1.0

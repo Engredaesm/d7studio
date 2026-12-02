@@ -142,7 +142,9 @@ type
     { Help | About's personal note }
     iiHeart,
     { Project | Configuration Manager, the Project Manager's Build Configuration }
-    iiBuildConfig);
+    iiBuildConfig,
+    { View | Debug Windows | Diagnostic Tools }
+    iiDiagTools);
 
 const
   { the icons that also come at 32 x 32 (ICONS32, in this order): File | New | Other's items, and the

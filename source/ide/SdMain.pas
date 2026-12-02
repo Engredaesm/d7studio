@@ -28,7 +28,7 @@ uses
   SdCustomizeDlg, SdKeymaps, SdCpuView, SdDebugInspector, SdWatchViewFrame, SdTodo, SdAddTodoDlg, SdNewCompDlg, SdPackageViewFrame,
   SdPackageAddDlg, SdNavHistory, SdOptionsDlg, SdOtaCore, SdMessageView, SdResourceViewFrame, SdResources,
   SdResImage, SdResPage, SdOtaPalette, SdOtaViews, SdOtaToDo, SdNavBar, SdPageBar, SdZoom, SdHistory,
-  SdHistoryFrame, SdUpdate, SdRefactor, SdRefactorGen, SdRefactorClean, SdRefactorMove, SdRefactorView, SdMetrics, SdMetricsView, SdProfile, SdProfSampler, SdProfilerView, SdTests, SdTestView, SdNewTestDlg, SdCoverage, SdDbgLeaks, SdLeaksView, SdCallHierarchyFrame, SdTypeHierarchyFrame, SdTypeHierarchy,
+  SdHistoryFrame, SdUpdate, SdRefactor, SdRefactorGen, SdRefactorClean, SdRefactorMove, SdRefactorView, SdMetrics, SdMetricsView, SdProfile, SdProfSampler, SdProfilerView, SdTests, SdTestView, SdNewTestDlg, SdCoverage, SdDbgLeaks, SdLeaksView, SdProcStats, SdDiagView, SdCallHierarchyFrame, SdTypeHierarchyFrame, SdTypeHierarchy,
   SdRefactorDlg, SdRefactorListDlg, SdChangeParamsDlg, SdMacros, SdMacrosView, SdBookmarksView, SdMacroPlayDlg, SdFileExplorer, SdRichView, SdInsight, SdCodeLens, SdUnitIndex, SdQuickFix,
   SdUnitGraph, SdDiagram, SdCaptionBox;
 
@@ -206,9 +206,10 @@ type
     tbHistSep3: TToolButton;
     tbHistLabel: TToolButton;
     HistoryBar: TToolBar;
+    tbTabsSep: TToolButton;
     tbBrowseBack: TToolButton;
     tbBrowseForward: TToolButton;
-    FilesBar: TToolBar;
+    tbHistorySep: TToolButton;
     tbFileList: TToolButton;
     EventLogList: TListBox;
     StatusBar: TStatusBar;
@@ -886,6 +887,7 @@ type
     miViewMetrics: TMenuItem;
     miViewProfiler: TMenuItem;
     miViewLeaks: TMenuItem;
+    miViewDiagTools: TMenuItem;
     miViewBookmarks: TMenuItem;
     miProjectMetrics: TMenuItem;
     miUnitDependencies: TMenuItem;
@@ -928,6 +930,7 @@ type
     aViewMetrics: TAction;
     aViewProfiler: TAction;
     aViewLeaks: TAction;
+    aViewDiagTools: TAction;
     aViewBookmarks: TAction;
     aProjectMetrics: TAction;
     aUnitDependencies: TAction;
@@ -1472,6 +1475,10 @@ type
     FProfPanel: TSdDockPanel;        // ... its view of the dock
     FLeaksView: TLeaksView;          // FastMM4's leak reports of the programs debugged (SdLeaksView)
     FLeaksPanel: TSdDockPanel;       // ... its view of the dock
+    FDiagView: TDiagToolsView;       // the processor and memory of the program the IDE runs (SdDiagView)
+    FDiagPanel: TSdDockPanel;        // ... its view of the dock
+    FDiagPid: Cardinal;              // ... the process it follows (0: none)
+    FDiagStops: Integer;             // ... the debugger's StopCount it has marked
     FSampler: TSdSampler;            // ... the run being profiled (nil: none)
     FProfProcess: THandle;           // ... its program
     FProfProject: string;            // ... its project
@@ -1516,7 +1523,7 @@ type
     FDefaultButtons: string;         // the tool bar's buttons as the .dfm has them (Reset)
     FBarTooltips, FBarShortcuts: Boolean;    // Customize | Options
     FPageTabs: TSdFileTabs;          // the file tabs (SdTabStrip): tab I is FDocs[I]
-    FTabRow: TSdDockHost;            // the row above the pages: HistoryBar, the file tabs, FilesBar
+    FTabRow: TSdDockHost;            // the row above the pages: the file tabs, HistoryBar
     FEditWindow: TSciWindow;         // the window of the files' text, over the page shown (SciFileWindow)
     FHistory: TSdNavHistory;         // Back / Forward (SdNavHistory)
     FNavPage: TEditorPage;           // the page shown last: a jump starts at its caret
@@ -1525,6 +1532,7 @@ type
     FNavLock: Integer;               // > 0: what is shown now is no jump (Back itself, a desktop, the debugger)
     FLeftArea, FRightArea, FBottomArea: TSdDockArea;
     FBottomFullArea: TSdDockArea;    // along the window's bottom edge, under the left and right areas
+    FRightFullArea: TSdDockArea;     // along the window's right edge, beside the right area (Diagnostic Tools)
     FCenterAreas: array[TSdDockEdge] of TSdDockArea;   // inside the editor area, under the file tabs
     FProjPanel, FCodeExpPanel, FObjTreePanel, FInspPanel: TSdDockPanel;
     FBottomPanels: array[0..8] of TSdDockPanel;   // Messages .. Error List, indexed BT_MESSAGES .. BT_ERRORS
@@ -1907,6 +1915,8 @@ type
     procedure DesktopState(out Shown, Debug: string);
     procedure RenameNamedDesktop(const OldName, NewName: string);
     procedure ResetDesktop;
+    procedure ArrangeForDebugging;
+    procedure WritePresetDesktops(Always: Boolean);
     procedure DesktopExecute(Sender: TObject);
     { the saved desktop shown is Name ('': none): the title bar's box and the menu's check follow }
     procedure ShowDesktopsPlace;
@@ -1932,6 +1942,7 @@ type
       Editor Options | Multi-line file tabs on the tabs (their titles again: a new window has the
       code page's only) }
     procedure FitTabRow;
+    procedure FocusDoc(Doc: TWinControl);
     procedure TabsResized(Sender: TObject);
     procedure ApplyMultiLineTabs;
     { Edit | Form Designer | Hide Non-Visual Components: Environment Options' Show non-visual components the other way
@@ -2139,6 +2150,10 @@ type
     procedure DebugLeaks(Sender: TObject; Report: TDbgLeakNode);
     procedure LeaksChanged(Sender: TObject);
     procedure LeaksRecordStacks(Sender: TObject);
+    procedure DiagStart(Pid: Cardinal; const Name: string);
+    procedure DiagFollowDebugger;
+    procedure DiagLogEvent(Sender: TObject; Kind: TDbgLogKind; const Text: string);
+    procedure DiagTick(Sender: TObject);
     procedure DebugStateChange(Sender: TObject);
     procedure StopDebugNow;
     procedure RunStateChanged(Running, Active: Boolean);
@@ -2164,6 +2179,7 @@ type
     procedure CompBarAdd(Sender: TObject; Cls: TComponentClass; var Done: Boolean);
     procedure CompBarCanAdd(Sender: TObject; var Allowed: Boolean);
     procedure CompBarStatus(Sender: TObject);
+    procedure CompBarToolBar(Sender: TObject);
     procedure CompBarCanDrop(Sender: TObject; const ScreenPt: TPoint; var Accept: Boolean);
     procedure CompBarDrop(Sender: TObject; Cls: TComponentClass; const ScreenPt: TPoint; var Done: Boolean);
     function PaletteToolClick(Designer: TFormDesigner; const ScreenPt: TPoint; Shift: TShiftState): Boolean;
@@ -2300,6 +2316,22 @@ uses
   SdImportDlg, SdRichDoc, SdHelp, SdDbgRemote, SdRemoteDeploy, SdBuildConfigs;
 
 {$R *.dfm}
+
+type
+  { the row of the file tabs: its client area begins the tab control's row inset left of its edge, so
+    that the tab control (alClient) starts there and its first tab lines up with the pages' frame below;
+    Windows still hit-tests its tabs where it draws them }
+  TFileTabRow = class(TSdDockHost)
+  protected
+    FTabs: TSdFileTabs;
+    procedure AdjustClientRect(var Rect: TRect); override;
+  end;
+
+procedure TFileTabRow.AdjustClientRect(var Rect: TRect);
+begin
+  inherited AdjustClientRect(Rect);
+  if FTabs <> nil then Dec(Rect.Left, FTabs.RowInset);
+end;
 
 var
   { the last help request - file, command, topic or keyword -, which the test command lasthelp
@@ -3756,6 +3788,7 @@ begin
   FDebug.AddressFunc := ParseAddress;
   FDebug.OnRunning := DebugRunning;
   FDebug.Debugger.OnLeaks := DebugLeaks;
+  FDebug.OnLogEvent := DiagLogEvent;
   FValuesBefore := THashedStringList.Create;
   FValuesNow := THashedStringList.Create;
   CompletionPopup := TCompletionPopup.Create(Self);
@@ -3886,24 +3919,22 @@ begin
 
   FDock.AutoDragDocking := EnvOptions.AutoDragDocking;
   FDock.Center := CenterPanel;
-  UIEmptyPicture(CenterPanel, 'BACKDROP', 420, 30);
-  { the row of the file tabs above the pages, shown with the first page: before the tabs the tool
-    bar of Back and Forward, the file history (Delphi 7 has them at the end of the row, where they
-    stood next to the tabs' scroll arrows), after them the drop-down of the open files (FilesBar). A host without CS_HREDRAW /
+  UIEmptyPicture(CenterPanel, 'BACKDROP', 250, 30);
+  { the row of the file tabs above the pages, shown with the first page: the tabs, then at the row's
+    right end one tool bar (HistoryBar): a separator from the tabs, Back and Forward, the file history
+    (as Delphi 7 has them, at the end of the row), a separator and the drop-down of the open files. A host without CS_HREDRAW /
     CS_VREDRAW: a resize repaints what it uncovers only. The dock places it across the centre,
     above the centre areas and the pages (TSdDock.CenterHeader) }
-  FTabRow := TSdDockHost.Create(Self);
+  FTabRow := TFileTabRow.Create(Self);
   FTabRow.Visible := False;
   FDock.CenterHeader := FTabRow;
   FPageTabs := TSdFileTabs.Create(Self);
+  TFileTabRow(FTabRow).FTabs := FPageTabs;
   FPageTabs.Parent := FTabRow;
   FPageTabs.Align := alClient;
   HistoryBar.Parent := FTabRow;
-  HistoryBar.Align := alLeft;
+  HistoryBar.Align := alRight;
   HistoryBar.Visible := True;
-  FilesBar.Parent := FTabRow;
-  FilesBar.Align := alRight;
-  FilesBar.Visible := True;
   FPageTabs.TabStop := False;
   FPageTabs.MultiLine := EditorOptions.MultiLineTabs;
   FPageTabs.RaggedRight := True;         // in rows: each tab as wide as its title, not stretched
@@ -3934,9 +3965,11 @@ begin
   SdZoom.OnEditorZoom := EditorZoomChanged;
   SdHistory.OnHistoryChanged := HistoryFileChanged;
   LoadWheelZoomKey;
-  { the outer bottom area first: it spans the whole width, under the left and right areas; the
-    bottom area last: under the editor only }
+  { the outer bottom area first: it spans the whole width, under the left and right areas; then the
+    outer right area, from the tool row down to it, beside the right area; the bottom area last:
+    under the editor only }
   FBottomFullArea := FDock.AddArea('BottomFull', deBottom, 150, True);
+  FRightFullArea := FDock.AddArea('RightFull', deRight, 300, True);
   FLeftArea := FDock.AddArea('Left', deLeft, 232);
   FRightArea := FDock.AddArea('Right', deRight, 232);
   FBottomArea := FDock.AddArea('Bottom', deBottom, 150);
@@ -4001,7 +4034,7 @@ begin
   FObjTreePanel.FormerName := 'Structure';
   FInspPanel := FDock.AddPanel(FInspector, 'ObjectInspector', 'Object Inspector', FLeftArea);
   { the right area as RAD Studio's: Project Manager's group above the Components view }
-  FProjPanel := FDock.AddPanel(FProjView, 'ProjectManager', 'Project Manager', FRightArea, 200);
+  FProjPanel := FDock.AddPanel(FProjView, 'ProjectManager', 'Project Manager', FRightArea, 320);
   FProjPanel.ToolBar := FProjView.Bar;
   FProjPanel.TabText := 'Project';
   FProjPanel.FocusControl := FProjView.Tree;
@@ -4049,8 +4082,8 @@ begin
   FInspPanel.FocusControl := FInspector.Grid;
   FCompPanel.FocusControl := FCompBar.List;
   FCompBar.List.PopupMenu := FCompBar.CompPopup;
-  FCompBar.Bar.PopupMenu := FCompBar.CompPopup;      // its bar lies in the view, not in the dock
   FCompPanel.PopupMenu := FCompBar.CompPopup;
+  FCompBar.OnToolBarChange := CompBarToolBar;
   { the count and the sort order at the view's foot }
   FCompPanel.ShowStatus := True;
   FCompBar.OnStatusChange := CompBarStatus;
@@ -4304,6 +4337,17 @@ begin
   FLeaksPanel.StatusAction := FLeaksView.aLeakStacks;
   FLeaksPanel.ShowStatus := True;
   FDock.HidePanel(FLeaksPanel);
+  { the processor and memory of the program the IDE runs: a column of its own at the window's right edge, the whole
+    height, beside the right area's views (an arrangement that does not name it leaves it there) }
+  FDiagView := TDiagToolsView.Create(Self);
+  FDiagView.OnMenuPopup := PaneMenuPopup;
+  FDiagView.OnTick := DiagTick;
+  FDiagPanel := FDock.AddPanel(FDiagView, 'DiagnosticTools', 'Diagnostic Tools', FRightFullArea);
+  FDiagPanel.ToolBar := FDiagView.Bar;
+  FDiagPanel.FocusControl := FDiagView.CounterList;
+  FDiagPanel.PopupMenu := FDiagView.DiagPopup;
+  FDiagPanel.ShowStatus := True;
+  FDock.HidePanel(FDiagPanel);
   { Delphi's package editors: one view for each open package (NewPackageView), the first made now
     for the arrangement to place }
   FPkgViews := TList.Create;
@@ -4359,7 +4403,7 @@ begin
   FBottomPanels[BT_TODO].PopupMenu := FTodoView.TodoPopup;
   AddDockItems([FTestView.TestPopup, FProjView.ProjPopup, FCodeExp.ExpPopup, FObjTree.ObjTreePopup, FInspector.InspPopup, FCompBar.CompPopup, FWatchView.WatchPopup, FDebugInsp.DebugInspPopup,
     MsgHintsPopup, FBrowser.BrowserPopup, FCallView.CallPopup, FTypeView.TypePopup, FTypeLibView.TypeLibPopup, FResView.ResPopup, MsgPopup, FBreakView.BreakPopup,
-    FBreakView.BreakItemPopup, StackPopup, LocalsPopup, LogPopup, FTodoView.TodoPopup, FCpuView.CpuPopup, FRefView.RefPopup, FMacroView.MacroPopup, FMetricsView.MetricsPopup, FProfView.ProfPopup, FLeaksView.LeakPopup, FBookmarkView.BookmarkPopup, FFileExp.FxPopup, DockPopup]);
+    FBreakView.BreakItemPopup, StackPopup, LocalsPopup, LogPopup, FTodoView.TodoPopup, FCpuView.CpuPopup, FRefView.RefPopup, FMacroView.MacroPopup, FMetricsView.MetricsPopup, FProfView.ProfPopup, FLeaksView.LeakPopup, FDiagView.DiagPopup, FBookmarkView.BookmarkPopup, FFileExp.FxPopup, DockPopup]);
   { a view without a menu of its own - an expert's, made later too - has the dock's commands alone
     on its caption, its tab and its auto-hide tab (TSdDock.CaptionMenu) }
   FDock.CaptionMenu := DockPopup;
@@ -4369,9 +4413,14 @@ begin
   { Automatically show Explorer: the Code Explorer of an arrangement that does not name it (the
     first start, one saved before it was there) }
   if not EnvOptions.ExAutoShow then FDock.HidePanel(FCodeExpPanel);
-  { D7 Studio's own layout, before a saved one replaces it: the Desktops dialog's Reset Layout }
+  { D7 Studio's own layout, before a saved one replaces it: the Desktops dialog's Reset Layout and the Default Layout
+    desktop; beside it the Debug Layout desktop's, made from it, and then the own layout again }
   FDefaultArrangement := TMemIniFile.Create('');
   FDock.Save(FDefaultArrangement, 'Default');
+  ArrangeForDebugging;
+  FDock.Save(FDefaultArrangement, 'Debug');
+  FDock.Load(FDefaultArrangement, 'Default');
+  WritePresetDesktops(False);
   LoadArrangement(StartArrangement);
   LoadBands;
   { the tool bars' host: a flat line under its bands and 2 px of padding below the line }
@@ -6462,7 +6511,7 @@ begin
     L.Add(Format('bars=%s@%d,%d %dx%d;', [MainBar.Name, MainBar.Left, MainBar.Top, MainBar.Width, MainBar.Height]));
     { the tool bars' controls by position: the main one, the Desktops bar at the row's right end,
       Back / Forward before the file tabs, the open files' drop-down after them }
-    L.Add('toolbuttons=' + BarButtons(MainBar) + BarButtons(DesktopBar) + BarButtons(HistoryBar) + BarButtons(FilesBar));
+    L.Add('toolbuttons=' + BarButtons(MainBar) + BarButtons(DesktopBar) + BarButtons(HistoryBar));
     L.Add('panes=' + FDock.DebugText);
     { the focused control and the group whose caption shows it }
     if Screen.ActiveControl <> nil then S := Screen.ActiveControl.ClassName + ':' + Screen.ActiveControl.Name
@@ -6569,6 +6618,7 @@ begin
     else S := Format('%d finished=%d %s', [Ord(FTestRun.Kind), Ord(FTestRun.Finished), FTestRun.Summary]);
     L.Add(Format('testrun=%s jobs=%d cover=%d status=%s', [S, FTestJobs.Count, Ord(FTestCover <> nil), FTestPanel.StatusText]));
     L.Add('leaks=' + FLeaksView.DebugText);
+    L.Add('diag=' + FDiagView.DebugText);
     if ActivePage <> nil then L.Add('heat=' + ActivePage.Editor.HeatDump);
     if ActivePage <> nil then L.Add('coverage=' + ActivePage.Editor.CoverageDump);
     if ActivePage <> nil then L.Add('testmarks=' + ActivePage.TestMarksDump);
@@ -10807,27 +10857,13 @@ end;
 { a saved desktop under another name (one not taken, or the same in another case): its arrangement,
   and its roles - the current one, the debug desktop, the one shown - go with it }
 procedure TAppBuilder.RenameNamedDesktop(const OldName, NewName: string);
-var
-  L: TStringList;
-  I: Integer;
-  N: string;
 begin
   if (NewName = '') or not Settings.ValueExists('Desktops', OldName) then Exit;
-  L := TStringList.Create;
-  try
-    { read first, then written: a name that differs only in case is the same section and key }
-    Settings.ReadSectionValues('Desktop:' + OldName, L);
-    Settings.EraseSection('Desktop:' + OldName);
-    Settings.DeleteKey('Desktops', OldName);
-    for I := 0 to L.Count - 1 do
-    begin
-      N := L.Names[I];
-      Settings.WriteString('Desktop:' + NewName, N, Copy(L[I], Length(N) + 2, MaxInt));
-    end;
-    Settings.WriteString('Desktops', NewName, '1');
-  finally
-    L.Free;
-  end;
+  { a name that differs only in case is the same section and key }
+  CopyIniSection(Settings, 'Desktop:' + OldName, Settings, 'Desktop:' + NewName);
+  if not SameText(OldName, NewName) then Settings.EraseSection('Desktop:' + OldName);
+  Settings.DeleteKey('Desktops', OldName);
+  Settings.WriteString('Desktops', NewName, '1');
   if SameText(Settings.ReadString('Desktops', '.Current', ''), OldName) then
     Settings.WriteString('Desktops', '.Current', NewName);
   if SameText(Settings.ReadString('Desktops', '.Debug', ''), OldName) then
@@ -10836,13 +10872,88 @@ begin
   if SameText(FShownDesktop, OldName) then ShowDesktopName(NewName);
 end;
 
-{ D7 Studio's own layout on screen (as it is when there are no settings): no saved desktop is shown,
-  nor the current one any more - the next start without Autosave Desktop shows the layout saved last }
+{ D7 Studio's two desktops (WritePresetDesktops) }
+const
+  DefaultLayoutName = 'Default Layout';
+  DebugLayoutName = 'Debug Layout';
+
+{ D7 Studio's own layout (as it is when there are no settings), on screen and at the next start: the layout saved
+  last ([Panes]) goes - the start without Autosave Desktop would show it -, and the Default Layout desktop, which
+  is that layout, becomes the desktop shown and the current one. While the debug desktop is shown, the layout it
+  gives way to when the debugger stops is the default as well; otherwise the one kept from before a debug session
+  goes. The named desktops stay, and the Default Layout and the Debug Layout are D7 Studio's again }
 procedure TAppBuilder.ResetDesktop;
 begin
   LoadArrangement('Default', FDefaultArrangement);
-  Settings.DeleteKey('Desktops', '.Current');
-  ShowDesktopName('');
+  Settings.EraseSection(PaneSection);
+  if FDebugDesktop then
+  begin
+    SaveNamedDesktop('.Saved');
+    FDesktopBeforeDebug := DefaultLayoutName;
+  end
+  else
+    DeleteNamedDesktop('.Saved');
+  WritePresetDesktops(True);
+  Settings.WriteString('Desktops', '.Current', DefaultLayoutName);
+  ShowDesktopName(DefaultLayoutName);
+end;
+
+{ The Debug Layout desktop's arrangement, made from D7 Studio's own on screen as RAD Studio's Debug Layout has it:
+  Call Stack, Watches and Local Variables one above another on the left, the Project Manager on the right with
+  Diagnostic Tools in its column beside it at the window's edge, the Event Log, Breakpoints and Thread Status as
+  tabs across the whole width below; the other views - the designer's (Code Explorer, Object TreeView, Object
+  Inspector, File Explorer, Components) and the bottom group's (Messages, Error List, Search Results, To-Do List
+  ...) - hidden }
+procedure TAppBuilder.ArrangeForDebugging;
+var
+  Rest: TSdDockGroup;
+begin
+  FDock.HidePanel(FCodeExpPanel);
+  FDock.HidePanel(FObjTreePanel);
+  FDock.HidePanel(FInspPanel);
+  FDock.HidePanel(FFileExpPanel);
+  FDock.HidePanel(FCompPanel);
+  FDock.ShowPanel(FProjPanel);
+  Rest := FBottomPanels[BT_MESSAGES].Group;
+  FDock.MovePanel(FBottomPanels[BT_STACK], FLeftArea);
+  FDock.MovePanel(FBottomPanels[BT_WATCHES], FLeftArea);
+  FDock.MovePanel(FBottomPanels[BT_LOCALS], FLeftArea);
+  FDock.SizeGroup(FBottomPanels[BT_STACK].Group, 170);
+  FDock.SizeGroup(FBottomPanels[BT_WATCHES].Group, 140);
+  FDock.MovePanel(FBottomPanels[BT_LOG], FBottomFullArea);
+  FDock.TabPanel(FBottomPanels[BT_BREAKS], FBottomPanels[BT_LOG].Group);
+  FDock.TabPanel(FMachinePanels[0], FBottomPanels[BT_LOG].Group);
+  FDock.ShowPanel(FBottomPanels[BT_BREAKS]);
+  FDock.ShowPanel(FMachinePanels[0]);
+  FDock.ShowPanel(FBottomPanels[BT_LOG]);
+  FDock.HideGroup(Rest);
+  FDock.ShowPanel(FDiagPanel);
+end;
+
+{ D7 Studio's two desktops, ordinary saved ones: the Default Layout, its own layout ([Default]), and the Debug Layout
+  (ArrangeForDebugging, [Debug]) - made once, at the first start that has them (a desktop of the user's of that name
+  stays as it is), and made again by Reset Layout (Always). The Debug Layout made becomes the debug desktop where
+  none is chosen; the Default Layout made becomes the current desktop where none is and no layout was saved last
+  ([Panes]) - a new installation, which starts with the default layout then, names it (FormCreate shows the current
+  desktop after CreatePanes) }
+procedure TAppBuilder.WritePresetDesktops(Always: Boolean);
+
+  function Put(const Name, Section: string): Boolean;
+  begin
+    Result := Always or not Settings.ValueExists('Desktops', Name);
+    if not Result then Exit;
+    CopyIniSection(FDefaultArrangement, Section, Settings, 'Desktop:' + Name);
+    Settings.WriteString('Desktops', Name, '1');
+  end;
+
+begin
+  if not Always and Settings.ValueExists('Desktops', '.Layouts') then Exit;
+  if Put(DefaultLayoutName, 'Default') and (Settings.ReadString('Desktops', '.Current', '') = '') and
+    not Settings.SectionExists(PaneSection) then
+    Settings.WriteString('Desktops', '.Current', DefaultLayoutName);
+  if Put(DebugLayoutName, 'Debug') and (Settings.ReadString('Desktops', '.Debug', '') = '') then
+    SetDebugDesktop(DebugLayoutName);
+  Settings.WriteString('Desktops', '.Layouts', '1');
 end;
 
 { the menu of the desktops - the title bar's box, and the drop-down of a Desktops button that
@@ -11372,10 +11483,12 @@ begin
     if not FTabRow.Visible then
     begin
       { as high as the tab control makes its tabs (it has one now); the buttons fill it. A tool
-        button is never lower than its image and frame: when the tabs are lower (a small UI
-        font), they are raised to the buttons (FitRowHeight) - else the row cut the buttons off }
-      FitTabRow;
+        button is never lower than its image and frame - comctl32 keeps it that high when asked for
+        less: when the tabs are lower (a small UI font), they are raised to the buttons
+        (FitRowHeight) - else the row cut the buttons off }
+      HistoryBar.ButtonHeight := 1;
       FPageTabs.FitRowHeight(UIToolButtonHeight(HistoryBar));
+      FTabRow.Realign;                   // the row's inset is known now (TFileTabRow)
       FitTabRow;
       FTabRow.Visible := True;
     end;
@@ -11397,7 +11510,6 @@ procedure TAppBuilder.FitTabRow;
 begin
   if FTabRow.Height <> FPageTabs.StripHeight then FTabRow.Height := FPageTabs.StripHeight;
   HistoryBar.ButtonHeight := FPageTabs.RowHeight;
-  FilesBar.ButtonHeight := FPageTabs.RowHeight;
 end;
 
 { the tabs went into more or fewer rows }
@@ -11729,6 +11841,9 @@ var
 begin
   Swap := not Page.Visible;
   if Swap then UIBeginSwap(CenterPanel);
+  { a closed file's tab goes in the paint that shows the page coming up - painted at once, the tab
+    went first and its page only at the swap's paint }
+  if Swap and (Old <> nil) then UISwapCompanion(CenterPanel, FPageTabs);
   try
     if Swap then
     begin
@@ -11770,6 +11885,7 @@ procedure TAppBuilder.ActivatePage(Page: TWinControl);
 var
   Idx: Integer;
   P: TEditorPage;
+  Came: Boolean;
 begin
   Idx := FDocs.IndexOf(Page);
   if Idx < 0 then Exit;
@@ -11785,7 +11901,7 @@ begin
       FCodeExp.Modified;
     end;
     UpdateStatus;
-    if Active then TSdResPage(Page).FocusEditor;
+    FocusDoc(Page);
     Exit;
   end;
   P := TEditorPage(Page);
@@ -11798,12 +11914,16 @@ begin
   if FPageTabs.TabIndex <> Idx then FPageTabs.TabIndex := Idx;
   { its form with what its frames and ancestors changed meanwhile, before it shows }
   if P.DesignView and not FClosing then P.FollowAncestors;
+  Came := not P.Visible;
   SwapPage(P, nil);
   PageViewChanged(P);
   UpdateStatus;
   { a file of another project of the group: code insight with that project's units and paths }
   if not FClosing and not FClosingAll and (CodeInsightProject <> FCIProject) then ConfigureCodeInsight;
-  if P.CodeView and P.Editor.CanFocus and Active then P.Editor.SetFocus;
+  { the keyboard to the view shown: the code always (as before), another view - the designed form, the
+    diagram ... - when its page came up, not when a page already shown is activated again (an expert
+    showing it from a window of its own keeps the keyboard there) }
+  if P.CodeView or Came then FocusDoc(P);
   OtaModules.PageActivated(P);
   if not FClosing and (FFileExp <> nil) then FFileExp.ActiveFileChanged;
 end;
@@ -11834,8 +11954,18 @@ begin
   if (Index >= 0) and (Index < FDocs.Count) then CloseDoc(TWinControl(FDocs[Index]), True);
 end;
 
+{ the keyboard to Doc's view - a file's (the code, the designed form, the diagram ...) or a resource's
+  editor - while the main window is active }
+procedure TAppBuilder.FocusDoc(Doc: TWinControl);
+begin
+  if not Active then Exit;
+  if Doc is TEditorPage then TEditorPage(Doc).FocusView
+  else if Doc is TSdResPage then TSdResPage(Doc).FocusEditor;
+end;
+
 { middle button on a file tab closes the file; the right button activates its tab and shows
-  the tab menu }
+  the tab menu; the left button gives its page's view the keyboard - also the tab chosen already,
+  which changes nothing (no OnChange) while another view has the keyboard }
 procedure TAppBuilder.TabsMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   I: Integer;
@@ -11843,7 +11973,9 @@ var
 begin
   I := FPageTabs.IndexOfTabAt(X, Y);
   if (I < 0) or (I >= FDocs.Count) then Exit;
-  if Button = mbMiddle then
+  if Button = mbLeft then
+    FocusDoc(TWinControl(FDocs[I]))     // the tab control chose it already (OnChange ran before)
+  else if Button = mbMiddle then
     TabsClose(Sender, I)
   else if Button = mbRight then
   begin
@@ -12074,15 +12206,29 @@ begin
   Follower := FollowingPage(Page, nil);
   Shown := Page.Visible;
   Active := ActiveDoc;
-  if Swap and (Follower <> nil) and Shown then SwapPage(Follower, Page) else FreePage(Page);
   if Follower = nil then
   begin
+    { the last page: it, the editor's window and the navigation bar hidden, then the tabs' row - the
+      dock lays the centre out and paints it empty, picture and all, in one pass - and only then the
+      page and its tab freed. Freed first, the tab went at once (the tab control paints inside
+      TCM_DELETEITEM) and the editor's window, still shown, moved up with the centre over the row's
+      place until the empty centre was painted }
+    if Shown and not FClosing then
+    begin
+      FEditWindow.Follow(nil);
+      FNavBar.Follow(nil, False);
+      if Page is TEditorPage then TEditorPage(Page).CloseCodePopups;
+      Page.Visible := False;
+    end;
     FTabRow.Visible := False;
+    FreePage(Page);
     UpdateStatus;
-  end
-  else if Swap then
-    { the follower comes up when the page went from view (or ClosePage showed it already in
-      place of a form's text); a page closed in the background leaves the page shown and its tab }
+    Exit;
+  end;
+  if Swap and Shown then SwapPage(Follower, Page) else FreePage(Page);
+  { the follower comes up when the page went from view (or ClosePage showed it already in place of a
+    form's text); a page closed in the background leaves the page shown and its tab }
+  if Swap then
     if Shown or Follower.Visible or (Active = Page) or (Active = nil) then ActivatePage(Follower)
     else FPageTabs.TabIndex := FDocs.IndexOf(Active);
 end;
@@ -14010,6 +14156,7 @@ begin
   if ActivePage <> nil then
   begin
     Here := PagePlace(ActivePage);
+    FHistory.Left(Here);                 // the place left keeps the caret's line (Forward / Back returns to it)
     while (I >= 0) and (I < FHistory.Count) and SamePlace(FHistory[I], Here) do Inc(I, Step);
   end;
   ShowPlace(I);
@@ -14385,6 +14532,12 @@ begin
   begin
     MakeTestHost(Src);
     Copied := True;
+  end
+  { the exception reports' units, from D7 Studio's resources, linked into the program }
+  else if P.ExceptionReports then
+  begin
+    FScratch.LinkExceptionReports(P, Src);
+    Copied := True;
   end;
   if Copied then Result := CompilerPath(FScratch.Prepare(P, Src));
 end;
@@ -14392,13 +14545,8 @@ end;
 { the project source Src (as the compiler reads it) made a test host's: the runner unit, from D7 Studio's resources, in
   the scratch build and in its uses clause, its main block the runner's call }
 procedure TAppBuilder.MakeTestHost(var Src: string);
-var
-  Runner: string;
-  Lost: Boolean;
 begin
-  Runner := FScratch.AddUnit(FTestHostDir + TestRunnerUnit + '.pas', TestRunnerSource, '');
-  if not FScratch.Utf8Compiler then Runner := IdeToSystem(Runner, Lost);
-  DprAddUnit(Src, TestRunnerUnit, Runner, '');
+  FScratch.LinkUnit(Src, FTestHostDir, TestRunnerUnit, TestRunnerSource);
   DprSetMainBlock(Src, TestRunnerCall);
 end;
 
@@ -14455,7 +14603,7 @@ var
   Hinted: TList;
   M: TCompilerMessage;
   Utf8, Utf8Dcc, HighText: Boolean;
-  Missing, ProjSrc, Data, Whose, Exe: string;
+  Missing, ProjSrc, Data, Whose, Exe, Map: string;
   Major, Minor: Word;
   Dpi, OwnDpi: TSdDpiAwareness;
   Level, OwnLevel: TSdExecutionLevel;
@@ -14713,7 +14861,9 @@ begin
           end
           else
             Major := 6;
-        FCompiler.FinishNextRun(Exe, Major, Minor, ForDebug and (P.OptInt('Linker', 'DebugInfo', 0) = 0));
+        { exception reports: the symbol table of the detailed map the linker wrote beside the program }
+        if (FTestHostDir = '') and P.ExceptionReports then Map := ChangeFileExt(Exe, '.map') else Map := '';
+        FCompiler.FinishNextRun(Exe, Major, Minor, ForDebug and (P.OptInt('Linker', 'DebugInfo', 0) = 0), Map);
       end;
       if EnvOptions.ShowCompilerProgress then
         { Delphi's "Compiling" dialog; before a run, in a batch of compiles and after any compile
@@ -15295,6 +15445,69 @@ begin
     FLeaksPanel.StatusText := FLeaksView.Summary;
 end;
 
+{ the Diagnostic Tools follow the program Pid the IDE started on this machine (Name: its file's name) - with the
+  debugger, without it, profiled, a test host -, shown or not: a run does not bring the view forward (the Debug
+  desktop shows it while the debugger runs) }
+procedure TAppBuilder.DiagStart(Pid: Cardinal; const Name: string);
+begin
+  if (FDiagView = nil) or FClosing or (Pid = 0) or (Pid = FDiagView.ProcessId) then Exit;
+  FDiagPid := Pid;
+  FDiagStops := FDebug.StopCount;
+  if Name = '' then FDiagView.Start(Pid, Format('Process %d', [Pid]))
+  else FDiagView.Start(Pid, Name);
+end;
+
+{ the debugger's session (its state changed): its program followed - one on another machine cannot be read from
+  here -, its stops marked as long as they last }
+procedure TAppBuilder.DiagFollowDebugger;
+const
+  StopNames: array[TDbgStopReason] of string = ('Stopped', 'Entry point', 'Breakpoint', 'Step', 'Paused',
+    'Exception', 'Run to cursor');
+var
+  D: TDebugger;
+  S: string;
+begin
+  if (FDiagView = nil) or not FDebug.Active then Exit;
+  D := FDebug.Debugger;
+  if (D.ProcessId <> 0) and (D.ProcessId <> FDiagPid) then
+    if (D.Target <> nil) and D.Target.IsRemote then
+    begin
+      FDiagPid := D.ProcessId;
+      FDiagView.Unavailable(ExtractFileName(D.ExeName) + ' runs on another machine: the Diagnostic Tools read ' +
+        'programs that run on this one.');
+    end
+    else
+      DiagStart(D.ProcessId, ExtractFileName(D.ExeName));
+  if D.ProcessId <> FDiagPid then Exit;
+  if not FDebug.Paused then
+    FDiagView.Resumed
+  else if FDebug.StopCount <> FDiagStops then
+  begin
+    FDiagStops := FDebug.StopCount;
+    S := StopNames[FDebug.StopReason];
+    if FDebug.ExecFile <> '' then S := Format('%s at %s, line %d', [S, ExtractFileName(FDebug.ExecFile),
+      FDebug.ExecLine]);
+    FDiagView.Stopped(S);
+  end;
+end;
+
+{ the debugger's exceptions and debug strings: events of the program the Diagnostic Tools follow }
+procedure TAppBuilder.DiagLogEvent(Sender: TObject; Kind: TDbgLogKind; const Text: string);
+begin
+  if (FDiagView = nil) or (FDebug.Debugger.ProcessId <> FDiagPid) then Exit;
+  case Kind of
+    lkException: FDiagView.AddEvent(peException, Text);
+    lkDebugString: FDiagView.AddEvent(peOutput, Text);
+  end;
+end;
+
+{ a sample of the Diagnostic Tools: their status line }
+procedure TAppBuilder.DiagTick(Sender: TObject);
+begin
+  if (FDiagPanel = nil) or FClosing then Exit;
+  FDiagPanel.StatusText := FDiagView.Summary;
+end;
+
 { Record Stacks of the Memory Leaks view (also its Go to Code on a report without stacks and its status line):
   the active program's FastMM4 in FullDebugMode - the FastMM4 unit first in its uses clause under the define
   FULLDEBUG, FULLDEBUG among its conditional defines, a release build drops the define -, then it runs again under
@@ -15580,6 +15793,7 @@ begin
   end;
   { the experts' debugger notifiers (process created / destroyed, threads stopped / running) }
   OtaDebugStateChanged;
+  DiagFollowDebugger;
   { ended, or stopped where there is no source (the CPU view shows the place): no arrow; while it
     runs the arrow goes with DebugRunning (a step keeps it until the next one is set: no blink) }
   if not FDebug.Active or (FDebug.Paused and (FDebug.ExecLine = 0)) then ClearExecMarkers;
@@ -15902,6 +16116,14 @@ begin
   FCompPanel.StatusText := FCompBar.StatusText;
   FCompPanel.StatusColor := FCompBar.List.Color;
   FCompPanel.StatusTextColor := FCompBar.CategoryLabel.Font.Color;
+end;
+
+{ the Components view's tool bar, while its Tool Bar option is on, is its panel's: the dock lays it out above the
+  view's header }
+procedure TAppBuilder.CompBarToolBar(Sender: TObject);
+begin
+  if FCompPanel = nil then Exit;
+  if FCompBar.ToolBar then FCompPanel.ToolBar := FCompBar.Bar else FCompPanel.ToolBar := nil;
 end;
 
 { Add to Form can add: a form is being designed }
@@ -16951,7 +17173,9 @@ begin
           Result := FTestCover.Start(Err);
           if not Result then
             MessageBox(Handle, PChar('Cannot run ' + Host + BlockedExeHint(Host, SysErrorMessage(Err))), AppTitle,
-              MB_OK or MB_ICONERROR);
+              MB_OK or MB_ICONERROR)
+          else
+            DiagStart(FTestCover.ProcessId, ExtractFileName(Host));
         end;
     end;
   finally
@@ -20110,6 +20334,7 @@ begin
   else if Sender = aViewMetrics then ViewDockPanel(FMetricsPanel)
   else if Sender = aViewProfiler then ViewDockPanel(FProfPanel)
   else if Sender = aViewLeaks then ViewDockPanel(FLeaksPanel)
+  else if Sender = aViewDiagTools then ViewDockPanel(FDiagPanel)
   else if Sender = aViewBookmarks then ViewDockPanel(FBookmarkPanel)
   else if Sender = aViewErrorList then ViewDockPanel(FBottomPanels[BT_ERRORS])
   else if Sender = DebugBreakPointsCommand then ViewDockPanel(FBottomPanels[BT_BREAKS])
@@ -21749,7 +21974,9 @@ begin
   end;
   if not Result then
     MessageBox(Handle, PChar('Cannot run ' + Exe + BlockedExeHint(Exe, SysErrorMessage(GetLastError))),
-      AppTitle, MB_OK or MB_ICONERROR);
+      AppTitle, MB_OK or MB_ICONERROR)
+  else if Process <> 0 then
+    DiagStart(GetProcessId(Process), ExtractFileName(Exe));
 end;
 
 { Run | Run Without Debugging: compiles, then starts the program (or the host application) }

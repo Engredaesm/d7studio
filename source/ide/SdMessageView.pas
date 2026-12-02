@@ -70,6 +70,7 @@ begin
   FTabs := TSdTabStrip.Create(Self);
   FTabs.Parent := Self;
   FTabs.Side := tsBottom;
+  FTabs.OuterLine := True;
   FTabs.Visible := False;
   FTabs.OnChange := TabsChange;
 end;
