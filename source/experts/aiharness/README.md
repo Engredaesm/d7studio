@@ -75,7 +75,7 @@ does, writes `%LOCALAPPDATA%\D7AiHarness\providers.json` from the list the assis
 it is not there yet, and opens it in the IDE's editor.
 - While that file is there, it is the list, in place of the one the assistant came with: a provider
   it does not name has no models.
-- A change applies when the file is saved. The provider box and Settings show it at once, and a
+- A change applies when the file is saved. The provider menu and Settings show it at once, and a
   chat takes it at its next message.
 - When the file is not valid JSON, a box says where (line and column) and the providers stay as they
   were. An entry that cannot be used is left out and named in the same box.
@@ -86,7 +86,7 @@ An entry with a built-in provider's id (`Claude`, `OpenAI`, `OpenRouter`, `Ollam
 URL, key variable, whether it needs a key and - for those that speak OpenAI's API - its protocol:
 point Claude at a proxy, or OpenAI at another server. An entry with another id **defines a provider**:
 an OpenAI-compatible service, served by the custom endpoint's backend with its own address, key
-variable, protocol and models. It appears in the provider box before *OpenAI-compatible endpoint*,
+variable, protocol and models. It appears in the provider menu before *OpenAI-compatible endpoint*,
 and its settings are kept under its id, like the others'.
 
 An entry is left out when:
@@ -137,16 +137,19 @@ The format (`"format": 1`; a list of another format is not read):
 
 - **The window looks like the IDE's own views** (in D7 Studio: its floating and docked panels).
   Its tool bar - New Chat, Stop, Continue, Copy, Settings - sits on the view's grey ground and
-  shows images of its own (IntelliJ's, as D7 Studio's; the IDE's icons are not used), with the provider box at the row's right end, the row inside the conversation's frame. The conversation and the input box
-  below it, with its Send button, lie in flat 1 px frames; the dialogs' boxes are flat too. The text is in the IDE's
+  shows images of its own (IntelliJ's, as D7 Studio's; the IDE's icons are not used), with the provider's text at the
+  row's right end. One flat 1 px frame runs from the tool bar round the conversation and the input box below it, with
+  its Send button; the two have no frames of their own and lie on either side of a grey strip between two lines, which
+  moves them. The dialogs' boxes are flat too. The text is in the IDE's
   font, code in the code editor's font (its Editor Options; in D7 Studio a change there shows at once,
   also in the code already in the transcript).
-- **The provider box** at the right end of the tool bar lists the providers, each with the model of
-  its settings (`Claude (Anthropic API) · claude-opus-5-5`). The next message goes to the one you
-  choose, with the whole conversation; the transcript says which provider and model answer from
-  there on, and what is missing (an API key). The choice is saved, as Settings' Provider. The box
-  is disabled while the assistant works; a provider chosen in Settings meanwhile is taken at the
-  next message.
+- **The provider's text** at the right end of the tool bar shows the provider and model of the next
+  message (`Claude (Anthropic API) · claude-opus-5-5`), in grey as the Git expert's bar texts; a click
+  on it opens the provider menu: the providers, each with the model of its settings, the one in use
+  checked, then *Settings...*. The next message goes to the one you choose, with the whole
+  conversation; the transcript says which provider and model answer from there on, and what is
+  missing (an API key). The choice is saved, as Settings' Provider. The text cannot be clicked while
+  the assistant works; a provider chosen in Settings meanwhile is taken at the next message.
 - Type a message. **Enter** sends it; **Shift+Enter** starts a new line.
 - Each message carries the IDE's state at that moment: the active project, the file in the code
   editor with the cursor's line and column, and the selected text. So "this", "here" and "the

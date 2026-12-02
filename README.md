@@ -48,7 +48,7 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
     finds any command, file, option page, component or desktop by name; a Markdown preview.
   - **Code editor**: Scintilla, with code insight (completion that adds the unit to the uses
     clause), names coloured by kind, Error Insight with code inspections, quick fixes and unused
-    code faded, Code Lens reference counts, a call hierarchy, a type hierarchy with override markers
+    code faded, spell checking of comments, strings and captions, Code Lens reference counts, a call hierarchy, a type hierarchy with override markers
     in the gutter, Go to Symbol, Peek Definition, parameter names inside the line, a minimap, sticky
     scroll and a bookmarks view.
   - **Code tools**: refactorings (Rename, Extract Method, Change Parameters ...), code metrics, a

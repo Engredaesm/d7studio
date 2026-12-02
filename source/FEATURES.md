@@ -55,8 +55,8 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   opens the same menu.
 - **Default Layout and Debug Layout desktops, ready-made**, as in RAD Studio. _Default Layout_ is the default layout;
   _Debug Layout_ is the debug desktop unless you chose another, so a debug run brings the Call Stack, Watches and
-  Local Variables to the left, the Event Log, Breakpoints and Thread Status across the bottom and Diagnostic Tools to a
-  column beside the Project Manager, and puts the design views away until the debugger stops. Both are ordinary
+  Local Variables to the left, the Event Log, Breakpoints and Thread Status below the editor and Diagnostic Tools to a
+  column at the right, and puts the design views and the Project Manager away until the debugger stops. Both are ordinary
   desktops you can change; _Reset Layout_ restores them.
 - **The dock's commands in every view's menu** (right-click its caption or its tab): _Docking_ (_Dock Left_,
   _Dock Right_, _Dock Bottom_, _Dock Bottom (Full Width)_, _Dock in Editor Area_ - left, top, right or
@@ -73,8 +73,9 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
 - **File tabs** have a close box when the pointer is on them, a middle click closes them too, and in its place
   a modified file's tab shows a green dot, the others a light grey one. A file whose text is back to what was saved -
   by undo or by typing it back - is no longer modified. The project's desktop keeps their order, and Delphi 7 reopens the files in that order
-  too. A button at the end of the row lists the open files; or the tabs go into as many rows as they need (_Tools ▸
-  Editor Options ▸ Display ▸ Multi-line file tabs_).
+  too. The tabs go into as many rows as they need with _Multi-line Tabs_ in their right-click menu.
+- **A page's view tabs** (Code, Design, Diagram, Preview, History) at the left or the right end of the strip under
+  the page: _Tabs at the Left_ / _Tabs at the Right_ in the strip's right-click menu.
 - **The _Tabs_ menu** (Delphi 7's _Window_): _Next Tab_ (Ctrl+Tab) and _Previous Tab_ (Ctrl+Shift+Tab) go through
   the file tabs, then come the open files and the windows outside the main window - floating views and the
   components' design windows -, any of them brought to the front with a click.
@@ -108,7 +109,8 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   _Recently Used_, each entry with its kind; Delete removes one, _Clear Recently Used_ all of them. Its window is as
   high as its list. While the status bar has nothing else to say, it reminds you of the key.
 - **Filter the lists you choose from.** _View ▸ Units_ (Ctrl+F12), _View ▸ Forms_ (Shift+F12), _Remove From
-  Project_ and the other dialogs that list names have a filter box above the list: type part of a name (or a mask
+  Project_, _Import Type Library_, _Import ActiveX Control_ and the other dialogs that list names have a filter box
+  above the list: type part of a name (or a mask
   with `*` and `?`) and only the names that hold it remain, those that start with it first. The arrow keys move in
   the list while you type, and Enter opens the name chosen.
 - **The status bar** also shows Error Insight's count of errors (click it for the list), the
@@ -200,8 +202,8 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   caret, breakpoints, bookmarks, the execution point and errors.
 - **A minimap** beside the scroll bar: the file in miniature in its colours (the large minimap draws
   its characters from the editor's font), the lines in view in a
-  box, the caret's line, the selection, search matches and errors. A click jumps there, dragging the
-  box scrolls, and the pointer over it shows the code around that line in a tip (_Editor Options ▸
+  box, the caret's line, the selection, search matches and errors. The box moves like a scroll bar's
+  thumb - the minimap's height stands for the whole file -, a click beside it jumps there, and the pointer over it shows the code around that line in a tip (_Editor Options ▸
   Display ▸ Scroll bars ▸ Minimap_: _Enabled + preview_, _Enabled_ without the tip, or _Disabled_). It
   can scroll with the view (the default) or show the entire file, squeezed to its height (_Layout_
   beside _Minimap_), and be drawn twice as large for big screens (_Large minimap_). A drop-down button
@@ -225,10 +227,10 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   Selection_ (Shift+Alt+= / Shift+Alt+-) by the code's structure (_Edit ▸ Selection_).
 - **A macro recorder** (_Edit ▸ Macros_, and the _Macros_ drop-down on the code view's tool bar): record keys
   (Shift+Ctrl+R, again to stop), play them (Shift+Ctrl+P) or play them repeatedly - so many times, or until the end
-  of the file -, undone in one step. Every recording is kept in the _Macro Library_ (_View ▸ Code Tools ▸ Macro Library_), also
+  of the file -, undone in one step. Every recording is kept in the _Macro Library_ (_View ▸ Code Windows ▸ Macro Library_), also
   after a restart: choose the macro that Shift+Ctrl+P plays, rename, delete and reorder them, export them to a
   `.d7macros` file and import them from one. Delphi 7 has one unnamed macro, lost when it closes, and no menu for it.
-- **A Bookmarks view** (_View ▸ Code Tools ▸ Bookmarks_): the bookmarks 0 - 9 of every open file in one list, with the text of
+- **A Bookmarks view** (_View ▸ Code Windows ▸ Bookmarks_): the bookmarks 0 - 9 of every open file in one list, with the text of
   their lines and names you give them (F2); a double click goes to one. Its buttons set a bookmark on the caret's line
   (the first free number), go to the previous or next bookmark across the open files, rename and delete them.
   Delphi 7 shows bookmarks only in the gutter.
@@ -278,7 +280,7 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   compiler's words - syntax errors, undeclared identifiers and members, routines declared without
   an implementation, and headings that differ from their declaration. Point at one for its message.
   They are marked on the scroll bar, counted in the status bar and listed in the _Error List_
-  (_View ▸ Error List_), where a double click goes to one. Error Insight reports only what it is
+  (_View ▸ Output Windows ▸ Error List_), where a double click goes to one. Error Insight reports only what it is
   sure of: the compiler stays the judge.
 - **Quick fixes** (_Edit ▸ Quick Fix_, Alt+Enter, the light bulb in the gutter of an error's line, or the
   _Quick Fix_ submenu of the code editor's and the Error List's right-click menus): what can be done about the error, made at once and undone in one
@@ -302,6 +304,15 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   `then`, `do` or `else`, and `with` statements. Each can be turned off on the page. Where there is one, a quick fix
   makes it right: the object freed in try ... finally, `.Create`, `Free`, the Boolean itself, the statement removed,
   the with statement taken away. The colour is the theme's _Warnings_.
+- **Spelling** (_Tools ▸ Editor Options ▸ Spelling_, on by default): the comments and string literals of every language,
+  the text of Markdown and plain text files and, in the Object Inspector, captions, hints and texts are checked with
+  Windows' spell checker - the lines in view first, the rest of the file in small steps while you work. A misspelled
+  word has a blue wavy line (the theme's _Spelling_ colour), a marker on the scroll bar and a _[Spelling]_ row in the
+  _Error List_; Alt+Enter offers Windows' suggestions, _Add to dictionary_ (your dictionary, on the same page) and
+  _Ignore_, and removes a word written twice. Names the code uses, CamelCase, capitals, paths, addresses and format
+  specifiers are left alone. Check several languages at once (by default Windows' own and English): a word counts as
+  misspelled only when every one of them lacks it. _Project ▸ Check Spelling_ lists the whole project's misspelled
+  words, forms included, in Search Results. Delphi 7 has no spell checker.
 - **Code Lens** (_Tools ▸ Editor Options ▸ Code Insight ▸ Show references (Code Lens)_, on by default): how many places
   of the project name each declaration of a unit - "3 references" on a line above each routine's and method's
   implementation and above each class, record and interface, and at the end of the line of each other type, field,
@@ -355,7 +366,8 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   the parameter hint show the comment that describes the declaration: the comment just above it (Delphi
   7's own units included), one after it on its line, or a `///` XML doc comment - its summary, the
   result, and the parameters, the parameter hint the current one's (_Editor Options ▸ Code Insight ▸
-  Show comments in tips_).
+  Show comments in tips_). The tip shows the comment's paragraphs wrapped to the declaration's width,
+  its lists with bullets, and its tables as they are, in the code editor's font.
 - **Value tips as trees.** While the program is stopped, the tip shows the value of the whole
   expression under the pointer, with records, arrays and objects to open in place. Delphi 7 shows
   one line.
@@ -423,7 +435,7 @@ Delphi 7 has none of them.
   response for a class, lack of cohesion of methods, units used and used by), Halstead's measures and a
   maintainability index. A class or unit shows the sum, average, maximum or minimum of the values below it, as you
   choose for each metric.
-- The **Metrics** view (_View ▸ Code Tools ▸ Metrics_) lists them as a tree with a column per metric: a value over its upper
+- The **Metrics** view (_View ▸ Code Windows ▸ Metrics_) lists them as a tree with a column per metric: a value over its upper
   limit is red, under its lower one blue, and the row's name bold. Click a column's header to sort by it; _Outside_
   shows only what breaks a limit; a double click opens the code. The pointer on a header tells what the column
   counts. _Unit_ measures only the unit shown, _Export_ writes the results as an HTML or CSV file.
@@ -556,7 +568,7 @@ Delphi 7 has none of them.
   time, about a thousand times a second, without the debugger and without changing the program. Threads that wait
   are not counted. _Stop_ ends the sampling and leaves the program running, _Snapshot_ shows what was gathered so
   far. Delphi 7 has no profiler.
-- The **Profiler** view (_View ▸ Debug Windows ▸ Profiler_) shows a profile four ways: the **routines** with the time they ran
+- The **Profiler** view (_View ▸ Analysis Windows ▸ Profiler_) shows a profile four ways: the **routines** with the time they ran
   themselves (_Self_) and the time they were on the stack (_Total_), as a share and in milliseconds; the **call
   tree** from the outermost routines in; the **callers** of each routine that ran; and a **flame graph** - a double
   click on a bar zooms into it, Backspace and Esc zoom out. A double click on a routine opens its code; the routines of
@@ -590,13 +602,13 @@ Delphi 7 has none of them.
 ## The debugger
 
 - **Diagnostic Tools.** The CPU and memory of every program the IDE runs on this machine - under the debugger, without
-  it, profiled or as a test host - while it runs (_View ▸ Debug Windows ▸ Diagnostic Tools_, and in the Debug Layout desktop while debugging): graphs of its processor share and of its private
+  it, profiled or as a test host - while it runs (_View ▸ Analysis Windows ▸ Diagnostic Tools_, and in the Debug Layout desktop while debugging): graphs of its processor share and of its private
   bytes and working set over the whole run, a lane of its events above them - the debugger's stops, shaded across the
   graphs while they last, exceptions, debug output -, and a table of its counters now and at their peak: CPU, CPU time,
   memory, threads, handles, GDI and USER objects, page faults, I/O. The pointer's hint gives the values and events at
   that moment; _Pause Collection_, _Clear_, _Copy_ and _Export CSV_ in its menu.
 - **Memory leaks in a view.** When a program run under the debugger ends, FastMM4's leak report fills the _Memory
-  Leaks_ view (_View ▸ Debug Windows ▸ Memory Leaks_) instead of a message box: every module that leaked, what it leaked - classes,
+  Leaks_ view (_View ▸ Analysis Windows ▸ Memory Leaks_) instead of a message box: every module that leaked, what it leaked - classes,
   strings, medium and large blocks - with counts and sizes. With the `FastMM4` unit in FullDebugMode every leaked
   block also shows the stack that allocated it, its routines and lines; _Go to Code_ opens the line - where there is
   none, it says what to change -, _Copy_ puts the report on the clipboard. **_Record Stacks_** gets those stacks for

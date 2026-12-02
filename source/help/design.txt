@@ -177,11 +177,13 @@ Values that differ from their default are bold (*Bold non default values*). Type
 - **Pictures** of the *Align* and *Alignment* values, in the rows and in the drop-down lists.
 - **Readable values**: *Constraints* shows its four numbers, *Font* its name and size in that font, and the drop-down list of *Font.Name* shows each name in its own font.
 - **Unicode values**: a string property takes any character, and WideString properties (TNT controls, ADO's ConnectionString) are shown and edited in Unicode.
+- **Spelling**: misspelled words of the Caption, Hint, Text, Title and DisplayLabel values get a blue wavy underline (*Captions, hints and texts in the Object Inspector* on the Spelling page of Editor Options). The Spelling submenu of the context menu offers the fixes of the selected value's words (see [[spelling]]).
 
 # Context menu
 
 | Command | Description |
 |---|---|
+| Spelling | The fixes of the selected value's misspelled words: Windows' suggestions, Add to dictionary, Ignore. Shown only while the value has misspelled words. |
 | View | Shows or hides the properties of a category. *All* shows every category, *None* hides them all, *Toggle* swaps the shown and the hidden ones. Ctrl+click a category to show it alone, Ctrl+Shift+click to show all others. |
 | Arrange | *by Category* groups the properties under their categories; *by Name* lists them alphabetically. |
 | Revert to inherited | Gives the selected property of an inherited form the value it has in the ancestor form. |
@@ -321,7 +323,7 @@ File|Open, File|Open Project, File|Reopen, File|New|Package and the *Edit* butto
 
 - The Project Manager lists such packages after the group. One that opens becomes the active project: bold in the Project Manager, in the main window's title, and the Project menu and code insight work with it. A double click or *Activate* makes any project active again.
 - *Remove Project* on such a package closes it. Closing its package editor closes it too, after asking about its unsaved pages.
-- The editor of a package of the group only hides when you close it; *Package Editor* in the Project Manager's menu, or View|Package Editor for the active package, shows it again.
+- The editor of a package of the group only hides when you close it; *Package Editor* in the Project Manager's menu, or View|Project Windows|Package Editor for the active package, shows it again.
 - The project desktop keeps the packages beside the group with their editors and opens them again.
 - Add Existing Project on a package beside the group moves it into the group.
 
@@ -331,7 +333,7 @@ File|Open, File|Open Project, File|Reopen, File|New|Package and the *Edit* butto
 @see packages_beside_group; project_manager; prj_packages
 @f1 TSdPackageView
 
-The package editor shows a package: the units of its *contains* clause and the packages of its *requires* clause, with their folders in the *Path* column. Each open package has its own package editor, a view of the main window that floats at first. Its caption is *Package - X.dpk*. Choose View|Package Editor to show the active package's editor. A package is a library of units that programs and the IDE load at run time; a design package also registers components, property editors and experts in the IDE.
+The package editor shows a package: the units of its *contains* clause and the packages of its *requires* clause, with their folders in the *Path* column. Each open package has its own package editor, a view of the main window that floats at first. Its caption is *Package - X.dpk*. Choose View|Project Windows|Package Editor to show the active package's editor. A package is a library of units that programs and the IDE load at run time; a design package also registers components, property editors and experts in the IDE.
 
 A double click or Enter opens a unit, with its form in the designer; Del removes the selected item.
 
@@ -351,7 +353,7 @@ The context menu also has *Open*, *Build*, *View Source* and *Status Bar*, which
 @see res_image_editor; res_string_table; res_text_editor; res_hex_editor; res_properties
 @f1 TSdResourceView
 
-Choose View|Resources to display the Resources view. It lists the resources of the active project's `.res` file - the file `{$R *.res}` links - in folders by kind: Bitmap, Icon, Cursor, String Table, Version, Manifest, RCDATA and other types. *Details* gives a bitmap's size and colours, an icon's or cursor's image sizes, the number of strings or the file version.
+Choose View|Project Windows|Resources to display the Resources view. It lists the resources of the active project's `.res` file - the file `{$R *.res}` links - in folders by kind: Bitmap, Icon, Cursor, String Table, Version, Manifest, RCDATA and other types. *Details* gives a bitmap's size and colours, an icon's or cursor's image sizes, the number of strings or the file version.
 
 | Button | Description |
 |---|---|
@@ -1709,7 +1711,8 @@ Use the Import Type Library dialog box to write a Pascal unit for a COM type lib
 
 | Option | Description |
 |---|---|
-| The list | Import Type Library: the type libraries registered in Windows, with their versions, and the files you added. Import ActiveX: the registered ActiveX controls. The file of the selected entry is shown under the list. |
+| Filter box | Type part of a name to keep only the entries that contain it, those that begin with it first. * and ? work as wildcards. The Up, Down, Page Up and Page Down keys move in the list while you type. |
+| The list | Import Type Library: the type libraries registered in Windows, with their versions, and the files you added. Import ActiveX: the registered ActiveX controls. The file of the selected entry is shown under the list. Double-click an entry to create its unit, as Create Unit does. |
 | Add... | Adds a type library from a file (`.tlb`, `.olb`, `.dll`, `.ocx`, `.exe`) to the list without registering it. D7 Studio remembers it for the next time. Import Type Library only. |
 | Remove | Takes a file you added off the list again. |
 | Class names | The classes the import will write for the selected entry. |

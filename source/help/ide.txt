@@ -315,7 +315,7 @@ Either way the report goes to `import.log` beside `D7Studio.ini`. D7 Studio uses
 D7 Studio has one main window. The code editor and the form designer are pages of its [[file_area|file area]], and every tool view - the Object Inspector, the Code Explorer, the Project Manager, Messages, the debugger's views and the views of experts - docks around it (see [[docking]]). There is no component palette: the [[components_view|Components view]] takes its place.
 
 # The menus
-The menu bar has Delphi 7's menus, with Delphi 7's commands in Delphi 7's order and D7 Studio's own commands after them: File, Edit, Search, View, Project, Run, Component, Tools, Tabs and Help. The Edit and View menus group some of their commands in submenus, such as Edit|Line, Edit|Selection and View|Code Tools. Delphi 7's Window menu is the Tabs menu (see [[file_area]]). The Help menu opens this help and the references Delphi 7 installed for the language, the compiler and the libraries (see [[using_help]]).
+The menu bar has Delphi 7's menus, with Delphi 7's commands in Delphi 7's order and D7 Studio's own commands after them: File, Edit, Search, View, Project, Run, Component, Tools, Tabs and Help. The Edit and View menus group some of their commands in submenus, such as Edit|Line, Edit|Selection and View|Code Windows. Delphi 7's Window menu is the Tabs menu (see [[file_area]]). The Help menu opens this help and the references Delphi 7 installed for the language, the compiler and the libraries (see [[using_help]]).
 
 # The tool bar
 Under the menu bar one tool bar holds the buttons of Delphi 7's Standard, View, Debug and Custom tool bars, a separator where each ended. The Open button drops down the Reopen list, the Run button the process being debugged. Right-click the tool bar for its menu:
@@ -389,10 +389,10 @@ A desktop is an arrangement of the views - docked, auto-hidden and floating - sa
 # At start
 With **Project desktop** checked under Autosave options on the Preferences page, D7 Studio saves the arrangement when it closes and starts with it. Unchecked, it starts with the desktop saved or loaded last.
 
-The default arrangement: the Code Explorer and the Object TreeView above the Object Inspector at the left; the Project Manager and the File Explorer above the Components view at the right, the Project Manager's group the taller; Messages and the other bottom views under the editor.
+The default arrangement: the Code Explorer and the Object TreeView above the Object Inspector at the left; the Project Manager and the File Explorer above the Components view at the right, the Project Manager's group the taller; Messages and the other bottom views under the editor. The Browser, the Call Hierarchy, the Type Hierarchy, the Type Library view, Additional Message Info, the CPU, the FPU and the Debug Inspector open as floating windows of their own; docked, they go to the bottom group (the Debug Inspector to the Components view's group, the Type Hierarchy to the right).
 
 # Default Layout and Debug Layout
-D7 Studio comes with two desktops of its own. **Default Layout** is the default arrangement. **Debug Layout** is the debug desktop, unless you chose another one before: while the debugger runs it shows the Call Stack, Watches and Local Variables one above another at the left, the Project Manager at the right with the [[diagnostic_tools|Diagnostic Tools window]] in a column beside it, and the Event Log, Breakpoints and Thread Status as tabs across the whole width at the bottom; the Object Inspector, the Code Explorer, the Components view, Messages and the other bottom views are closed. Both are ordinary desktops: you can update, rename or delete them, and Reset Layout puts them back.
+D7 Studio comes with two desktops of its own. **Default Layout** is the default arrangement. **Debug Layout** is the debug desktop, unless you chose another one before: while the debugger runs it shows the Call Stack, Watches and Local Variables one above another at the left, the [[diagnostic_tools|Diagnostic Tools window]] in a column at the right, and the Event Log, Breakpoints and Thread Status as tabs below the editor; the Object Inspector, the Code Explorer, the Components view, the Project Manager, Messages and the other bottom views are closed. Both are ordinary desktops: you can update, rename or delete them, and Reset Layout puts them back.
 
 @topic desktops_dialog
 @title Desktops dialog box
@@ -502,7 +502,7 @@ The close box on a caption closes the whole group. Splitters between areas and g
 
 @topic file_area
 @title File area
-@keywords file area; file tabs; Tabs menu; Back command; Forward command; Open Files button
+@keywords file area; file tabs; Tabs menu; Back command; Forward command
 @see page_bar_zoom; main_window; code_editor
 
 The file area in the middle of the main window shows the open files - their code, their form, their diagram, their history - and the project's resources, one page each, under a row of file tabs. Without files it shows an empty page.
@@ -511,14 +511,12 @@ The file area in the middle of the main window shows the open files - their code
 - Click a tab to show its file. A tab shows a close box while the pointer is on it; a middle click closes the file too.
 - A modified file's tab shows a green dot where its close box is, the others a light grey one. A file whose text is back to what was saved is no longer modified.
 - Drag a tab along the row to move it. The project's desktop keeps the order of the tabs.
-- Right-click a tab for Close, Close All and Pages, the list of the open files.
-- With **Multi-line file tabs** checked on the [[ed_display|Display]] page of the Editor Options dialog box, the tabs take as many rows as they need.
-- The **Open Files** button at the right end of the row lists the open files; choose one to show it.
+- Right-click a tab for Close, Close All, Open Tabs - the list of the open files; choose one to show it - and **Multi-line Tabs**: checked, the tabs take as many rows as they need.
 
-A form unit opens in its design view; the tabs at the bottom of its page, or F12, switch between Code and Design.
+A form unit opens in its design view; the tabs at the bottom of its page, or F12, switch between Code and Design. Right-click those tabs and choose **Tabs at the Right** to put them at the right end of their strip on every page, or **Tabs at the Left** to put them back.
 
 # Back and Forward
-The **Back** and **Forward** buttons at the right end of the row, before the Open Files button (Alt+Left and Alt+Right), go to the place before or after the one shown. Every jump is remembered: a file shown, a declaration found, a line reached from Messages, Search Results, the To-Do List, the Code Explorer or Go to Line Number. Going back reopens a file that was closed.
+The **Back** and **Forward** buttons at the right end of the row (Alt+Left and Alt+Right), go to the place before or after the one shown. Every jump is remembered: a file shown, a declaration found, a line reached from Messages, Search Results, the To-Do List, the Code Explorer or Go to Line Number. Going back reopens a file that was closed. The arrow beside each button lists the places before or after the one shown, the nearest first; choose one to go there.
 
 # The Tabs menu
 The Tabs menu is Delphi 7's Window menu:
@@ -608,7 +606,7 @@ What you chose before comes first. With an empty box the list shows it under **R
 @see project_manager; file_area
 @f1 TFileExplorerView
 
-Choose View|File Explorer to display the File Explorer, by default a tab beside the Project Manager. It shows the files and folders of the active project's folder and of any folders you pin, as a tree. Folders are read as you open them, and files made, renamed or deleted on the disk show at once.
+Choose View|Project Windows|File Explorer to display the File Explorer, by default a tab beside the Project Manager. It shows the files and folders of the active project's folder and of any folders you pin, as a tree. Folders are read as you open them, and files made, renamed or deleted on the disk show at once.
 
 The project group's files are bold, and an open file with unsaved changes has the file tabs' green dot. Type in the box above the tree to show only the files whose names hold the text, or match a mask with `*` and `?`; Esc empties it.
 
@@ -646,7 +644,7 @@ The tool bar has Refresh, Locate, Pin and Show. The status line shows the full n
 @see code_editor; file_area
 @f1 TBookmarksView
 
-Choose View|Code Tools|Bookmarks to display the Bookmarks view. It lists the bookmarks 0 - 9 of every open file, in the order of the file tabs and then of the lines:
+Choose View|Code Windows|Bookmarks to display the Bookmarks view. It lists the bookmarks 0 - 9 of every open file, in the order of the file tabs and then of the lines:
 
 | Column | Meaning |
 |---|---|

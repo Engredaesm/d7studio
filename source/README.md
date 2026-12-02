@@ -298,7 +298,7 @@ IDE, area by area: what is new and what works better.
   words - syntax errors, undeclared identifiers and members, routines and methods declared without
   an implementation, methods implemented without a declaration or with another heading. Hover over
   one for its message; they are marked beside the scroll bar, counted in the status bar (click the
-  count to see the list) and listed in the *Error List* (View ▸ Error List, a tab beside Messages that
+  count to see the list) and listed in the *Error List* (View ▸ Output Windows ▸ Error List, a tab beside Messages that
   comes to the front when the file gets errors, its title red while it has any; double-click
   to go to one). A name is reported only
   where every place it could come from is known: when a unit the file uses cannot be found with its
