@@ -40,12 +40,36 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
 
 ## What you get
 
-- **The IDE**: one main window with docked, tabbed views; Delphi 7's form designer with
-  Borland's design-time packages; the Object Inspector and Code Explorer in Delphi 7's layout; a
-  File Explorer of the project's folders; IDE Insight (Ctrl+.), which finds any command, file,
-  option page, component or desktop by name; a Markdown preview; a
-  Scintilla code editor with code insight (completion that adds the unit to the uses clause), names coloured by kind, Error Insight with code inspections, quick fixes and unused code faded, Code Lens reference counts, a call hierarchy, a type hierarchy with override markers in the gutter, Go to Symbol, Peek Definition, parameter names inside the line, a minimap, sticky scroll, a bookmarks view,
-  refactorings (Rename, Extract Method, Change Parameters ...), code metrics, a unit dependency graph with its circular references and a source formatter; build configurations - Debug, Release or your own - for each project, switched in the Project Manager; a sampling profiler with a call tree, a flame graph and the hot lines marked in the editor; a Test Explorer that runs the DUnit tests of your projects, debugs them and shows their code coverage beside the code; reports of the unhandled exceptions of the programs it builds, with every thread's stack down to the routine and source line, the modules and the system, linked in at the compile without touching the sources; the debugger, with remote debugging of programs on other computers down to Windows XP, the values of a stop at the lines' ends, visualizers for dates, colours, string lists, Variants, sets, lists and collections, streams and files, components and controls, event handlers, exceptions, interfaces, fonts and pictures, threads, window handles and messages, tree and list items, registry keys and ini files, byte arrays, datasets, rectangles, GUIDs and HRESULTs, and the program's memory leaks in a view, with the stacks that allocated them; Diagnostic Tools that graph the CPU and memory of the program it runs, with its stops, exceptions and counters; light and dark themes. It loads Delphi 7's experts and design packages.
+- **The IDE**: one main window with docked, tabbed views, in light and dark themes. It loads
+  Delphi 7's experts and design packages.
+  - **Designing**: Delphi 7's form designer with Borland's design-time packages; the Object
+    Inspector and Code Explorer in Delphi 7's layout.
+  - **Finding your way**: a File Explorer of the project's folders; IDE Insight (Ctrl+.), which
+    finds any command, file, option page, component or desktop by name; a Markdown preview.
+  - **Code editor**: Scintilla, with code insight (completion that adds the unit to the uses
+    clause), names coloured by kind, Error Insight with code inspections, quick fixes and unused
+    code faded, Code Lens reference counts, a call hierarchy, a type hierarchy with override markers
+    in the gutter, Go to Symbol, Peek Definition, parameter names inside the line, a minimap, sticky
+    scroll and a bookmarks view.
+  - **Code tools**: refactorings (Rename, Extract Method, Change Parameters ...), code metrics, a
+    unit dependency graph with its circular references and a source formatter.
+  - **Building**: build configurations - Debug, Release or your own - for each project, switched in
+    the Project Manager.
+  - **Exception reports**: the unhandled exceptions of the programs it builds reported with every
+    thread's stack down to the routine and source line, the modules and the system, linked in at the
+    compile without touching the sources.
+  - **Debugger**: remote debugging of programs on other computers down to Windows XP; the values of
+    a stop at the lines' ends; visualizers for dates, colours, string lists, Variants, sets, lists
+    and collections, streams and files, components and controls, event handlers, exceptions,
+    interfaces, fonts and pictures, threads, window handles and messages, tree and list items,
+    registry keys and ini files, byte arrays, datasets, rectangles, GUIDs and HRESULTs; the
+    program's memory leaks in a view, with the stacks that allocated them.
+  - **Diagnostic Tools**: graphs of the CPU and memory of the program it runs, with its stops,
+    exceptions and counters.
+  - **Profiler**: a sampling profiler with a call tree, a flame graph and the hot lines marked in
+    the editor.
+  - **Test Explorer**: runs the DUnit tests of your projects, debugs them and shows their code
+    coverage beside the code.
 - **Help in Delphi 7's style**: a WinHelp file about the whole IDE, with F1 in every dialog, Options page and
   view; Delphi 7's own help stays for the language.
 - **Two experts of its own**: an AI assistant and Git, as docked views of the IDE.
