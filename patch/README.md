@@ -33,7 +33,7 @@ Borland's files with the patched ones on your own disk, and reports the audit ma
 |---|---|
 | `Update1\`, `Update1b\` | The two variants, each with the three items below. |
 | `<variant>\Delta\<path>.delta` | For each modernized file that replaces one of that Delphi 7's: the difference that turns its file into the modernized one. `<path>` is relative to Delphi 7's folder (`Bin\rtl70.bpl`, `Lib\Forms.dcu`, `Source\Vcl\Forms.pas` ...). |
-| `<variant>\New\<path>` | Files Delphi 7 does not have, whole: this project's new units, as sources and compiled, with the resources and DLLs built from them. None of them is part of Delphi 7. |
+| `<variant>\New\<path>` | Files Delphi 7 does not have, whole: this project's new units and include files, as sources and compiled, with the resources and DLLs built from them. None of them is part of Delphi 7. |
 | `<variant>\manifest.txt` | One line per file: its kind, its path, the SHA-256 of the file of that Delphi 7 it is made from (deltas only), its own SHA-256 and its size. |
 | `patch.ps1` | Applies the variant whose files the installed Delphi 7 has, and takes the patch back. |
 | `README.md` | This document. |
@@ -56,9 +56,11 @@ unchanged, travels with it.
   has no source to apply them to.
 - **The sources that the modernization does not change** are not in the patch at all. Delphi 7's
   copies stay where they are.
-- **The sources in `New\` are new units.** They are this project's own work, plus the open-source
-  FastMM4 memory manager, and they are not part of Delphi 7's original sources: Borland's Delphi 7
-  source tree has no file of the same name. The build enforces this: a file whose path Delphi 7
+- **The sources in `New\` are new units and include files.** They are this project's own work, plus
+  open-source code - the FastMM4 memory manager, and the Fastcode project's string and memory
+  routines (FastMove 3.03, zlib license; the Fastcode Libraries 0.6.4, MPL 1.1), copied unchanged
+  from their published sources with each file's license notice - and they are not part of Delphi
+  7's original sources: Borland's Delphi 7 source tree has no file of the same name. The build enforces this: a file whose path Delphi 7
   already has can never go into `New\`. It either becomes a delta of Borland's file, or the build
   stops (step 6).
 
@@ -84,7 +86,9 @@ keys, registration or licensing, and it is no way to obtain Delphi 7.
 ## The inputs
 
 1. **`source\`**: the modernized source files: Borland's Delphi 7 Update 1 RTL/VCL sources,
-   changed, and new units. The same for both variants.
+   changed, and new units and include files - among them the Fastcode project's routines, taken
+   from its published archives (checked by SHA-256) by a script of this project. The same for both
+   variants.
 2. **Each variant's installed Delphi 7**: its compiler (`dcc32`, run with a `dcc32.cfg` of the
    build's own that names that installation's `Lib`), its resource compiler (`brcc32`), its
    compiled units and resources in `Lib`, and the source of `SysInit`

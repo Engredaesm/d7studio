@@ -75,7 +75,9 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
 - **Two experts of its own**: an AI assistant and Git, as docked views of the IDE.
 - **The modernized RTL/VCL**: programs built with it can run with UTF-8 as their code page, scale
   per monitor (per-monitor DPI awareness V2), use the current file and folder dialogs, task
-  dialogs and Windows' current look, and call the Windows API up to Windows 11. It stays binary
+  dialogs and Windows' current look, and call the Windows API up to Windows 11. Its string and
+  memory routines are the Fastcode project's, as in later Delphi versions, its message dispatch
+  is faster, and long-known Delphi 7 bugs are fixed. It stays binary
   compatible with Delphi 7: existing DCUs, packages and Borland's design packages still link and
   load, and programs start on Windows XP unless they opt into the newer features.
 - **Windows 11 components**: VCL controls for programs with the look of a native Windows 11
