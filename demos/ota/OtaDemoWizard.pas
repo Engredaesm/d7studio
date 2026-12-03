@@ -24,7 +24,8 @@ unit OtaDemoWizard;
       Button with the next click chooses a tool there;
     * View | OTA Demo Window, after Window List (ViewWindowListItem in ViewsMenu): a dockable
       tool window (OtaDemoWin: TDockableForm and the desktop of designide's DeskUtil);
-    * a button with its own image on the tool bar (INTAServices.AddMasked, ToolBar);
+    * in D7 Studio a button with its own image at the end of the tool bar, after a separator
+      (INTAServices.AddMasked, ToolBar) - not in Delphi 7's IDE, which saves its bars' buttons;
     * Help | OTA Demo: About (IOTAMenuWizard);
     * File | New | Other, page OTA Demo: a form wizard (IOTAFormWizard, IOTAModuleCreator);
     * the keys Ctrl+Alt+D (a date comment at the cursor) and Ctrl+Alt+U (the word at the cursor
@@ -536,7 +537,7 @@ type
   private
     FMenu: TMenuItem;
     FViewItem: TMenuItem;            // View | OTA Demo Window
-    FButton: TToolButton;
+    FBarButtons: TComponent;         // the owner of the tool bar's line and button, at its end
     FActions: TList;
     FImage: Integer;
     FIdeNotifier, FDebugNotifier, FMessageNotifier, FBinding: Integer;
@@ -626,12 +627,36 @@ begin
   end;
 end;
 
+{ puts C on Bar after its last control: a tool bar orders a new button by its position, so C goes
+  to the last row's top, right of that row's last control }
+procedure AddAtEnd(Bar: TToolBar; C: TControl);
+var
+  I, X, Y: Integer;
+  B: TControl;
+begin
+  X := 0;
+  Y := 0;
+  for I := 0 to Bar.ControlCount - 1 do
+  begin
+    B := Bar.Controls[I];
+    if B.Top > Y then
+    begin
+      Y := B.Top;
+      X := 0;
+    end;
+    if (B.Top = Y) and (B.Left + B.Width > X) then X := B.Left + B.Width;
+  end;
+  C.SetBounds(X, Y, C.Width, C.Height);
+  C.Parent := Bar;
+end;
+
 constructor TDemoExpert.Create;
 var
   NTA: INTAServices;
   Bmp: TBitmap;
   Help, After, View, Sub: TMenuItem;
   Bar: TToolBar;
+  Sep, Btn: TToolButton;
   Info: TAction;
 begin
   inherited Create;
@@ -753,14 +778,23 @@ begin
   AddItem(nil);
   AddItem(NewAction('Run &self-test', SelfTest));
   AddItem(NewAction('Clear demo messages', ClearMessages));
-  { a button on the standard tool bar }
+  { a line and a button at the end of the standard tool bar, owned by FBarButtons: one the IDE frees
+    (its Customize, a Reset) takes itself out of its owner, the rest go with it. In D7 Studio only:
+    Delphi 7's IDE streams every button of its tool bars into its registry key when it closes and
+    makes them again at its start, before the packages load - the button came back blank, the demo
+    added its own again. D7 Studio's title has the project's name after it once one is open ('D7
+    Studio - Project1': the demo loaded again sees that) }
   Bar := NTA.ToolBar[sStandardToolBar];
-  if Bar <> nil then
+  if (Bar <> nil) and (Pos('D7 Studio', Application.Title) = 1) then
   begin
-    FButton := TToolButton.Create(nil);
-    FButton.Left := Bar.Width;           // at the end of the bar
-    FButton.Parent := Bar;
-    FButton.Action := Info;
+    FBarButtons := TComponent.Create(nil);
+    Sep := TToolButton.Create(FBarButtons);
+    Sep.Style := tbsSeparator;
+    Sep.Width := 8;
+    AddAtEnd(Bar, Sep);
+    Btn := TToolButton.Create(FBarButtons);
+    AddAtEnd(Bar, Btn);
+    Btn.Action := Info;
   end;
   Say('OTA Demo is installed: see the menu OTA Demo.');
   StartSelfTestWhenReady;
@@ -778,7 +812,7 @@ begin
   if FCIIndex >= 0 then CIServices.RemoveCodeInsightManager(FCIIndex);
   FToDoManager := nil;
   FCIManager := nil;
-  FButton.Free;
+  FBarButtons.Free;
   FMenu.Free;
   FViewItem.Free;
   if Assigned(RemoveMainFormCreatedEvent) then RemoveMainFormCreatedEvent(MainFormCreated);

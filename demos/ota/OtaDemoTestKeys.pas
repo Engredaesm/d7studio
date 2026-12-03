@@ -13,8 +13,9 @@ unit OtaDemoTestKeys;
   the area posts to the code editor and the IDE's message loop takes, as it takes the keyboard's,
   with Ctrl, Shift and Alt in the thread's key state (no key of the real keyboard is involved).
 
-  Checked as Delphi 7 does it (measured in its IDE): an expert's binding takes its key from the IDE's
-  key mapping - after krNextProc or krUnhandled Ctrl+Y and Ctrl+N do nothing -, krHandled keeps it;
+  Checked as Delphi 7 does it (measured in Borland's Delphi 7 with Update 1, 2026-12-03): after an
+  expert's krNextProc or krUnhandled the IDE's key mapping runs the key - Ctrl+Y deletes the line,
+  Ctrl+N inserts one -, krHandled keeps it, and the IDE's command is the binding after the expert's;
   a binding goes before a menu's shortcut (Ctrl+Alt+M: View | Debug Windows | Modules); a sequence
   of the experts' does not break the IDE's own chords that begin with the same key (Ctrl+K 1 still
   sets bookmark 1); sequences of three keys; kfImplicitShift binds no Shift form; a binding removed
@@ -327,8 +328,8 @@ begin
   Check(FRemover >= 0, 'AddKeyboardBinding of a second binding');
 end;
 
-{ krNextProc after the last binding of the key: the IDE's key mapping does not run - the expert's
-  binding took Ctrl+Y from it (Delphi 7's, measured) }
+{ krNextProc after the last binding of the key: the IDE's key mapping runs it - Ctrl+Y deletes the
+  line (Delphi 7's, measured) }
 procedure TKeyTests.NextProc;
 var
   N: Integer;
@@ -337,7 +338,7 @@ begin
   N := LineCount;
   Key(Ord('Y'), [ssCtrl]);
   ExpectInt('Ctrl+Y reached the expert''s binding', FNextCalls, 1);
-  ExpectInt('after krNextProc the IDE''s Ctrl+Y did not run: no line deleted', LineCount, N);
+  ExpectInt('after krNextProc the IDE''s Ctrl+Y ran: a line deleted', LineCount, N - 1);
 end;
 
 { krHandled: the key mapping does not get it }
@@ -391,18 +392,14 @@ begin
   ExpectInt('kfImplicitShift: Shift+Ctrl+Alt+H did not', FShiftCalls, Before + 1);
 end;
 
-{ krUnhandled: Ctrl+N's binding had it, and the IDE's Ctrl+N (insert a line) did not run }
+{ krUnhandled: Ctrl+N's binding had it once, then the IDE's Ctrl+N inserted a line (Delphi 7's,
+  measured) }
 procedure TKeyTests.Unhandled;
-var
-  Before: string;
 begin
   Buffer.TopView.Position.Move(7, 1);
-  Before := Line(7);
   Key(Ord('N'), [ssCtrl]);
-  { Delphi 7 calls it twice: as the VCL hands the key to the editor and as the window gets it
-    (measured); D7 Studio once }
-  ExpectInt('Ctrl+N reached the expert''s binding (Delphi 7: twice)', FUnhCalls, IdeValue(2, 1));
-  Expect('after krUnhandled the IDE''s Ctrl+N did not run: the line is unchanged', Line(7), Before);
+  ExpectInt('Ctrl+N reached the expert''s binding', FUnhCalls, 1);
+  Expect('after krUnhandled the IDE''s Ctrl+N ran: an empty line inserted', Line(7), '');
 end;
 
 { a binding goes before the menu's shortcut of its key: Ctrl+Alt+M is View | Debug Windows | Modules;
@@ -472,8 +469,8 @@ begin
   ExpectInt('popped: its binding no longer has F12', FBoundCalls, 1);
 end;
 
-{ the chain of a key: the expert's binding alone - the IDE's own command is no binding after it;
-  a key no expert binds: the IDE's own }
+{ the chain of a key: the expert's binding, then the IDE's own command; a key no expert binds: the
+  IDE's own }
 procedure TKeyTests.Lookup;
 var
   K: IOTAKeyboardServices;
@@ -485,12 +482,13 @@ begin
   if not Check(K.LookupKeyBinding([ShortCut(Ord('Y'), [ssCtrl])], R), 'LookupKeyBinding(Ctrl+Y)') then Exit;
   Mine := KeyNextProc;
   Check(TMethod(R.KeyProc).Code = TMethod(Mine).Code, 'the first is the expert''s binding');
-  Check(not K.GetNextBindingRec(R), 'GetNextBindingRec: none after it');
+  Check(K.GetNextBindingRec(R), 'GetNextBindingRec: the IDE''s command after it');
   if not Check(K.LookupKeyBinding([ShortCut(VK_BACK, [ssCtrl])], R), 'LookupKeyBinding(Ctrl+Backspace): the IDE''s') then Exit;
-  Buffer.TopView.Position.Move(2, 1);
+  Buffer.TopView.Position.Move(2, 7);
   N := LineCount;
   Check(K.CallKeyBindingProc(R) = krHandled, 'CallKeyBindingProc of the IDE''s command');
-  ExpectInt('the IDE''s Ctrl+Backspace joined line 2 to line 1', LineCount, N - 1);
+  Expect('the IDE''s Ctrl+Backspace at the end of line 2 deleted its last word', Line(2), 'line ');
+  ExpectInt('... and joined no lines', LineCount, N);
 end;
 procedure TKeyTests.CloseFile;
 var

@@ -1037,8 +1037,16 @@ begin
   DeleteFile(Dir + 'CloseC.dfm');
 end;
 
-{ a creator of a data module without text of its own: the IDE's data module (its class, its form file, the
-  name DataModuleN), not a form }
+{ the text of M's source editor, in a routine of its own: no hidden reference to the editor stays held
+  (Delphi 7 raises "dangling reference count" when a module closes while one is) }
+function ModuleText(const M: IOTAModule): string;
+begin
+  Result := EditorText(SourceEditorOf(M));
+end;
+
+{ a creator of a data module without text of its own and without a form name: the IDE's data module (its
+  class, its form file), named after its unit and the ancestor - TestData.pas: TestDataDataModule -, not a
+  form }
 procedure TModuleTests.DataModule;
 var
   M: IOTAModule;
@@ -1048,9 +1056,10 @@ begin
   F := Dir + 'TestData.pas';
   M := Modules.CreateModule(TTestFormCreator.CreateOf(F, 'DataModule'));
   if not Check(M <> nil, 'CreateModule with a data module''s creator') then Exit;
-  Src := EditorText(SourceEditorOf(M));
+  Src := ModuleText(M);
   Check(Pos(' = class(TDataModule)', Src) > 0, 'the unit declares a TDataModule', Src);
-  Check(Pos('  TDataModule', Src) > 0, 'its class is named after DataModule (TDataModuleN)', Src);
+  Check(Pos('  TTestDataDataModule = class(TDataModule)', Src) > 0,
+    'its class is named after its unit and DataModule (TTestDataDataModule)', Src);
   Check(M.Save(False, True), 'the data module saved');
   L := TStringList.Create;
   try
@@ -1059,8 +1068,8 @@ begin
   finally
     L.Free;
   end;
-  Check((Pos('object DataModule', Dfm) > 0) and (Pos('Caption', Dfm) = 0),
-    'its form file is a data module''s: DataModuleN, no form''s properties',
+  Check((Pos('object TestDataDataModule: TTestDataDataModule', Dfm) > 0) and (Pos('Caption', Dfm) = 0),
+    'its form file is a data module''s: TestDataDataModule, no form''s properties',
     StringReplace(Dfm, #13#10, ' | ', [rfReplaceAll]));
   M.CloseModule(True);
   DeleteFile(F);

@@ -72,7 +72,15 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
     coverage beside the code.
 - **Help in Delphi 7's style**: a WinHelp file about the whole IDE, with F1 in every dialog, Options page and
   view; Delphi 7's own help stays for the language.
-- **Two experts of its own**: an AI assistant and Git, as docked views of the IDE.
+- **An AI assistant** (*View | AI Assistant*): a chat that works with your projects inside the IDE. It
+  reads and searches the code, edits it in the editor, compiles it, changes forms, and builds, runs and
+  debugs the program - and shows you every change before it makes it, so nothing happens behind your back;
+  its changes to code, forms and options can be put back afterwards. It sets event handlers, looks at the
+  designed form and at pictures you paste, and reads the project's Git history.
+  It talks to Claude, OpenAI, OpenRouter or a model on your own computer (Ollama, LM Studio); it has slash
+  commands, `@` to hand it a file, an Ask mode that only explains and plans, and its commands in the code
+  editor's menu. It follows the project's `AGENTS.md` / `CLAUDE.md` and works in Delphi 7's own IDE too.
+- **Git**: the changes, history, diffs and blame of the project's repository, as docked views of the IDE.
 - **The modernized RTL/VCL**: programs built with it can run with UTF-8 as their code page, scale
   per monitor (per-monitor DPI awareness V2), use the current file and folder dialogs, task
   dialogs and Windows' current look, and call the Windows API up to Windows 11. Its string and
