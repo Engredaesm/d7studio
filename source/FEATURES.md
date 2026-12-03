@@ -475,7 +475,7 @@ Delphi 7 has none of them.
 - **Snap lines** (_Tools ▸ Environment Options ▸ Designer ▸ Snap lines_, on): an edge you drag
   snaps to the edges of the other controls, to the usual spacing beside them and to the margin of
   their container, and a line shows it. A control you move also snaps by its text: its caption's or
-  text's baseline onto another control's - a label beside an edit, a check box or a button - and the
+  text's baseline onto another control's - a label beside an edit, a check box, a button or a panel - and the
   start of its text onto where another control's text begins, shown by a dashed line (_Snap to
   captions and text_, on).
 - **Undo and Redo** of every designer change (Ctrl+Z, Shift+Ctrl+Z), up to 100 steps: drops,
@@ -484,6 +484,10 @@ Delphi 7 has none of them.
 - **The form positioner** (_Environment Options ▸ Designer ▸ Show form positioner_): a button at
   the lower right of the design area shows your monitors in miniature and where the form will
   open. Drag the form there to place it; a double click on a monitor centres it there.
+- **New controls paint their own background** (_Environment Options ▸ Designer ▸ New controls:
+  ParentBackground off_, on): a panel, group box, radio group or any control with _ParentBackground_
+  that you add to a form gets it set to False, so under themes its _Color_ shows instead of the
+  parent's background. Delphi 7 leaves it on, and a panel's color then does not show.
 - **Design windows follow their form.** The Action List editor, the Menu Designer and the other
   design windows of the packages hide while their form is not shown and come back with it.
 - **Paste is all or nothing**: text that cannot be read changes nothing, and the message says why
@@ -664,7 +668,7 @@ Delphi 7 has none of them.
   remote host, and _Find_ asks the network which computers run it. The line under the box names the computer or
   says why it could not be read. Delphi 7's dialog lists names, IDs and paths, and its machine is typed.
 - **A font for the debugger views** (_Tools ▸ Environment Options ▸ Preferences ▸ User interface ▸
-  Fixed-size font_, also the font of the update notes):
+  Fixed-size font_):
   Windows' fixed-width font by default.
 
 ## Files and settings
@@ -687,8 +691,11 @@ Delphi 7 has none of them.
   packages and experts.
 - **Updates from GitHub**: _Help ▸ Check for Updates..._, and once a day at start-up (_Tools ▸ Environment
   Options ▸ Preferences ▸ Check for updates at start-up_), look for a newer release. Its dialog
-  shows what's new: the release notes of every version since yours; _Update_ downloads the setup, checks its SHA-256, closes D7 Studio and
-  starts the setup, which updates D7 Studio in place with its settings kept. At the first start of the new
+  shows what's new: the release notes of every version since yours, rendered as the Markdown preview renders them,
+  their links opening in the browser; _Update_ downloads the setup, checks its SHA-256, closes D7 Studio and
+  starts the setup, which updates D7 Studio in place with its settings kept. They go through a proxy as git and curl
+  do (`HTTPS_PROXY` with its login, `NO_PROXY`), else Windows' proxy settings or netsh's, and a download that breaks off
+  goes on from where it stopped. At the first start of the new
   version the release notes open in a tab at what changed (_Show release notes after an update_, on the same
   page); _Help ▸ Release Notes_ opens them there at any time.
 - **Its own help, in the style of Delphi 7's**: _Help ▸ D7 Studio Help_ opens a WinHelp file about the whole IDE, and F1
