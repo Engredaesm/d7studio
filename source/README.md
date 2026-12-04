@@ -104,7 +104,7 @@ Setup changes Delphi 7's own folder:
 
 **Help.** Setup installs D7 Studio's own help, `D7Studio.hlp` with its contents file, into Delphi 7's
 `Help` folder: it describes the IDE, Help | D7 Studio Help opens it, and F1 in a dialog, an Options
-page or a view opens its topic. For the language D7 Studio opens Delphi 7's own WinHelp files, from
+page or a view opens its topic, as a dialog's Help button does. For the language D7 Studio opens Delphi 7's own WinHelp files, from
 the installed Delphi 7: the Help menu has the Delphi Language Reference, the compiler's messages and
 its options and directives, the VCL and object references and the developer's guides, and F1 in the
 code editor looks the word at the cursor up in them. Help | Windows SDK opens `win32.hlp` of

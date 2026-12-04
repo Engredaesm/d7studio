@@ -105,7 +105,7 @@ object NewTestDlg: TNewTestDlg
       Pen.Color = cl3DLight
     end
     object btnOK: TButton
-      Left = 204
+      Left = 108
       Top = 13
       Width = 88
       Height = 26
@@ -115,7 +115,7 @@ object NewTestDlg: TNewTestDlg
       OnClick = btnOKClick
     end
     object btnCancel: TButton
-      Left = 300
+      Left = 204
       Top = 13
       Width = 88
       Height = 26
@@ -123,6 +123,14 @@ object NewTestDlg: TNewTestDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object btnHelp: TButton
+      Left = 300
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 2
     end
   end
 end

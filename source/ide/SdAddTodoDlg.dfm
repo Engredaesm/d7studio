@@ -115,7 +115,7 @@ object AddTodoDlg: TAddTodoDlg
       Pen.Color = cl3DLight
     end
     object OKButton: TButton
-      Left = 265
+      Left = 169
       Top = 13
       Width = 88
       Height = 26
@@ -125,7 +125,7 @@ object AddTodoDlg: TAddTodoDlg
       OnClick = OKButtonClick
     end
     object CancelButton: TButton
-      Left = 361
+      Left = 265
       Top = 13
       Width = 88
       Height = 26
@@ -141,6 +141,14 @@ object AddTodoDlg: TAddTodoDlg
       Height = 19
       Caption = '&Done'
       TabOrder = 2
+    end
+    object HelpButton: TButton
+      Left = 361
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 3
     end
   end
 end

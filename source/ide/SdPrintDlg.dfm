@@ -135,7 +135,7 @@ object PrintDlg: TPrintDlg
       OnClick = SetupBtnClick
     end
     object OKButton: TButton
-      Left = 213
+      Left = 117
       Top = 13
       Width = 88
       Height = 26
@@ -145,7 +145,7 @@ object PrintDlg: TPrintDlg
       TabOrder = 1
     end
     object CancelButton: TButton
-      Left = 309
+      Left = 213
       Top = 13
       Width = 88
       Height = 26
@@ -153,6 +153,14 @@ object PrintDlg: TPrintDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 2
+    end
+    object HelpButton: TButton
+      Left = 309
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 3
     end
   end
 end

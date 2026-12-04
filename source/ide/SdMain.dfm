@@ -1,8 +1,8 @@
 object AppBuilder: TAppBuilder
-  Left = 285
-  Top = 153
+  Left = 183
+  Top = 14
   Width = 1000
-  Height = 740
+  Height = 731
   Caption = 'D7 Studio'
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
@@ -12,7 +12,7 @@ object AppBuilder: TAppBuilder
   Font.Style = []
   Menu = MainMenu
   OldCreateOrder = False
-  Position = poDesigned
+  Position = poScreenCenter
   OnCreate = FormCreate
   OnShortCut = FormShortCut
   PixelsPerInch = 96
@@ -213,7 +213,7 @@ object AppBuilder: TAppBuilder
     Left = 0
     Top = 29
     Width = 984
-    Height = 633
+    Height = 624
     Align = alClient
     BevelOuter = bvNone
     ParentBackground = False
@@ -892,7 +892,7 @@ object AppBuilder: TAppBuilder
   end
   object StatusBar: TStatusBar
     Left = 0
-    Top = 662
+    Top = 653
     Width = 984
     Height = 19
     Panels = <
@@ -926,7 +926,7 @@ object AppBuilder: TAppBuilder
     Left = 648
     Top = 216
     Bitmap = {
-      494C0101580168010C0010001000FFFFFFFF2110FFFFFFFFFFFFFFFF424D3600
+      494C010158016801100010001000FFFFFFFF2110FFFFFFFFFFFFFFFF424D3600
       0000000000003600000028000000400000007005000001002000000000000070
       0500000000000000000000000000000000000000000000000000000000000000
       0000000000000000000000000000000000000000000000000000000000000000

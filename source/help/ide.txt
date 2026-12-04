@@ -93,7 +93,7 @@ D7 Studio keeps what your hands know from Delphi 7's IDE: its menus, its default
 - Any character in the IDE, safe saving, and settings in one file per copy of D7 Studio.
 - Packages, experts, library, palette and templates shared with Delphi 7; the rest imported once. See [[shared_settings|D7 Studio's settings and Delphi 7's]] and [[import_settings|Tools|Import Delphi 7 Settings]].
 - A crash log and bug reports. See [[bug_report|Help|Create Bug Report]].
-- A help file of its own, with F1 in every dialog box, option page and view. See [[using_help|Getting help]].
+- A help file of its own, with F1 in every dialog box, option page and view, and a Help button in the dialog boxes. See [[using_help|Getting help]].
 - Updates from the public releases. See [[updates|Updating D7 Studio]].
 
 # Experts
@@ -131,6 +131,7 @@ This help describes the IDE. The commands between D7 Studio Help and Windows SDK
 # F1
 Press F1 for help on the place where the keyboard is:
 - In a dialog box, on a page of an Options dialog box or in a view, F1 opens the topic of that dialog box, page or view. On a page with tabs it opens the topic of the tab shown.
+- The Help button of a dialog box opens the same topic: the one of the place where the keyboard was before you clicked it - on an Options dialog box, the page shown.
 - In the Object Inspector F1 opens the VCL Reference at the property chosen; in the Object TreeView, at the class of the component chosen. The Help command of their context menus does the same.
 - In the Code editor F1 looks up the word at the cursor in Delphi 7's reference files - the language reference first, then the VCL Reference and the Object and Component Reference, the compiler options, the compiler messages and the developer's guides - and opens the first one whose index has it.
 

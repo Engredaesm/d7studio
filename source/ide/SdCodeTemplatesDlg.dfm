@@ -158,7 +158,7 @@ object CodeTemplatesDlg: TCodeTemplatesDlg
       Pen.Color = cl3DLight
     end
     object btnOk: TButton
-      Left = 288
+      Left = 192
       Top = 13
       Width = 88
       Height = 26
@@ -169,7 +169,7 @@ object CodeTemplatesDlg: TCodeTemplatesDlg
       TabOrder = 0
     end
     object btnCancel: TButton
-      Left = 384
+      Left = 288
       Top = 13
       Width = 88
       Height = 26
@@ -178,6 +178,15 @@ object CodeTemplatesDlg: TCodeTemplatesDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object btnHelp: TButton
+      Left = 384
+      Top = 13
+      Width = 88
+      Height = 26
+      Anchors = [akTop, akRight]
+      Caption = '&Help'
+      TabOrder = 2
     end
   end
 end

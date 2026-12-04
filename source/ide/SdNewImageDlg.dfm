@@ -200,7 +200,7 @@ object NewImageDlg: TNewImageDlg
       Pen.Color = cl3DLight
     end
     object btnOK: TButton
-      Left = 150
+      Left = 54
       Top = 13
       Width = 88
       Height = 26
@@ -211,7 +211,7 @@ object NewImageDlg: TNewImageDlg
       OnClick = btnOKClick
     end
     object btnCancel: TButton
-      Left = 246
+      Left = 150
       Top = 13
       Width = 88
       Height = 26
@@ -220,6 +220,15 @@ object NewImageDlg: TNewImageDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object btnHelp: TButton
+      Left = 246
+      Top = 13
+      Width = 88
+      Height = 26
+      Anchors = [akTop, akRight]
+      Caption = 'Help'
+      TabOrder = 2
     end
   end
 end

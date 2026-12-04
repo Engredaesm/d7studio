@@ -111,13 +111,21 @@ object NamedListDlg: TNamedListDlg
       Pen.Color = cl3DLight
     end
     object btnClose: TButton
-      Left = 280
+      Left = 184
       Top = 13
       Width = 88
       Height = 26
       Action = aClose
       Cancel = True
       TabOrder = 0
+    end
+    object btnHelp: TButton
+      Left = 280
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 1
     end
   end
 end

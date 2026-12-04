@@ -53,7 +53,7 @@ object DesktopDeleteDlg: TDesktopDeleteDlg
       Pen.Color = cl3DLight
     end
     object btnDelete: TButton
-      Left = 147
+      Left = 51
       Top = 13
       Width = 88
       Height = 26
@@ -63,7 +63,7 @@ object DesktopDeleteDlg: TDesktopDeleteDlg
       TabOrder = 0
     end
     object btnCancel: TButton
-      Left = 243
+      Left = 147
       Top = 13
       Width = 88
       Height = 26
@@ -71,6 +71,14 @@ object DesktopDeleteDlg: TDesktopDeleteDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object btnHelp: TButton
+      Left = 243
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 2
     end
   end
 end

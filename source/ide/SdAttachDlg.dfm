@@ -182,8 +182,8 @@ object AttachDlg: TAttachDlg
       Top = 13
       Width = 88
       Height = 26
-      Action = aHelp
       Anchors = [akTop, akRight]
+      Caption = '&Help'
       TabOrder = 3
     end
   end
@@ -205,10 +205,6 @@ object AttachDlg: TAttachDlg
         'Finds the computers of the network that run D7 Studio Remote Deb' +
         'ugger'
       OnExecute = aFindExecute
-    end
-    object aHelp: TAction
-      Caption = '&Help'
-      OnExecute = aHelpExecute
     end
   end
   object ProcessIcons: TImageList

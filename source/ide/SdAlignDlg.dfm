@@ -151,7 +151,7 @@ object AlignDlg: TAlignDlg
       Pen.Color = cl3DLight
     end
     object OKButton: TButton
-      Left = 183
+      Left = 87
       Top = 13
       Width = 88
       Height = 26
@@ -161,7 +161,7 @@ object AlignDlg: TAlignDlg
       TabOrder = 0
     end
     object CancelButton: TButton
-      Left = 279
+      Left = 183
       Top = 13
       Width = 88
       Height = 26
@@ -169,6 +169,14 @@ object AlignDlg: TAlignDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object HelpButton: TButton
+      Left = 279
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 2
     end
   end
 end

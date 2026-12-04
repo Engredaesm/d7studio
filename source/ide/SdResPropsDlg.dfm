@@ -93,7 +93,7 @@ object ResPropsDlg: TResPropsDlg
       Pen.Color = cl3DLight
     end
     object btnOK: TButton
-      Left = 144
+      Left = 48
       Top = 13
       Width = 88
       Height = 26
@@ -103,7 +103,7 @@ object ResPropsDlg: TResPropsDlg
       OnClick = btnOKClick
     end
     object btnCancel: TButton
-      Left = 240
+      Left = 144
       Top = 13
       Width = 88
       Height = 26
@@ -111,6 +111,14 @@ object ResPropsDlg: TResPropsDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object btnHelp: TButton
+      Left = 240
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 2
     end
   end
 end

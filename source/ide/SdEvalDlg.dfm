@@ -100,7 +100,7 @@ object EvalDlg: TEvalDlg
       Pen.Color = cl3DLight
     end
     object btnEvaluate: TButton
-      Left = 117
+      Left = 21
       Top = 13
       Width = 88
       Height = 26
@@ -109,7 +109,7 @@ object EvalDlg: TEvalDlg
       TabOrder = 0
     end
     object btnModify: TButton
-      Left = 213
+      Left = 117
       Top = 13
       Width = 88
       Height = 26
@@ -117,7 +117,7 @@ object EvalDlg: TEvalDlg
       TabOrder = 1
     end
     object btnClose: TButton
-      Left = 309
+      Left = 213
       Top = 13
       Width = 88
       Height = 26
@@ -125,6 +125,14 @@ object EvalDlg: TEvalDlg
       Caption = 'Close'
       ModalResult = 2
       TabOrder = 2
+    end
+    object btnHelp: TButton
+      Left = 309
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 3
     end
   end
 end

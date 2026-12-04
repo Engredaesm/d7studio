@@ -743,7 +743,7 @@ Delphi 7 has none of them.
   version the release notes open in a tab at what changed (_Show release notes after an update_, on the same
   page); _Help ▸ Release Notes_ opens them there at any time.
 - **Its own help, in the style of Delphi 7's**: _Help ▸ D7 Studio Help_ opens a WinHelp file about the whole IDE, and F1
-  in every dialog, Options page and view opens its topic. _Help ▸ D7 Studio in a Nutshell_ opens this file. Delphi 7's own help stays for the language: the Help menu
+  in every dialog, Options page and view opens its topic - so does a dialog's Help button, at the page shown. _Help ▸ D7 Studio in a Nutshell_ opens this file. Delphi 7's own help stays for the language: the Help menu
   opens its language reference, compiler messages and directives, VCL and object references and developer's guides,
   and F1 in the code editor finds the word at the cursor in them.
 

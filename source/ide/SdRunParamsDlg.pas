@@ -76,6 +76,7 @@ type
     LoadProcButton: TButton;
     OKButton: TButton;
     CancelButton: TButton;
+    HelpButton: TButton;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure aBrowseHostExecute(Sender: TObject);

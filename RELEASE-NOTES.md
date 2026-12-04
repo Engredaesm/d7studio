@@ -11,6 +11,23 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.6.6.1]
+
+### Changed
+
+- **IDE**
+  - Components view: the header's list of categories is a drop-down list that scrolls with the mouse wheel; the
+    wheel over the header steps through the categories.
+
+### Fixed
+
+- **Debugger**
+  - Remote debugging: the remote debugger agent `D7RemoteDebugger.exe` starts again on a machine without the patched
+    Delphi 7, Windows XP included - it no longer needs Delphi 7's run-time packages ("The procedure entry point ...
+    could not be located in rtl70.bpl").
+- **RTL/VCL**
+  - Combo boxes: `DropDownCount` is honoured with visual styles - the list showed up to 30 rows whatever it said.
+
 ## [1.6.6.0]
 
 ### Added
@@ -1225,7 +1242,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.6.6.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.6.6.1...HEAD
+[1.6.6.1]: https://github.com/iznoguuud/d7studio/compare/v1.6.6.0...v1.6.6.1
 [1.6.6.0]: https://github.com/iznoguuud/d7studio/compare/v1.6.5.1...v1.6.6.0
 [1.6.5.1]: https://github.com/iznoguuud/d7studio/compare/v1.6.5.0...v1.6.5.1
 [1.6.5.0]: https://github.com/iznoguuud/d7studio/compare/v1.6.4.0...v1.6.5.0

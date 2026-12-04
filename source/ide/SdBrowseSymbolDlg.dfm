@@ -51,7 +51,7 @@ object BrowseSymbolDlg: TBrowseSymbolDlg
       Pen.Color = cl3DLight
     end
     object OKButton: TButton
-      Left = 223
+      Left = 127
       Top = 13
       Width = 88
       Height = 26
@@ -61,7 +61,7 @@ object BrowseSymbolDlg: TBrowseSymbolDlg
       TabOrder = 0
     end
     object CancelButton: TButton
-      Left = 319
+      Left = 223
       Top = 13
       Width = 88
       Height = 26
@@ -69,6 +69,14 @@ object BrowseSymbolDlg: TBrowseSymbolDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object HelpButton: TButton
+      Left = 319
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 2
     end
   end
 end

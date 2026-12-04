@@ -152,7 +152,7 @@ object CompInfoDlg: TCompInfoDlg
       Pen.Color = cl3DLight
     end
     object OKButton: TButton
-      Left = 336
+      Left = 240
       Top = 13
       Width = 88
       Height = 26
@@ -161,6 +161,14 @@ object CompInfoDlg: TCompInfoDlg
       Default = True
       ModalResult = 1
       TabOrder = 0
+    end
+    object HelpButton: TButton
+      Left = 336
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 1
     end
   end
 end

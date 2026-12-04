@@ -231,7 +231,7 @@ Choose View|Components to display the Components view. It takes the place of Del
 
 # Finding a component
 
-- The bold header shows what the list holds: *All Components*, a category (a palette page), or the filter you type. Click it for the list of categories, or step through them with the arrows beside it (Shift+Up, Shift+Down). The x beside them, or Esc, shows all components again.
+- The bold header shows what the list holds: *All Components*, a category (a palette page), or the filter you type. Click it for the list of categories, turn the mouse wheel over it, or step through them with the arrows beside it (Shift+Up, Shift+Down). The x beside them, or Esc, shows all components again.
 - Type in the list to filter it over every category; `*` and `?` make a mask. Backspace takes a letter back, Esc clears the filter.
 - Click a letter of the letter bar beside the list for the components whose names begin with it. Click it again to clear it.
 - The status line below the list shows how many components it holds and their order.

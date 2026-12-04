@@ -134,7 +134,7 @@ object OptionsDlg: TOptionsDlg
       Pen.Color = cl3DLight
     end
     object btnOK: TButton
-      Left = 663
+      Left = 567
       Top = 13
       Width = 88
       Height = 26
@@ -145,7 +145,7 @@ object OptionsDlg: TOptionsDlg
       TabOrder = 0
     end
     object btnCancel: TButton
-      Left = 759
+      Left = 663
       Top = 13
       Width = 88
       Height = 26
@@ -154,6 +154,15 @@ object OptionsDlg: TOptionsDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object btnHelp: TButton
+      Left = 759
+      Top = 13
+      Width = 88
+      Height = 26
+      Anchors = [akTop, akRight]
+      Caption = 'Help'
+      TabOrder = 2
     end
   end
 end

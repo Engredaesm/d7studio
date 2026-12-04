@@ -221,7 +221,7 @@ object WatchEditDlg: TWatchEditDlg
       Pen.Color = cl3DLight
     end
     object OKButton: TButton
-      Left = 273
+      Left = 177
       Top = 13
       Width = 88
       Height = 26
@@ -231,7 +231,7 @@ object WatchEditDlg: TWatchEditDlg
       OnClick = OKButtonClick
     end
     object CancelButton: TButton
-      Left = 369
+      Left = 273
       Top = 13
       Width = 88
       Height = 26
@@ -239,6 +239,14 @@ object WatchEditDlg: TWatchEditDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object HelpButton: TButton
+      Left = 369
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 2
     end
   end
 end

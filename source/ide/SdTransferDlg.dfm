@@ -167,7 +167,7 @@ object TransferDlg: TTransferDlg
       Pen.Color = cl3DLight
     end
     object CloseButton: TButton
-      Left = 246
+      Left = 150
       Top = 13
       Width = 88
       Height = 26
@@ -175,6 +175,14 @@ object TransferDlg: TTransferDlg
       Caption = '&Close'
       ModalResult = 1
       TabOrder = 0
+    end
+    object HelpButton: TButton
+      Left = 246
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 1
     end
   end
 end

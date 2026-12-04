@@ -171,7 +171,7 @@ object FindInFilesDlg: TFindInFilesDlg
       Pen.Color = cl3DLight
     end
     object btnOK: TButton
-      Left = 217
+      Left = 121
       Top = 13
       Width = 88
       Height = 26
@@ -181,7 +181,7 @@ object FindInFilesDlg: TFindInFilesDlg
       TabOrder = 0
     end
     object btnCancel: TButton
-      Left = 313
+      Left = 217
       Top = 13
       Width = 88
       Height = 26
@@ -189,6 +189,14 @@ object FindInFilesDlg: TFindInFilesDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object btnHelp: TButton
+      Left = 313
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 2
     end
   end
 end

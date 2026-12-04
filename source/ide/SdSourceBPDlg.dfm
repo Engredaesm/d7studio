@@ -248,7 +248,7 @@ object SourceBPDlg: TSourceBPDlg
       Pen.Color = cl3DLight
     end
     object OKButton: TButton
-      Left = 174
+      Left = 78
       Top = 13
       Width = 88
       Height = 26
@@ -258,7 +258,7 @@ object SourceBPDlg: TSourceBPDlg
       OnClick = OKButtonClick
     end
     object CancelButton: TButton
-      Left = 270
+      Left = 174
       Top = 13
       Width = 88
       Height = 26
@@ -266,6 +266,14 @@ object SourceBPDlg: TSourceBPDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object HelpButton: TButton
+      Left = 270
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 2
     end
   end
 end

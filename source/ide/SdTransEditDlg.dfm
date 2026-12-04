@@ -162,7 +162,7 @@ object TransEditDlg: TToolPropertiesDlg
       Pen.Color = cl3DLight
     end
     object OKButton: TButton
-      Left = 312
+      Left = 216
       Top = 13
       Width = 88
       Height = 26
@@ -171,7 +171,7 @@ object TransEditDlg: TToolPropertiesDlg
       TabOrder = 0
     end
     object CancelButton: TButton
-      Left = 408
+      Left = 312
       Top = 13
       Width = 88
       Height = 26
@@ -179,6 +179,14 @@ object TransEditDlg: TToolPropertiesDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object HelpButton: TButton
+      Left = 408
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 2
     end
   end
 end

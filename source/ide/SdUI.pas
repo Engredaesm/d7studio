@@ -56,7 +56,10 @@ const
   UI 9, the UI font. UIPrepareForm gives a dialog the UI font and - when that has other metrics
   (a font the user chose, a system with another message font) - lays its controls out for it.
   A dialog whose .dfm says Position = poOwnerFormCenter or poMainFormCenter is centred on the main window when
-  it is first shown, whatever window opened it (TOwnerCenter). Call it first thing in OnCreate. }
+  it is first shown, whatever window opened it (TOwnerCenter). Its Help button - btnHelp, HelpButton, HelpBtn or
+  bHelp of its band, as the dialog names its buttons, with no handler or action of its own - shows the help F1 gives
+  where the keyboard was before the button took it, else the dialog's; a dialog SdHelp's help map has no help for
+  hides it (THelpButton). Call it first thing in OnCreate. }
 { test support (test command writedlg): a dialog is created only to be laid out for the
   UI font and written back as its .dfm - its OnCreate stops after UIPrepareForm }
 var
@@ -741,7 +744,7 @@ var
 implementation
 
 uses
-  MultiMon, ExtCtrls, CheckLst, ShellAPI, ActnList, SdEncoding, SdResImage, SdSettings;
+  MultiMon, ExtCtrls, CheckLst, ShellAPI, ActnList, SdEncoding, SdResImage, SdSettings, SdHelp;
 
 procedure InstallTestGuard; forward;
 
@@ -2899,6 +2902,62 @@ begin
     LayoutRoot(Root, BX0, BY0, MulDiv(Root.ClientWidth, BaseX, BX0), -1, True);
 end;
 
+{ A dialog's Help button: the help F1 gives at the window that had the keyboard before the button took it - a box,
+  a page shown, which the help map may know better than the dialog -, or at the button, whose walk up reaches the
+  dialog. That window is the one WM_SETFOCUS names; one of another form, or gone, counts as none. }
+type
+  THelpButton = class(TUIWindowHook)
+  protected
+    FBefore: HWND;               // the window that had the keyboard before the button
+    procedure Hook(var Message: TMessage); override;
+  public
+    procedure Click(Sender: TObject);
+  end;
+
+procedure THelpButton.Hook(var Message: TMessage);
+begin
+  if Message.Msg = WM_SETFOCUS then FBefore := HWND(Message.WParam);
+  FOldProc(Message);
+end;
+
+procedure THelpButton.Click(Sender: TObject);
+var
+  F: TCustomForm;
+  Wnd: HWND;
+begin
+  F := GetParentForm(FControl);
+  if F = nil then Exit;
+  Wnd := FBefore;
+  if (Wnd = 0) or not IsChild(F.Handle, Wnd) then Wnd := FControl.Handle;
+  ShowHelpAt(Wnd);
+end;
+
+const
+  { a Help button's names, after the dialog's own names of its buttons: btnCancel, CancelButton, CancelBtn, bCancel }
+  HelpButtonNames: array[0..3] of string = ('btnHelp', 'HelpButton', 'HelpBtn', 'bHelp');
+
+procedure PrepareHelpButton(AForm: TCustomForm);
+var
+  I, Context: Integer;
+  C: TComponent;
+  Keyword: string;
+begin
+  for I := Low(HelpButtonNames) to High(HelpButtonNames) do
+  begin
+    C := AForm.FindComponent(HelpButtonNames[I]);
+    if C is TButton then
+    begin
+      if Assigned(TButton(C).OnClick) or (TButton(C).Action <> nil) or (UIFindHook(TButton(C), THelpButton) <> nil) then
+        Exit;
+      if HelpTargetFor(AForm, Context, Keyword) in [htTopic, htDelphiKeyword] then
+        TButton(C).OnClick := THelpButton.Create(TButton(C), True).Click
+      else
+        TButton(C).Visible := False;
+      Exit;
+    end;
+  end;
+end;
+
 procedure UIPrepareForm(AForm: TCustomForm);
 begin
   NeedMetrics;
@@ -2911,6 +2970,8 @@ begin
     (UIFindHook(AForm, TOwnerCenter) = nil) then TOwnerCenter.Create(AForm, True);
   { not for a layout pass: the colours would be written into the .dfm }
   if not UILayoutPass then UIContrastLines(AForm);
+  { not for a layout pass: an OnClick of another object than the form cannot be written }
+  if not UILayoutPass then PrepareHelpButton(AForm);
   PrepareRoot(AForm);
 end;
 

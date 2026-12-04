@@ -235,7 +235,7 @@ object ConnectionDlg: TConnectionDlg
       OnClick = btnTestClick
     end
     object btnOK: TButton
-      Left = 284
+      Left = 188
       Top = 13
       Width = 88
       Height = 26
@@ -245,7 +245,7 @@ object ConnectionDlg: TConnectionDlg
       OnClick = btnOKClick
     end
     object btnCancel: TButton
-      Left = 380
+      Left = 284
       Top = 13
       Width = 88
       Height = 26
@@ -253,6 +253,14 @@ object ConnectionDlg: TConnectionDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 2
+    end
+    object btnHelp: TButton
+      Left = 380
+      Top = 13
+      Width = 88
+      Height = 26
+      Caption = '&Help'
+      TabOrder = 3
     end
   end
 end

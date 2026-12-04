@@ -46,6 +46,7 @@ type
     lnFooter: TShape;
     btnOK: TButton;
     btnCancel: TButton;
+    btnHelp: TButton;
     procedure FormCreate(Sender: TObject);
     procedure PageTreeChange(Sender: TObject; Node: TTreeNode);
     procedure PageTreeExpanding(Sender: TObject; Node: TTreeNode; var AllowExpansion: Boolean);

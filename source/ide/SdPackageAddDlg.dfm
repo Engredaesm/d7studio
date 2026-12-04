@@ -152,7 +152,7 @@ object PackageAddDlg: TPackageAddDlg
       Pen.Color = cl3DLight
     end
     object btnOK: TButton
-      Left = 359
+      Left = 263
       Top = 13
       Width = 88
       Height = 26
@@ -162,7 +162,7 @@ object PackageAddDlg: TPackageAddDlg
       TabOrder = 0
     end
     object btnCancel: TButton
-      Left = 455
+      Left = 359
       Top = 13
       Width = 88
       Height = 26
@@ -171,6 +171,15 @@ object PackageAddDlg: TPackageAddDlg
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
+    end
+    object btnHelp: TButton
+      Left = 455
+      Top = 13
+      Width = 88
+      Height = 26
+      Anchors = [akTop, akRight]
+      Caption = '&Help'
+      TabOrder = 2
     end
   end
 end
