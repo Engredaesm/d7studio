@@ -47,7 +47,6 @@ object EditorPage: TEditorPage
   end
   object NameTimer: TTimer
     Enabled = False
-    Interval = 250
     OnTimer = NameTimerTick
     Left = 104
     Top = 8
