@@ -11,6 +11,14 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.6.5.1]
+
+### Fixed
+
+- **IDE**
+  - *Tools ▸ Import Delphi 7 Settings*: the imported editor font and colours were put back to D7 Studio's defaults when
+    it closed after the import.
+
 ## [1.6.5.0]
 
 ### Added
@@ -1189,7 +1197,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.6.5.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.6.5.1...HEAD
+[1.6.5.1]: https://github.com/iznoguuud/d7studio/compare/v1.6.5.0...v1.6.5.1
 [1.6.5.0]: https://github.com/iznoguuud/d7studio/compare/v1.6.4.0...v1.6.5.0
 [1.6.4.0]: https://github.com/iznoguuud/d7studio/compare/v1.6.3.0...v1.6.4.0
 [1.6.3.0]: https://github.com/iznoguuud/d7studio/compare/v1.6.2.0...v1.6.3.0

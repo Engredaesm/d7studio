@@ -2091,6 +2091,7 @@ type
     procedure FindFilesOf(Files: TStrings);
     function MatchText(const Text: string; const E: TSdEncoding; Replace: Boolean; Matches: TList): Integer;
     procedure LoadState;
+    procedure LoadOptionsState;
     procedure SaveState(Quiet: Boolean = False);
     procedure WMDropFiles(var Message: TWMDropFiles); message WM_DROPFILES;
     procedure WMCopyData(var Message: TWMCopyData); message WM_COPYDATA;
@@ -5738,9 +5739,20 @@ begin
   end;
 end;
 
+{ The import writes D7Studio.ini itself: what this instance holds is saved first, so the import
+  works on the file as it is, then the file is read back (ReloadSettings) and with it every option
+  kept in memory that SaveState or EnvOptions.Save would write over the imported values. }
 procedure TAppBuilder.ImportDelphiSettings;
+var
+  Imported: Boolean;
 begin
-  if TImportDelphiDlg.Execute(Self, ExtractFilePath(ParamStr(0)), SettingsDir) then
+  SaveState(True);
+  Imported := TImportDelphiDlg.Execute(Self, ExtractFilePath(ParamStr(0)), SettingsDir);
+  ReloadSettings;
+  EnvOptions.Load;
+  LoadOptionsState;
+  FTodo.Load(Settings);
+  if Imported then
     OfferRestart('Delphi 7''s settings are imported: D7 Studio uses them when it starts again. Restart now?');
 end;
 
@@ -7009,7 +7021,6 @@ end;
 procedure TAppBuilder.LoadState;
 var
   R: TRect;
-  HL: TStringList;
 begin
   { where the window was closed - also across monitors -, unless no monitor shows its caption
     any more (one was unplugged since): then whole on the nearest one (as a floating view's
@@ -7019,7 +7030,16 @@ begin
   if not UICaptionOnScreen(R, GetSystemMetrics(SM_CYCAPTION)) then UIFitWorkArea(R);
   BoundsRect := R;
   FStartMaximized := Settings.ReadBool('Layout', 'Maximized', True);
-  { Tools | Editor Options, Debugger Options; the code templates (Ctrl+J) }
+  LoadOptionsState;
+end;
+
+{ the options and lists kept in memory that SaveState writes back: Editor, Debugger and Formatter
+  Options, the code templates (Ctrl+J), the designer's options, the History tabs' switches, the Find
+  and Replace boxes' lists }
+procedure TAppBuilder.LoadOptionsState;
+var
+  HL: TStringList;
+begin
   LoadEditorOptions(Settings);
   SetSpellOptions(EditorOptions.SpellLanguages, EditorOptions.SpellWords);
   ApplyHistoryOptions;
