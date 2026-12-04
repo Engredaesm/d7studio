@@ -128,7 +128,21 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
 - **Replace in Files** (_Search ▸ Replace in Files_, Shift+Ctrl+H): a text or a regular expression replaced in the
   project's files, the open files or a folder. The changes show first in the _Refactorings_ view, each with a check
   box to leave it out, and nothing changes before _Apply_; an open file's changes are undone in one step.
-- **The Browser works without a compile.** _View ▸ Browser_ reads the units as the editor has them,
+- **Find in Forms** (_Search ▸ Find in Forms_): the components of the forms, found by their class - with _Descendants_,
+  the classes derived from it too -, their name and their properties: a property's value as text, as the whole value
+  or as a regular expression, in the active project's forms, the project group's, the open forms or a folder's. The
+  results are listed in Search Results; a double click opens the form with the component selected.
+- **Replace in Forms** (_Search ▸ Replace in Forms_) changes what it finds: a property's value set - checked against
+  the component's properties, a string written as Delphi writes it -, a property removed, the components' class
+  replaced - the unit's field and uses clause follow, and what the new class does not have is left out of the form -,
+  or the components renamed by a pattern (`Edit*` to `ed*`), with the code and the forms that name them. The changes
+  show first in the _Refactorings_ view, and nothing changes before _Apply_. Delphi 7 has neither.
+- **Structural Search** (_Search ▸ Structural Search_): code found by its structure, not its text. A pattern is Pascal
+  with placeholders - `$X$` an expression, `$X:ident$` a name, `$X:stmt$` a statement, `$X:stmts$` statements - and
+  matches whatever the code's spacing, line breaks, comments and case; a placeholder used twice stands for the same
+  code. _Search ▸ Structural Replace_ replaces what matches, each placeholder taking the code it matched -
+  `$X$.Free; $X$ := nil;` becomes `FreeAndNil($X$);` -, previewed in the _Refactorings_ view. Patterns are saved by
+  name, exported and imported as `.d7patterns` files; a few come with D7 Studio.- **The Browser works without a compile.** _View ▸ Browser_ reads the units as the editor has them,
   unsaved changes included; Delphi 7's needs a compiled project. It is brought up to date when you
   save a unit of the project, as well as after a compile. It docks like every view.
 - **Resources in the IDE.** _View ▸ Resources_ lists the active project's `.res`: bitmaps, icons,
@@ -304,6 +318,8 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
   `then`, `do` or `else`, and `with` statements. Each can be turned off on the page. Where there is one, a quick fix
   makes it right: the object freed in try ... finally, `.Create`, `Free`, the Boolean itself, the statement removed,
   the with statement taken away. The colour is the theme's _Warnings_.
+  Your own saved patterns of _Structural Search_ become inspections too on _Editor Options ▸ Your Inspections_: a
+  warning at each match, the pattern's replacement its quick fix.
 - **Spelling** (_Tools ▸ Editor Options ▸ Spelling_, on by default): the comments and string literals of every language,
   the text of Markdown and plain text files and, in the Object Inspector, captions, hints and texts are checked with
   Windows' spell checker - the lines in view first, the rest of the file in small steps while you work. A misspelled
