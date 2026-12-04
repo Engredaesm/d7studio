@@ -55,6 +55,9 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
     unit dependency graph with its circular references and a source formatter.
   - **Building**: build configurations - Debug, Release or your own - for each project, switched in
     the Project Manager.
+  - **Data Explorer**: your database connections and those of your forms - ADO, dbExpress, InterBase
+    Express and the BDE - with their tables, fields and procedures; SQL files run on them, their rows in a Query
+    Results view; a table, field or procedure dragged onto a form brings its components along.
   - **Exception reports**: the unhandled exceptions of the programs it builds reported with every
     thread's stack down to the routine and source line, the modules and the system, linked in at the
     compile without touching the sources.

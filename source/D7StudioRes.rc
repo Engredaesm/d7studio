@@ -7,7 +7,7 @@ DEFAULTICON RCDATA "default.ico"
    ones of SdIcons.LargeIcons at 32 x 32 */
 ICONS RCDATA "icons.bmp"
 ICONS32 RCDATA "icons32.bmp"
-/* the start-up screen's picture (SdSplash) */
+/* the start-up screen's picture (SdSplash; tools\mksplash.ps1) */
 SPLASH BITMAP "splash.bmp"
 /* the empty centre's picture, a pencil drawing whose paper is transparent (SdUI.UIEmptyPicture) */
 BACKDROP RCDATA "backdrop.png"
