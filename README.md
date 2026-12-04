@@ -76,6 +76,10 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
     the editor.
   - **Test Explorer**: runs the DUnit tests of your projects, debugs them and shows their code
     coverage beside the code.
+- **A command-line build** for build servers: `d7build` builds a project or project group as the IDE
+  does - each build configuration, sources in UTF-8 -, runs its DUnit tests with their code coverage and writes
+  JUnit and Cobertura reports, its messages in the formats of MSBuild and GitHub Actions
+  ([source/D7BUILD.md](source/D7BUILD.md)).
 - **Help in Delphi 7's style**: a WinHelp file about the whole IDE, with F1 in every dialog, Options page and
   view; Delphi 7's own help stays for the language.
 - **An AI assistant** (*View | AI Assistant*): a chat that works with your projects inside the IDE. It
@@ -85,7 +89,7 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
   designed form and at pictures you paste, and reads the project's Git history.
   It talks to Claude, OpenAI, OpenRouter or a model on your own computer (Ollama, LM Studio); it has slash
   commands, `@` to hand it a file, an Ask mode that only explains and plans, and its commands in the code
-  editor's menu. It follows the project's `AGENTS.md` / `CLAUDE.md` and works in Delphi 7's own IDE too.
+  editor's menu; the files the conversation names open in the editor with a click. It follows the project's `AGENTS.md` / `CLAUDE.md` and works in Delphi 7's own IDE too.
 - **Git**: the changes, history, diffs and blame of the project's repository, as docked views of the IDE.
 - **The modernized RTL/VCL**: programs built with it can run with UTF-8 as their code page, scale
   per monitor (per-monitor DPI awareness V2), use the current file and folder dialogs, task
@@ -109,6 +113,7 @@ Setup's Components page lists the two experts and the Windows 11 components, eac
 |---|---|
 | [source/README.md](source/README.md) | Installing D7 Studio, what Setup changes, the modernized RTL/VCL in your programs, the IDE |
 | [source/FEATURES.md](source/FEATURES.md) | What D7 Studio's IDE has that Delphi 7's IDE does not, area by area |
+| [source/D7BUILD.md](source/D7BUILD.md) | d7build, the command-line build for build servers: its options, tests and reports, with pipeline examples |
 | [RELEASE-NOTES.md](RELEASE-NOTES.md) | The release notes: what changed in each version - the IDE, its experts, the modernized RTL/VCL and Setup |
 | [patch/MODERNIZATION.md](patch/MODERNIZATION.md) | The modernized RTL/VCL: its features and what a developer should know |
 | [components/W11/README.md](components/W11/README.md) | The Windows 11 components: building and installing them, using them, each component, themes, and writing controls of your own |
@@ -116,14 +121,15 @@ Setup's Components page lists the two experts and the Windows 11 components, eac
 | [source/THIRD-PARTY-NOTICES.md](source/THIRD-PARTY-NOTICES.md) | The icons: made from JetBrains' IntelliJ Platform icons (Apache License 2.0) - the licence, the notice and what was changed |
 | [LICENSE.txt](LICENSE.txt) | D7 Studio's license (MIT), the licenses of the parts made by others, and Delphi 7 |
 
-Setup installs the first four, the notices and the license into Delphi 7's `Bin`, where they link to each other.
+Setup installs the first five, the notices and the license into Delphi 7's `Bin`, where they link to each other.
 
 ## This repository
 
 - `source\` - D7 Studio's sources: the IDE (`ide`, `editor`, `designer`, `codeinsight`,
   `debugger`), `import`, which takes Delphi 7's settings into D7 Studio's (*Tools | Import Delphi 7
   Settings*), `bugreport`, which makes a bug
-  report of D7 Studio's crash log (*Help | Create Bug Report*), `remote`, D7 Studio Remote Debugger - the program
+  report of D7 Studio's crash log (*Help | Create Bug Report*), `d7build`, the command-line build, `remote`, D7
+  Studio Remote Debugger - the program
   that debugging on another computer runs there -, and the two
   experts (`experts\aiharness`, `experts\git`, with the code they share in `experts\kit`), and `help`, the
   topics of D7 Studio's WinHelp file;

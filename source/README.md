@@ -67,7 +67,7 @@ Setup changes Delphi 7's own folder:
 - **D7 Studio** goes into `Bin`: `D7Studio.exe` with its map, Scintilla (`Scintilla.dll` - built from
   Scintilla's source with D7 Studio's changes, the texts shown inside a line for the parameter names -,
   `Lexilla.dll`, and Scintilla's license as `Scintilla-License.txt`), `bugreport.exe` (*Help | Create
-  Bug Report*), `D7RemoteDebugger.exe` (D7 Studio Remote Debugger, to copy to a computer a program is debugged
+  Bug Report*), `d7build.exe` (the command-line build, below), `D7RemoteDebugger.exe` (D7 Studio Remote Debugger, to copy to a computer a program is debugged
   on), this file,
   [FEATURES.md](FEATURES.md), [RELEASE-NOTES.md](../RELEASE-NOTES.md) (what changed in each version),
   [MODERNIZATION.md](MODERNIZATION.md), [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) (the
@@ -264,6 +264,14 @@ Project options that D7 Studio applies when it builds a program (each per projec
 A program built with runtime packages needs the modernized `.bpl` files of this version at run
 time: ship them next to its EXE.
 
+## Building on a build server
+
+`d7build.exe`, which Setup installs into Delphi 7's `Bin` beside `dcc32.exe`, builds a project or a
+project group from the command line exactly as D7 Studio's IDE builds it - sources in UTF-8, the
+manifest, the build configurations, resource scripts, exception reports -, runs its DUnit tests with
+their code coverage, and writes JUnit and Cobertura reports and messages in the formats of MSBuild and
+GitHub Actions. Its options, exit codes, reports and examples for GitHub Actions, Azure Pipelines and
+Jenkins: [D7BUILD.md](D7BUILD.md), beside this file.
 ## The IDE
 
 [FEATURES.md](FEATURES.md), beside this file, compares it with Delphi 7's
@@ -347,7 +355,8 @@ IDE, area by area: what is new and what works better.
   you can edit (Settings, *Edit the list...*), to add models or OpenAI-compatible services. Type `/` for its
   commands - built in, or Markdown files of your own in the project's `.d7ai\commands` -, `@` to send a file
   with the message; its Ask mode only reads and plans; the code editor's menu has an *AI Assistant* submenu
-  and the Messages view's *Fix with AI Assistant*.
+  and the Messages view's *Fix with AI Assistant*. The files its conversation names - a tool's file, search
+  hits and errors, the files of its answers - open in the code editor at their line with a click.
 - **Git** (View ▸ Git, View ▸ Git History): the changes of the active project's repository in a
   dockable view - stage, commit, discard, branches, fetch, pull, push, stashes -, the history,
   diffs and blame, and Git in the code editor's local menu (the editor's unsaved text included). It

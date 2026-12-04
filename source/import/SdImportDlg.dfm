@@ -82,8 +82,8 @@ object ImportDelphiDlg: TImportDelphiDlg
       Top = 0
       Width = 560
       Height = 1
-      Brush.Color = clBtnShadow
-      Pen.Color = clBtnShadow
+      Brush.Color = cl3DLight
+      Pen.Color = cl3DLight
     end
     object btnImport: TButton
       Left = 364

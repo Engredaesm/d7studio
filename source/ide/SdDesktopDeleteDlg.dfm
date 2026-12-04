@@ -49,8 +49,8 @@ object DesktopDeleteDlg: TDesktopDeleteDlg
       Top = 0
       Width = 343
       Height = 1
-      Brush.Color = clBtnShadow
-      Pen.Color = clBtnShadow
+      Brush.Color = cl3DLight
+      Pen.Color = cl3DLight
     end
     object btnDelete: TButton
       Left = 147

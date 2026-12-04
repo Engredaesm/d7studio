@@ -96,8 +96,8 @@ object EvalDlg: TEvalDlg
       Top = 0
       Width = 409
       Height = 1
-      Brush.Color = clBtnShadow
-      Pen.Color = clBtnShadow
+      Brush.Color = cl3DLight
+      Pen.Color = cl3DLight
     end
     object btnEvaluate: TButton
       Left = 117

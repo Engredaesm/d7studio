@@ -50,8 +50,8 @@ object OptionsDlg: TOptionsDlg
     Width = 1
     Height = 471
     Anchors = [akLeft, akTop, akBottom]
-    Brush.Color = clBtnShadow
-    Pen.Color = clBtnShadow
+    Brush.Color = cl3DLight
+    Pen.Color = cl3DLight
   end
   object pnlTitle: TPanel
     Left = 215
@@ -97,8 +97,8 @@ object OptionsDlg: TOptionsDlg
       Width = 644
       Height = 1
       Align = alBottom
-      Brush.Color = clBtnShadow
-      Pen.Color = clBtnShadow
+      Brush.Color = cl3DLight
+      Pen.Color = cl3DLight
     end
   end
   object PageArea: TPanel
@@ -130,8 +130,8 @@ object OptionsDlg: TOptionsDlg
       Width = 859
       Height = 1
       Anchors = [akLeft, akTop, akRight]
-      Brush.Color = clBtnShadow
-      Pen.Color = clBtnShadow
+      Brush.Color = cl3DLight
+      Pen.Color = cl3DLight
     end
     object btnOK: TButton
       Left = 663

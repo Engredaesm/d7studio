@@ -161,8 +161,7 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
 - **Dialogs open centred on the main window**, whatever window opened them, and kept inside one monitor's work
   area, also on monitors left of or above the primary one.
 - **A clean dialog layout.** Dialogs have a white body and their command buttons in a gray band at
-  the foot, below a thin line, all buttons of one size. _Tools ▸ Environment Options ▸ Preferences ▸
-  User interface ▸ Dialogs_ makes the body gray instead; the dialogs opened afterwards follow it.
+  the foot, below a thin line, all buttons of one size.
 - **Open and Save dialogs** take file names with characters the system code page lacks.
 - **Boxes of file and folder names** - in Tool Properties, Run Parameters, Install Component, New
   Component, Import Type Library, the directories of Project and Environment Options - complete the
@@ -778,8 +777,9 @@ among them, and Delphi 1-3's experts and version control managers. What is new:
   Refactorings view, runs your DUnit tests in the Test Explorer, sets event handlers, sees the designed form
   and pictures you paste, reads the project's Git history. Its chats are saved and reopened - a message edited and
   sent again, or the chat forked, in a new one -, the files, forms and options it changed reviewed and put back
-  (Changes), its cost kept under a limit you set. It follows the project's
-  `AGENTS.md` and `CLAUDE.md`.
+  (Changes), its cost kept under a limit you set. The files its conversation names - a tool's file, search hits,
+  errors, the files of its answers - are links that open the file in the editor at their line. It follows the
+  project's `AGENTS.md` and `CLAUDE.md`.
 - **Git** (View ▸ Git, View ▸ Git History): the changes, history, diffs and blame of the project's repository.
 - Both are packages that Setup installs and D7 Studio loads (Component ▸ Install Packages turns them off); they
   use only Delphi 7's Tools API, so they load in Delphi 7's IDE too.

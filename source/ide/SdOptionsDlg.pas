@@ -118,7 +118,7 @@ type
 
   { a section's page control without tabs and frame: its pages fill it, and what they ask their
     parent to paint under their controls - the theme's body of a tab otherwise
-    (DrawThemeParentBackground: WM_ERASEBKGND, then WM_PRINTCLIENT) - is the dialogs' body colour (UIDialogColor) }
+    (DrawThemeParentBackground: WM_ERASEBKGND, then WM_PRINTCLIENT) - is the dialogs' body colour (clWindow) }
   TPlainPages = class(TUIWindowHook)
   protected
     procedure Hook(var Message: TMessage); override;
@@ -147,7 +147,7 @@ begin
     WM_PRINTCLIENT:
       begin
         GetClientRect(FControl.Handle, R);
-        UIFill(HDC(Message.WParam), R, UIDialogColor);
+        UIFill(HDC(Message.WParam), R, clWindow);
         Message.Result := 0;
         Exit;
       end;
@@ -157,7 +157,7 @@ begin
         DC := HDC(Message.WParam);
         if DC = 0 then DC := BeginPaint(FControl.Handle, PS);
         GetClientRect(FControl.Handle, R);
-        UIFill(DC, R, UIDialogColor);
+        UIFill(DC, R, clWindow);
         if Message.WParam = 0 then EndPaint(FControl.Handle, PS);
         Message.Result := 0;
         Exit;

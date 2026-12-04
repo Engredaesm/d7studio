@@ -11,6 +11,34 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.6.6.0]
+
+### Added
+
+- **Command-line build**
+  - `d7build.exe` in Delphi 7's `Bin`: builds a project or project group from the command line as D7 Studio does -
+    sources in UTF-8, build configurations (`-config`, `-all-configs`), manifests, resource scripts, exception reports.
+  - `-tests` runs the DUnit tests of the test projects, `-coverage` measures their line coverage; `-junit` and
+    `-cobertura` write the results for build servers.
+  - Messages in Delphi's, MSBuild's or GitHub Actions' format (`-format`); the exit code tells a failed build from a
+    failed test; the project's options and resources are left as they were.
+  - [D7BUILD.md](source/D7BUILD.md), installed beside it with a Start menu entry: its options, reports and pipeline examples.
+- **Experts**
+  - AI Assistant: the files the conversation names are links that open the file in the Code editor at their line - a
+    tool's file, up to ten places a tool's result lists (search hits, references, errors) and the files the answers
+    name.
+
+### Fixed
+
+- **Experts**
+  - Typing in the AI Assistant's input box and in the Git view's commit message no longer flickers.
+
+### Removed
+
+- **IDE**
+  - *Tools ▸ Environment Options ▸ Preferences ▸ User interface ▸ Dialogs*: dialogs always have a white body.
+  - *Help ▸ About*: the lines of Windows' version, Delphi 7's folder and the code page.
+
 ## [1.6.5.1]
 
 ### Fixed
@@ -1197,7 +1225,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.6.5.1...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.6.6.0...HEAD
+[1.6.6.0]: https://github.com/iznoguuud/d7studio/compare/v1.6.5.1...v1.6.6.0
 [1.6.5.1]: https://github.com/iznoguuud/d7studio/compare/v1.6.5.0...v1.6.5.1
 [1.6.5.0]: https://github.com/iznoguuud/d7studio/compare/v1.6.4.0...v1.6.5.0
 [1.6.4.0]: https://github.com/iznoguuud/d7studio/compare/v1.6.3.0...v1.6.4.0

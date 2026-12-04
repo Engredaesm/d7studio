@@ -167,8 +167,8 @@ object FindInFilesDlg: TFindInFilesDlg
       Top = 0
       Width = 413
       Height = 1
-      Brush.Color = clBtnShadow
-      Pen.Color = clBtnShadow
+      Brush.Color = cl3DLight
+      Pen.Color = cl3DLight
     end
     object btnOK: TButton
       Left = 217

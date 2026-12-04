@@ -163,8 +163,8 @@ object TransferDlg: TTransferDlg
       Top = 0
       Width = 346
       Height = 1
-      Brush.Color = clBtnShadow
-      Pen.Color = clBtnShadow
+      Brush.Color = cl3DLight
+      Pen.Color = cl3DLight
     end
     object CloseButton: TButton
       Left = 246

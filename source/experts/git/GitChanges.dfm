@@ -182,7 +182,6 @@ object GitChangesView: TGitChangesView
         Align = alClient
         BorderStyle = bsNone
         TabOrder = 0
-        OnChange = MessageMemoChange
         OnKeyDown = MessageMemoKeyDown
       end
       object CommitSide: TPanel

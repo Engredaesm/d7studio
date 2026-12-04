@@ -5058,4 +5058,7 @@ begin
     end;
 end;
 
+initialization
+  { the debugger, the test runs and the crash log find Run's debug information where MoveDebugInfo keeps it }
+  TD32SideFile := DebugInfoFile;
 end.

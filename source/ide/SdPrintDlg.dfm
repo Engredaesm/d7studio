@@ -122,8 +122,8 @@ object PrintDlg: TPrintDlg
       Top = 0
       Width = 409
       Height = 1
-      Brush.Color = clBtnShadow
-      Pen.Color = clBtnShadow
+      Brush.Color = cl3DLight
+      Pen.Color = cl3DLight
     end
     object SetupBtn: TButton
       Left = 12

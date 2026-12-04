@@ -107,8 +107,8 @@ object NamedListDlg: TNamedListDlg
       Top = 0
       Width = 380
       Height = 1
-      Brush.Color = clBtnShadow
-      Pen.Color = clBtnShadow
+      Brush.Color = cl3DLight
+      Pen.Color = cl3DLight
     end
     object btnClose: TButton
       Left = 280
