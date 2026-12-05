@@ -1564,6 +1564,11 @@ var
 {$endif}
 {$endif}
 
+{D7 Studio: the routine a debugger calls in the program for a snapshot of this memory manager's heap (heapsnap.inc),
+ set when this memory manager is installed - the one System has stays its own}
+var
+  HeapSnapshotProc: function(Release: Boolean): Int64 = nil;
+
 implementation
 
 uses
@@ -12690,6 +12695,9 @@ begin
 end;
 
 {Installs the memory manager (InitializeMemoryManager should be called first)}
+{D7 Studio: a debugger's heap snapshots}
+{$I heapsnap.inc}
+
 procedure InstallMemoryManager;
 {$ifdef MMSharingEnabled}
 var
@@ -12797,6 +12805,8 @@ begin
 {$endif}
       {Owns the memory manager}
       IsMemoryManagerOwner := True;
+      {D7 Studio: a debugger's heap snapshots}
+      HeapSnapshotProc := TakeHeapSnapshot;
 {$ifdef AttemptToUseSharedMM}
     end
     else

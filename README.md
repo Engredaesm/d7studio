@@ -57,7 +57,7 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
     or renames them, previewed first; Structural Search and Replace find and rewrite code by patterns with
     placeholders, and a saved pattern can be a code inspection of your own.
   - **Building**: build configurations - Debug, Release or your own - for each project, switched in
-    the Project Manager.
+    the Project Manager; pre-build and post-build commands with macros.
   - **Data Explorer**: your database connections and those of your forms - ADO, dbExpress, InterBase
     Express and the BDE - with their tables, fields and procedures; SQL files run on them, their rows in a Query
     Results view; a table, field or procedure dragged onto a form brings its components along.
@@ -69,7 +69,8 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
     and collections, streams and files, components and controls, event handlers, exceptions,
     interfaces, fonts and pictures, threads, window handles and messages, tree and list items,
     registry keys and ini files, byte arrays, datasets, rectangles, GUIDs and HRESULTs; the
-    program's memory leaks in a view, with the stacks that allocated them.
+    program's memory leaks in a view, with the stacks that allocated them; heap snapshots of the running program,
+    compared, to find memory that keeps growing.
   - **Diagnostic Tools**: graphs of the CPU and memory of the program it runs, with its stops,
     exceptions and counters.
   - **Profiler**: a sampling profiler with a call tree, a flame graph and the hot lines marked in

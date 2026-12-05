@@ -11,6 +11,39 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.7.0.0]
+
+### Added
+
+- **IDE**
+  - Build events: *Project ▸ Options ▸ Build Events* runs pre-build and post-build commands with macros
+    (`$(OUTPUTPATH)`, `$(PROJECTDIR)`, `$(CONFIG)` ...), their output in Messages; a command that fails fails the
+    compile. Each build configuration has its own; `d7build` runs them too.
+- **Debugger**
+  - Heap snapshots: *View ▸ Analysis Windows ▸ Heap Snapshots* takes a snapshot of what the program has allocated -
+    by class, strings and other memory, and in FullDebugMode by the line that allocated it -, while it runs or stands;
+    each one compared with the one before, saved, opened and compared again.
+- **RTL/VCL**
+  - The memory manager, and the `FastMM4` unit in FullDebugMode, can list their allocated blocks for a debugger
+    (`System.HeapSnapshotProc`).
+
+### Changed
+
+- **IDE**
+  - File pages: the Design tab comes first, before Code.
+- **Form designer**
+  - Packages and open forms: compiling an installed package takes the forms that use it out of the designer and
+    brings them back with the new build, unsaved changes kept; uninstalling or switching off such a package offers to
+    close those forms instead of refusing.
+
+### Fixed
+
+- **Command-line build**
+  - `d7build` applies the environment variables of *Environment Options* as the IDE does, so a path or command that
+    names one finds it.
+- **Components**
+  - Animations jump to their end when Windows' animation effects are off.
+
 ## [1.6.6.2]
 
 ### Changed
@@ -1262,7 +1295,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.6.6.2...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.7.0.0...HEAD
+[1.7.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.6.6.2...v1.7.0.0
 [1.6.6.2]: https://github.com/iznoguuud/d7studio/compare/v1.6.6.1...v1.6.6.2
 [1.6.6.1]: https://github.com/iznoguuud/d7studio/compare/v1.6.6.0...v1.6.6.1
 [1.6.6.0]: https://github.com/iznoguuud/d7studio/compare/v1.6.5.1...v1.6.6.0
