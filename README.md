@@ -5,7 +5,10 @@ memory of the Delphi 7 IDE, with the look of the running Windows. Its setup also
 installed Delphi 7's RTL and VCL in place: native Unicode, per-monitor DPI awareness and the
 current Windows API.
 
-![D7 Studio: code completion between folded routines, with the Code Explorer, the Object Inspector, the Project Manager and the Components view](screenshots/02-code-editor-v2.png)
+<p>
+<a href="screenshots/00-default-layout.png"><img src="screenshots/00-default-layout.png" width="49%" alt="D7 Studio in its default layout designing a small form: its components in the Object TreeView, the selected button's properties in the Object Inspector, the palette bar above the form"></a>
+<a href="screenshots/02-code-editor-v2.png"><img src="screenshots/02-code-editor-v2.png" width="49%" alt="D7 Studio: code completion between folded routines, with the Code Explorer, the Object Inspector, the Project Manager and the Components view"></a>
+</p>
 
 <table>
 <tr>
