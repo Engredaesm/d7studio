@@ -6,22 +6,22 @@ installed Delphi 7's RTL and VCL in place: native Unicode, per-monitor DPI aware
 current Windows API.
 
 <p>
-<a href="screenshots/00-default-layout.png"><img src="screenshots/00-default-layout.png" width="49%" alt="D7 Studio in its default layout designing a small form: its components in the Object TreeView, the selected button's properties in the Object Inspector, the palette bar above the form"></a>
-<a href="screenshots/02-code-editor-v2.png"><img src="screenshots/02-code-editor-v2.png" width="49%" alt="D7 Studio: code completion between folded routines, with the Code Explorer, the Object Inspector, the Project Manager and the Components view"></a>
+<a href="screenshots/00-default-layout-v3.png"><img src="screenshots/00-default-layout-v3.png" width="49%" alt="D7 Studio in its default layout designing a small form: its components in the Object TreeView, the selected button's properties in the Object Inspector, the palette bar above the form"></a>
+<a href="screenshots/02-code-editor-v3.png"><img src="screenshots/02-code-editor-v3.png" width="49%" alt="D7 Studio: code completion between folded routines, with the Code Explorer, the Object Inspector, the Project Manager and the Components view"></a>
 </p>
 
 <table>
 <tr>
-<td align="center"><a href="screenshots/01-form-designer-v2.png"><img src="screenshots/01-form-designer-v2.png" width="200" alt="The form designer at 1:1 with the form positioner open, its snap lines on the monitor the form opens on"></a><br><sub>Form designer</sub></td>
-<td align="center"><a href="screenshots/03-refactorings-v2.png"><img src="screenshots/03-refactorings-v2.png" width="200" alt="A Rename refactoring previewed in the Refactorings view, with its diff, before it is applied"></a><br><sub>Refactorings</sub></td>
-<td align="center"><a href="screenshots/04-file-history-v2.png"><img src="screenshots/04-file-history-v2.png" width="200" alt="The History tab: a file's versions and a side-by-side diff"></a><br><sub>File history</sub></td>
-<td align="center"><a href="screenshots/05-code-metrics-v2.png"><img src="screenshots/05-code-metrics-v2.png" width="200" alt="Code metrics of the whole project, the values outside their limits in red"></a><br><sub>Code metrics</sub></td>
+<td align="center"><a href="screenshots/01-form-designer-v3.png"><img src="screenshots/01-form-designer-v3.png" width="200" alt="The form designer at 1:1 with the form positioner open, its snap lines on the monitor the form opens on"></a><br><sub>Form designer</sub></td>
+<td align="center"><a href="screenshots/03-refactorings-v3.png"><img src="screenshots/03-refactorings-v3.png" width="200" alt="A Rename refactoring previewed in the Refactorings view, with its diff, before it is applied"></a><br><sub>Refactorings</sub></td>
+<td align="center"><a href="screenshots/04-file-history-v3.png"><img src="screenshots/04-file-history-v3.png" width="200" alt="The History tab: a file's versions and a side-by-side diff"></a><br><sub>File history</sub></td>
+<td align="center"><a href="screenshots/05-code-metrics-v3.png"><img src="screenshots/05-code-metrics-v3.png" width="200" alt="Code metrics of the whole project, the values outside their limits in red"></a><br><sub>Code metrics</sub></td>
 </tr>
 <tr>
-<td align="center"><a href="screenshots/06-class-diagram-v2.png"><img src="screenshots/06-class-diagram-v2.png" width="200" alt="The Diagram tab: a unit's classes with their inheritance"></a><br><sub>Class diagram</sub></td>
-<td align="center"><a href="screenshots/07-dock-guides-v2.png"><img src="screenshots/07-dock-guides-v2.png" width="200" alt="Dock guides while a view is dragged, the drop marker on the editor area's left side"></a><br><sub>Docking</sub></td>
-<td align="center"><a href="screenshots/08-designer-zoom-out-v2.png"><img src="screenshots/08-designer-zoom-out-v2.png" width="200" alt="The form designer zoomed out to fit a large form: the IDE's own main window with its non-visual components"></a><br><sub>Designer zoom</sub></td>
-<td align="center"><a href="screenshots/09-git-v2.png"><img src="screenshots/09-git-v2.png" width="200" alt="The Git expert: the changes and the commit message, the history of the commits and a diff"></a><br><sub>Git</sub></td>
+<td align="center"><a href="screenshots/06-class-diagram-v3.png"><img src="screenshots/06-class-diagram-v3.png" width="200" alt="The Diagram tab: a unit's classes with their inheritance"></a><br><sub>Class diagram</sub></td>
+<td align="center"><a href="screenshots/07-dock-guides-v3.png"><img src="screenshots/07-dock-guides-v3.png" width="200" alt="Dock guides while a view is dragged, the drop marker on the editor area's left side"></a><br><sub>Docking</sub></td>
+<td align="center"><a href="screenshots/08-designer-zoom-out-v3.png"><img src="screenshots/08-designer-zoom-out-v3.png" width="200" alt="The form designer zoomed out to fit a large form: the IDE's own main window with its non-visual components"></a><br><sub>Designer zoom</sub></td>
+<td align="center"><a href="screenshots/09-git-v3.png"><img src="screenshots/09-git-v3.png" width="200" alt="The Git expert: the changes and the commit message, the history of the commits and a diff"></a><br><sub>Git</sub></td>
 </tr>
 </table>
 
