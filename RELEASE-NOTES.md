@@ -11,6 +11,92 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.8.0.0]
+
+**Highlight: Win64 programs, end to end.** With *Project ▸ Options ▸ Application ▸ Target platform* set to Win64,
+D7 Studio builds, runs, debugs, profiles and tests 64-bit programs, using an installed RAD Studio's 64-bit compiler.
+
+### Added
+
+- **IDE**
+  - Win64: *Tools ▸ Environment Options ▸ Library* has a *Win64 (RAD Studio)* group - library path, unit scope names,
+    BPL and DCP output directories -, which follow RAD Studio's own settings until changed; *Project ▸ Options ▸
+    Directories/Conditionals ▸ Unit scope names* sets a project's own. Win64 builds use them, and *Use Debug DCUs*
+    takes RAD Studio's debug units.
+  - Win64: the modernized RTL/VCL's own units (`Utf8Mode`, `WindowsEx`, `BCrypt`, `PowrProf`, `Nsapi`, `ModernMan`,
+    `ModernManUtf8`, `FastMM4`) are compiled for 64-bit programs too.
+  - Win64: for a Win64 project code insight and Error Insight read the code a 64-bit build compiles (`WIN64`,
+    `CPUX64`, `UNICODE` defined, `WIN32` not).
+  - Win64: *Run ▸ Run Tests* runs a Win64 test project's DUnit tests in a 64-bit test host, with RAD Studio's DUnit
+    (`$(BDS)\source\DUnit\src` in the project's search path - a Win64 project's folders take RAD Studio's macros);
+    *Debug Tests* and *Run Tests with Coverage* run it through `D7RemoteDebugger64.exe`.
+  - Win64: *Project ▸ Options ▸ Linker ▸ Report unhandled exceptions* works in a Win64 program too - its stacks, every
+    thread's, with routines and source lines.
+- **Command-line build**
+  - d7build: `-platform Win32|Win64` builds for that target platform; a Win64 test project's tests run with `-tests`,
+    with `-coverage` too.
+- **Code editor**
+  - Win64 inspections: *Tools ▸ Editor Options ▸ Inspections ▸ Win64* - warnings, in a Win64 project, of pointers cast to
+    32-bit integers and back, `SetWindowLong` with a pointer's index, assembler dcc64 refuses or that is x86 code, a
+    string's `Length` used as a byte count, `Extended` in records and `Set8087CW`, and the modernized VCL's names RAD
+    Studio lacks; quick fixes to `INT_PTR`, `SetWindowLongPtr` and `* SizeOf(Char)`.
+- **Debugger**
+  - Win64: Run, Step Over, Trace Into and the other Run commands debug a Win64 program through `D7RemoteDebugger64.exe`,
+    the 64-bit debugger, which D7 Studio starts and ends itself - breakpoints, stepping, the call stack, exceptions, debug
+    strings, Pause, Program Reset, the CPU view with x64's registers, instructions and addresses, and watches, local
+    variables, Evaluate/Modify, the Debug Inspector, function calls in expressions and memory leak reports in the Memory
+    Leaks view. On another computer through `D7RemoteDebugger64.exe` there, RAD Studio's 64-bit run-time packages sent
+    with the program.
+  - Win64: Heap Snapshots of a Win64 program that uses the `FastMM4` unit, with the lines that allocated the blocks.
+  - Function calls in expressions take floating-point arguments, and class methods such as `ClassName` are called with
+    the object's class.
+- **Profiler**
+  - Win64: *Run ▸ Profile* profiles a Win64 program too, sampled by `D7RemoteDebugger64.exe`.
+- **RTL/VCL**
+  - `Utf8Mode`, `WindowsEx` and the `FastMM4` unit compile with RAD Studio's 64-bit compiler as well; `WindowsEx`
+    adds, for such a build, the Windows API declarations of `CommCtrl`, `CommDlg`, `Messages`, `ShellAPI`, `ShlObj`,
+    `UxTheme` and `WinSvc` that RAD Studio's units lack (`PrintDlgEx`, `IImageList`, `TServiceDescription` ...).
+  - `DwmApi`, `ShellScaling`, `ShLwApi`, `UserEnv`, `WinSock2` and `WtsApi32` compile with RAD Studio's 64-bit compiler
+    too, and a Win64 build takes them before RAD Studio's units of the same names: `uses WinSock2` gets the same unit on
+    both platforms.
+  - The `FastMM4` unit lists a Win64 program's heap for D7 Studio's Heap Snapshots; `FastMM_FullDebugMode64.dll`, its
+    FullDebugMode in a Win64 program, in Delphi 7's `Bin`.
+- **Setup**
+  - Installs `D7RemoteDebugger64.exe`, the debugger of Win64 programs, into Delphi 7's `Bin`.
+
+### Changed
+
+- **IDE**
+  - *Project ▸ Options* without an open project opens *Default Project Options*, as in Delphi 7: the Compiler,
+    Compiler Messages, Linker, Directories/Conditionals and Packages pages, *Default* checked.
+- **Code editor**
+  - *Tools ▸ Editor Options ▸ Inspections* has tabs: *General*, *Win64* and *Your Inspections*, which was a page of its
+    own.
+- **Form designer**
+  - Object Inspector
+    - A right click selects the row under the pointer, its value ready to edit, and the context menu is about that row.
+    - Its context menu on a value being edited has Cut, Copy, Paste, Delete and Select All, in place of Windows' menu
+      of an edit; the docking commands are on the view's caption and tab only.
+- **Debugger**
+  - Remote debugging: the remote machine needs `D7RemoteDebugger.exe` of this version; an agent of an earlier version
+    is refused when it connects.
+  - CPU view: SSE and SSE2 instructions (`movsd`, `addsd`, `cvtsi2sd` ...) are shown by name.
+  - Event Log: an exception that is no Delphi exception shows its code, Windows' text for it and its module
+    (`0x0000071A, The remote procedure call was cancelled`); those Windows raises and handles in its own DLLs are left
+    out unless *Tools ▸ Debugger Options ▸ Event Log ▸ Exceptions in Windows' own code* is checked.
+
+### Fixed
+
+- **IDE**
+  - Win64: with Delphi Community Edition or a RAD Studio trial, whose compilers do not compile from the command line, a Win64 build - in
+    the IDE and by d7build - stops with a message that says so (it passed and made no program); a RAD Studio of
+    another edition installed beside it is used.
+- **Form designer**
+  - Object Inspector: the *Spelling* fixes of a misspelled value were not reachable - a right click on the value showed
+    Windows' menu of an edit, or no menu at all.
+- **Debugger**
+  - Local variables of an optimized routine without a stack frame are read right (they read as unreadable memory).
+
 ## [1.7.1.1]
 
 ### Fixed
@@ -1350,7 +1436,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.7.1.1...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.8.0.0...HEAD
+[1.8.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.7.1.1...v1.8.0.0
 [1.7.1.1]: https://github.com/iznoguuud/d7studio/compare/v1.7.1.0...v1.7.1.1
 [1.7.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.7.0.0...v1.7.1.0
 [1.7.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.6.6.2...v1.7.0.0

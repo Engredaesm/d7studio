@@ -33,6 +33,8 @@ The setup is on the [Releases](https://github.com/iznoguuud/d7studio/releases/la
 It needs:
 - an installed Delphi 7 with Update 1 (Delphi 7.1: Help | About shows "Version 7.0 (Build 8.1)");
   Setup checks every file it patches and changes nothing when one is not Update 1's;
+- for Win64 programs only: RAD Studio (Delphi XE2 or later) with its 64-bit compiler, in an edition that
+  compiles from the command line (not the Community Edition or a trial);
 - Windows 10 1903 or later, with the visual styles on;
 - administrator rights.
 
@@ -61,6 +63,8 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
     placeholders, and a saved pattern can be a code inspection of your own.
   - **Building**: build configurations - Debug, Release or your own - for each project, switched in
     the Project Manager; pre-build and post-build commands with macros.
+  - **Win64**: 64-bit programs built with RAD Studio's 64-bit compiler, then run, debugged, profiled and
+    tested from the IDE as 32-bit ones are, with 64-bit checks in the editor; `d7build` builds them too.
   - **Data Explorer**: your database connections and those of your forms - ADO, dbExpress, InterBase
     Express and the BDE - with their tables, fields and procedures; SQL files run on them, their rows in a Query
     Results view; a table, field or procedure dragged onto a form brings its components along.

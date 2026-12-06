@@ -146,7 +146,8 @@ Two checks follow:
 ### 4. Build the DLLs
 
 `borlndmm.dll` (the shared memory manager, FastMM4) and `FastMM_FullDebugMode.dll` are compiled
-from their project files in `source\Rtl\Sys`.
+from their project files in `source\Rtl\Sys`; `FastMM_FullDebugMode64.dll`, the FullDebugMode DLL of Win64 programs, from
+the same project by RAD Studio's 64-bit compiler.
 
 ### 5. Copy the sources
 
