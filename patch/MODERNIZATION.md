@@ -73,6 +73,8 @@ clipboard, sorting and formatting.
   W functions — in every Delphi module of the process, packages loaded later included. Its font
   shims create MS Sans Serif as Microsoft Sans Serif. `D7_UTF8_SHIMS=0` in a program's environment
   leaves all the shims out.
+- Typed characters and an input method's (IME: Chinese, Japanese, Korean) reach the VCL's edits as
+  the characters they are; `OnKeyPress` sees their UTF-8 bytes, one call per byte.
 - Older Windows ignore the manifest's `activeCodePage` and run a `ModernManUtf8` program in the
   legacy code page. A program that cannot do without UTF-8 says so with the comment
   `<!-- requires activeCodePage UTF-8 -->` in its manifest (D7 Studio's *Target Windows*
@@ -236,6 +238,8 @@ Delphi 7 assumed that the desktop starts at 0,0 and that the primary monitor is 
   traces. Its leak report names a leaked object's class with its unit (`Classes.TStringList`); FastMM4 4.993 made
   that name through temporary strings in Delphi 7 and ended the program with runtime error 203.
 - `borlndmm.dll` is a FastMM4 memory manager for `ShareMem`, with every export of Borland's.
+- The memory manager, and the `FastMM4` unit in FullDebugMode, can list every block they have allocated for a debugger
+  (`System.HeapSnapshotProc`): D7 Studio's heap snapshots. A program built before the patch had it has none.
 
 ### Faster string and memory routines
 

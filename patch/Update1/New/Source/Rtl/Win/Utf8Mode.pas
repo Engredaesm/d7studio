@@ -36,6 +36,14 @@ unit Utf8Mode;
   reach a Unicode window procedure (CallWindowProcA/DefWindowProcA/
   DispatchMessageA shims), so native controls receive the real character.
 
+  IME input: Windows converts the WM_IME_CHAR it sends to an ANSI window
+  procedure into the keyboard layout's code page (936 under the Chinese IME),
+  and back as UTF-8 on the way to a Unicode one, which made U+FFFD of every
+  character. The shims decode it with the keyboard layout's code page on that
+  way; the IME's result (WM_IME_COMPOSITION, GCS_RESULTSTR) on its way to the
+  default handling of an ANSI window or an edit is read in UTF-16 and posted as
+  WM_CHARs, which arrive as UTF-8 bytes like typed characters.
+
   Nothing in this unit does anything unless GetACP = CP_UTF8. Set the
   environment variable D7_UTF8_SHIMS=0 to disable the import redirection. }
 
@@ -143,6 +151,7 @@ const
   CP_UTF8_ = 65001;
   LOCALE_RETURN_NUMBER_ = $20000000;
   LOCALE_IDEFAULTANSICODEPAGE_ = $00001004;
+  MB_ERR_INVALID_CHARS_ = 8;
 
 var
   FUtf8Mode: Boolean;
@@ -1116,6 +1125,86 @@ begin
   Msg.wParam := Bytes[0];
 end;
 
+{ ---- IME input: WM_IME_CHAR and the IME's result ---- }
+
+{ The code page of the thread's keyboard layout. Windows converts a WM_IME_CHAR sent to an
+  ANSI window procedure into it, not into the UTF-8 process code page (measured: U+00E9 sent
+  under the US layout arrives as $E9, U+6309 as '?'; under Microsoft Pinyin, code page 936,
+  U+6309 - GBK B0 B4 - arrives as $B0B4 on a system whose code page is 936 and as $B4B0 on one
+  whose code page is 1252). Windows' own conversion back to UTF-16 on the way to a Unicode
+  procedure read the bytes as UTF-8: under the Chinese system locale U+6309 U+94AE became U+FFFD U+0165,
+  under the US layout U+00E9 became U+FFFD; a message taken from the queue with PeekMessageW
+  reached the VCL in UTF-16 and was lost. }
+function KeyboardCodePage: Cardinal;
+var
+  CP: DWORD;
+begin
+  CP := 0;
+  if GetLocaleInfoW(LoWord(GetKeyboardLayout(0)), LOCALE_IDEFAULTANSICODEPAGE_ or
+    LOCALE_RETURN_NUMBER_, PWideChar(@CP), SizeOf(CP) div SizeOf(WideChar)) = 0 then
+    CP := 0;
+  Result := CP;
+end;
+
+{ How Windows packs a double byte into WM_IME_CHAR's WParam: the lead byte high when it is a
+  lead byte of the system's code page, else the two bytes in memory order - the lead byte low
+  (measured: GBK B0 B4 as $B0B4 under the Chinese system locale, as $B4B0 under the US one) }
+function ImeLeadByteHigh(Lead: Byte): Boolean;
+begin
+  Result := IsDBCSLeadByteEx(SystemLegacyCodePage, Lead);
+end;
+
+{ The character of an ANSI WM_IME_CHAR - a double byte, packed as ImeLeadByteHigh says, or a
+  single byte - in UTF-16 }
+function ImeCharToWide(WParam: WPARAM; var U: WideChar): Boolean;
+var
+  B: array[0..1] of Char;
+  N: Integer;
+begin
+  if Cardinal(WParam) > $FF then
+  begin
+    if ImeLeadByteHigh((WParam shr 8) and $FF) then
+    begin
+      B[0] := Char((WParam shr 8) and $FF);
+      B[1] := Char(WParam and $FF);
+    end
+    else
+    begin
+      B[0] := Char(WParam and $FF);
+      B[1] := Char((WParam shr 8) and $FF);
+    end;
+    N := 2;
+  end
+  else
+  begin
+    B[0] := Char(WParam and $FF);
+    N := 1;
+  end;
+  Result := MultiByteToWideChar(KeyboardCodePage, MB_ERR_INVALID_CHARS_, B, N, @U, 1) = 1;
+end;
+
+{ Msg was just retrieved with the -W function: a WM_IME_CHAR then carries UTF-16. It is given
+  the character as PeekMessageA would give it, in the keyboard layout's code page, which the
+  shims of the window procedures decode again. }
+procedure ConvertImeCharMessage(var Msg: TMsg);
+var
+  U: WideChar;
+  B: array[0..3] of Char;
+  N: Integer;
+begin
+  if (Msg.message <> WM_IME_CHAR) or (Cardinal(Msg.wParam) < $80) then Exit;
+  U := WideChar(Msg.wParam and $FFFF);
+  N := WideCharToMultiByte(KeyboardCodePage, 0, @U, 1, B, SizeOf(B), nil, nil);
+  if (N = 2) and ImeLeadByteHigh(Byte(B[0])) then
+    Msg.wParam := (Byte(B[0]) shl 8) or Byte(B[1])
+  else if N = 2 then
+    Msg.wParam := Byte(B[0]) or (Byte(B[1]) shl 8)
+  else if N = 1 then
+    Msg.wParam := Byte(B[0])
+  else
+    Msg.wParam := Ord('?');
+end;
+
 function Shim_PeekMessageA(var Msg: TMsg; Wnd: HWND; FilterMin, FilterMax, RemoveMsg: UINT): BOOL; stdcall;
 begin
   if PendingMatches(Wnd, FilterMin, FilterMax) then
@@ -1126,7 +1215,10 @@ begin
   end;
   Result := PeekMessageW(Msg, Wnd, FilterMin, FilterMax, RemoveMsg);
   if Result then
+  begin
     ConvertCharMessage(Msg, (RemoveMsg and PM_REMOVE) <> 0);
+    ConvertImeCharMessage(Msg);
+  end;
 end;
 
 function Shim_GetMessageA(var Msg: TMsg; Wnd: HWND; FilterMin, FilterMax: UINT): BOOL; stdcall;
@@ -1139,7 +1231,10 @@ begin
   end;
   Result := GetMessageW(Msg, Wnd, FilterMin, FilterMax);
   if LongInt(Result) > 0 then
+  begin
     ConvertCharMessage(Msg, True);
+    ConvertImeCharMessage(Msg);
+  end;
 end;
 
 { Collects UTF-8 bytes; returns True with the UTF-16 units once complete. }
@@ -1205,6 +1300,134 @@ begin
     Result := not ((MBI.Type_9 = MEM_PRIVATE) or (HMODULE(MBI.AllocationBase) = HInstance));
 end;
 
+const
+  GCS_RESULTREADSTR_ = $0200;
+  GCS_RESULTREADCLAUSE_ = $0400;
+  GCS_RESULTSTR_ = $0800;
+  GCS_RESULTCLAUSE_ = $1000;
+  GCS_RESULTALL_ = GCS_RESULTREADSTR_ or GCS_RESULTREADCLAUSE_ or GCS_RESULTSTR_ or GCS_RESULTCLAUSE_;
+
+type
+  { what the default handling of an IME message by an ANSI window procedure needs:
+    passed on as it is (LParam may have lost the result's flags), passed on to the -W
+    function with WParam in UTF-16, or nothing left to pass on }
+  TImeAction = (iaPass, iaUnicode, iaDone);
+
+var
+  ImmBound: Boolean;
+  ImmGetContext_: function(Wnd: HWND): THandle; stdcall;
+  ImmReleaseContext_: function(Wnd: HWND; Imc: THandle): BOOL; stdcall;
+  ImmGetCompositionStringW_: function(Imc: THandle; Index: DWORD; Buf: Pointer;
+    BufLen: DWORD): Longint; stdcall;
+
+function Shim_DefWindowProcA(Wnd: HWND; Msg: UINT; WParam: WPARAM; LParam: LPARAM): LRESULT; stdcall; forward;
+
+{ imm32, bound at run time: user32 loads it into every process with windows }
+function BindImm: Boolean;
+var
+  Imm: HMODULE;
+begin
+  if not ImmBound then
+  begin
+    Imm := GetModuleHandle('imm32.dll');
+    if Imm = 0 then
+      Imm := LoadLibrary('imm32.dll');
+    if Imm <> 0 then
+    begin
+      @ImmGetContext_ := GetProcAddress(Imm, 'ImmGetContext');
+      @ImmReleaseContext_ := GetProcAddress(Imm, 'ImmReleaseContext');
+      @ImmGetCompositionStringW_ := GetProcAddress(Imm, 'ImmGetCompositionStringW');
+    end;
+    ImmBound := True;
+  end;
+  Result := Assigned(ImmGetContext_) and Assigned(ImmReleaseContext_) and
+    Assigned(ImmGetCompositionStringW_);
+end;
+
+{ True when Proc is DefWindowProcA: the function, this unit's shim, or a module's jump stub to
+  either - jmp [import slot], which @DefWindowProc gives in Delphi code (the VCL's window class
+  procedure of a TCustomControl), in another module than this one with run-time packages }
+function IsDefWindowProc(Proc: Pointer): Boolean;
+var
+  MBI: TMemoryBasicInformation;
+begin
+  Result := (Proc = @Orig_DefWindowProcA) or (Proc = @Shim_DefWindowProcA);
+  if Result or (Proc = nil) or (VirtualQuery(Proc, MBI, SizeOf(MBI)) = 0) or
+    (MBI.State <> MEM_COMMIT) or (MBI.Type_9 <> MEM_IMAGE) or
+    (Cardinal(Proc) + 6 > Cardinal(MBI.BaseAddress) + MBI.RegionSize) or
+    (PWord(Proc)^ <> $25FF) then Exit;
+  Proc := PPointer(PPointer(Cardinal(Proc) + 2)^)^;
+  Result := (Proc = @Orig_DefWindowProcA) or (Proc = @Shim_DefWindowProcA);
+end;
+
+{ True when Proc is the EDIT class's procedure as an ANSI window procedure gets it - the
+  window class procedure of the VCL's edits and memos }
+function IsEditProc(Proc: Pointer): Boolean;
+var
+  WC: TWndClassA;
+begin
+  Result := (Proc <> nil) and GetClassInfoA(0, 'EDIT', WC) and (WC.lpfnWndProc = Proc);
+end;
+
+{ WM_IME_COMPOSITION with the IME's result, on its way from an ANSI window procedure to the
+  default handling: the result is read in UTF-16 and posted to the window as WM_CHARs, which the
+  queue shims deliver as UTF-8 bytes like typed characters, and its flags are taken out of
+  LParam. Left to the default handling, the result would be sent as WM_IME_CHARs, which Windows
+  converts for the ANSI procedure into the keyboard layout's code page: what it lacks (emoji,
+  GB18030's four-byte characters) would be lost. }
+function TakeImeResult(Wnd: HWND; var LParam: LPARAM): Boolean;
+var
+  Imc: THandle;
+  Size, I: Integer;
+  W: WideString;
+begin
+  Result := False;
+  if (LParam and GCS_RESULTSTR_ = 0) or IsWindowUnicode(Wnd) or not BindImm then Exit;
+  W := '';
+  Imc := ImmGetContext_(Wnd);
+  if Imc = 0 then Exit;
+  try
+    Size := ImmGetCompositionStringW_(Imc, GCS_RESULTSTR_, nil, 0);
+    if Size > 0 then
+    begin
+      SetLength(W, Size div SizeOf(WideChar));
+      if ImmGetCompositionStringW_(Imc, GCS_RESULTSTR_, PWideChar(W), Size) <> Size then
+        W := '';
+    end;
+  finally
+    ImmReleaseContext_(Wnd, Imc);
+  end;
+  if W = '' then Exit;
+  for I := 1 to Length(W) do
+    PostMessageW(Wnd, WM_CHAR, Ord(W[I]), 1);
+  LParam := LParam and not GCS_RESULTALL_;
+  Result := True;
+end;
+
+{ An IME message on its way from an ANSI window procedure to a Unicode or the default one:
+  WM_IME_CHAR's character decoded with the keyboard layout's code page; the IME's result taken
+  when TakeResult }
+function PrepareImeMessage(Wnd: HWND; Msg: UINT; var WParam: WPARAM; var LParam: LPARAM;
+  TakeResult: Boolean): TImeAction;
+var
+  U: WideChar;
+begin
+  Result := iaPass;
+  if (Msg = WM_IME_CHAR) and (Cardinal(WParam) >= $80) and ImeCharToWide(WParam, U) then
+  begin
+    WParam := Ord(U);
+    Result := iaUnicode;
+  end
+  else if (Msg = WM_IME_COMPOSITION) and TakeResult and TakeImeResult(Wnd, LParam) and
+    (LParam = 0) then
+    Result := iaDone;
+end;
+
+function IsImeMessage(Msg: UINT): Boolean;
+begin
+  Result := (Msg = WM_IME_CHAR) or (Msg = WM_IME_COMPOSITION);
+end;
+
 function Shim_CallWindowProcA(PrevProc: Pointer; Wnd: HWND; Msg: UINT; WParam: WPARAM;
   LParam: LPARAM): LRESULT; stdcall;
 var
@@ -1233,6 +1456,23 @@ begin
         Result := DefWindowProcW(Wnd, Msg, Ord(U2), LParam);
     end;
   end
+  else if IsImeMessage(Msg) and IsDefWindowProc(PrevProc) then
+    case PrepareImeMessage(Wnd, Msg, WParam, LParam, True) of
+      iaUnicode: Result := DefWindowProcW(Wnd, Msg, WParam, LParam);
+      iaDone: Result := 0;
+    else
+      Result := Orig_CallWindowProcA(PrevProc, Wnd, Msg, WParam, LParam);
+    end
+  else if IsImeMessage(Msg) and TargetIsUnicode(PrevProc) then
+    { the result is taken only for the edits, whose default handling sends it as WM_IME_CHARs;
+      a control that shows the composition itself (Rich Edit) reads its result itself }
+    case PrepareImeMessage(Wnd, Msg, WParam, LParam, (Msg = WM_IME_COMPOSITION) and
+      IsEditProc(PrevProc)) of
+      iaUnicode: Result := CallWindowProcW(PrevProc, Wnd, Msg, WParam, LParam);
+      iaDone: Result := 0;
+    else
+      Result := Orig_CallWindowProcA(PrevProc, Wnd, Msg, WParam, LParam);
+    end
   else
     Result := Orig_CallWindowProcA(PrevProc, Wnd, Msg, WParam, LParam);
 end;
@@ -1252,6 +1492,13 @@ begin
         Result := DefWindowProcW(Wnd, Msg, Ord(U2), LParam);
     end;
   end
+  else if IsImeMessage(Msg) then
+    case PrepareImeMessage(Wnd, Msg, WParam, LParam, True) of
+      iaUnicode: Result := DefWindowProcW(Wnd, Msg, WParam, LParam);
+      iaDone: Result := 0;
+    else
+      Result := Orig_DefWindowProcA(Wnd, Msg, WParam, LParam);
+    end
   else
     Result := Orig_DefWindowProcA(Wnd, Msg, WParam, LParam);
 end;
@@ -1271,6 +1518,13 @@ begin
         Result := DefDlgProcW(Wnd, Msg, Ord(U2), LParam);
     end;
   end
+  else if IsImeMessage(Msg) then
+    case PrepareImeMessage(Wnd, Msg, WParam, LParam, True) of
+      iaUnicode: Result := DefDlgProcW(Wnd, Msg, WParam, LParam);
+      iaDone: Result := 0;
+    else
+      Result := Orig_DefDlgProcA(Wnd, Msg, WParam, LParam);
+    end
   else
     Result := Orig_DefDlgProcA(Wnd, Msg, WParam, LParam);
 end;
@@ -1290,6 +1544,13 @@ begin
         Result := DefMDIChildProcW(Wnd, Msg, Ord(U2), LParam);
     end;
   end
+  else if IsImeMessage(Msg) then
+    case PrepareImeMessage(Wnd, Msg, WParam, LParam, True) of
+      iaUnicode: Result := DefMDIChildProcW(Wnd, Msg, WParam, LParam);
+      iaDone: Result := 0;
+    else
+      Result := Orig_DefMDIChildProcA(Wnd, Msg, WParam, LParam);
+    end
   else
     Result := Orig_DefMDIChildProcA(Wnd, Msg, WParam, LParam);
 end;
@@ -1309,6 +1570,13 @@ begin
         Result := DefFrameProcW(Wnd, MDIClient, Msg, Ord(U2), LParam);
     end;
   end
+  else if IsImeMessage(Msg) then
+    case PrepareImeMessage(Wnd, Msg, WParam, LParam, True) of
+      iaUnicode: Result := DefFrameProcW(Wnd, MDIClient, Msg, WParam, LParam);
+      iaDone: Result := 0;
+    else
+      Result := Orig_DefFrameProcA(Wnd, MDIClient, Msg, WParam, LParam);
+    end
   else
     Result := Orig_DefFrameProcA(Wnd, MDIClient, Msg, WParam, LParam);
 end;
@@ -1335,6 +1603,13 @@ begin
       end;
     end;
   end
+  else if (Msg.message = WM_IME_CHAR) and (Cardinal(Msg.wParam) >= $80) and (Msg.hwnd <> 0) and
+    IsWindowUnicode(Msg.hwnd) and ImeCharToWide(Msg.wParam, U1) then
+  begin
+    M := Msg;
+    M.wParam := Ord(U1);
+    Result := DispatchMessageW(M);
+  end
   else
     Result := Orig_DispatchMessageA(Msg);
 end;
@@ -1360,6 +1635,14 @@ begin
         Result := IsDialogMessageW(Dlg, M);
       end;
     end;
+  end
+  else if (Msg.message = WM_IME_CHAR) and (Cardinal(Msg.wParam) >= $80) and (Dlg <> 0) and
+    IsWindowUnicode(Dlg) and ((Msg.hwnd = Dlg) or IsChild(Dlg, Msg.hwnd)) and
+    ImeCharToWide(Msg.wParam, U1) then
+  begin
+    M := Msg;
+    M.wParam := Ord(U1);
+    Result := IsDialogMessageW(Dlg, M);
   end
   else
     Result := Orig_IsDialogMessageA(Dlg, Msg);

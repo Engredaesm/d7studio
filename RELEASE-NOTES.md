@@ -11,6 +11,21 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.7.1.1]
+
+### Fixed
+
+- **Form designer**
+  - Object Inspector
+    - A component without the property chosen last selects *Caption*, *Text* or *Name*, as Delphi 7 does, and the
+      chosen property comes back with the next component that has it.
+    - Esc while editing *Caption* or *Text* puts the value back; the component no longer keeps what was typed.
+
+- **RTL/VCL**
+  - Input methods (Chinese, Japanese, Korean): text entered with an IME into an edit - the Object Inspector's, D7
+    Studio's dialogs', and the edits of programs in the UTF-8 code page - arrives as typed, also characters outside
+    the system code page such as emoji, instead of replacement characters or question marks.
+
 ## [1.7.1.0]
 
 ### Added
@@ -1335,7 +1350,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.7.1.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.7.1.1...HEAD
+[1.7.1.1]: https://github.com/iznoguuud/d7studio/compare/v1.7.1.0...v1.7.1.1
 [1.7.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.7.0.0...v1.7.1.0
 [1.7.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.6.6.2...v1.7.0.0
 [1.6.6.2]: https://github.com/iznoguuud/d7studio/compare/v1.6.6.1...v1.6.6.2

@@ -188,12 +188,14 @@ Choose View|Object Inspector (F11) to display the Object Inspector, a view of th
 
 # Changing a value
 
-- Click the value and type; Enter or another row takes the value, Esc puts the old one back.
+- Click the value and type; Enter or another row takes the value, Esc puts the old one back. *Caption* and *Text* change the component while you type; Esc puts them back too.
 - A value with a fixed set of choices has an arrow: click it, or press Alt+Down or F4, for the list. A double click on such a value steps to the next choice.
 - A value with a button (...) opens an editor of its own: click the button, or press Ctrl+Enter.
 - A property with a plus sign holds other properties (a set, *Font*, *Constraints* ...). Click the sign, or press Right or +, to open it; Left or - closes it.
 - A Boolean value has a check box: one click switches it. Typing Yes or No works too.
 - On the Events tab, double-click an event's value to have the designer write an empty handler in the unit and show it in the Code editor; type a name first to give the handler that name. The arrow lists the methods of the form that fit the event. In an inherited form, an event whose handler is the ancestor form's gets a handler of the form's own that begins with `inherited;`.
+
+When you select another component, the Object Inspector stays on the property you chose last. If the component has no such property, it selects *Caption*, else *Text*, else *Name*, and goes back to your property with the next component that has it.
 
 Values that differ from their default are bold (*Bold non default values*). Type the first letters of a property's name in the list to go to it; Up, Down, Page Up, Page Down, Ctrl+Home and Ctrl+End move through the rows.
 

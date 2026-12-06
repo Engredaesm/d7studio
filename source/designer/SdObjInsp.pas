@@ -107,6 +107,10 @@ type
     FBtnDown: Boolean;
     FSplitDrag: Boolean;
     FSelName: array[Boolean] of string;
+    FWaitName: array[Boolean] of string;   // the kept property a selection lacked: chosen again by
+                                           // the next selection that has it, until a row is chosen
+    FKeepSelect: Boolean;                  // Rebuild selects the kept row: no choice of a row
+    FEditValue: string;                    // the value the edit was loaded with: Esc puts it back
     FUpdatingEdit: Boolean;
     FBoldFont: TFont;
     FInSetValue: Boolean;
@@ -185,6 +189,7 @@ type
     procedure EditWide(Index: Integer);
     procedure SetRowWide(Index: Integer; const W: WideString);
     function EditText(Index: Integer): string;
+    procedure LoadEdit(Index: Integer);
     procedure SetRowText(Index: Integer; const S: string; ListValue: Boolean);
     function RowIsDefault(Row: TInspRow): Boolean;
     procedure SetTopRow(Value: Integer);
@@ -1498,7 +1503,10 @@ begin
   if FListVisible then CloseUp(False);
   if (FSelRow >= 0) and (FSelRow < FRows.Count) and (Rows[FSelRow].Top or IsCategoryRow(FSelRow)) then
     FSelName[FEvents] := RowPath(FSelRow);
-  KeepName := FSelName[FEvents];
+  if FWaitName[FEvents] <> '' then
+    KeepName := FWaitName[FEvents]
+  else
+    KeepName := FSelName[FEvents];
   FEdit.Visible := False;
   ClearRows;
   FHiddenCount := 0;
@@ -1538,9 +1546,23 @@ begin
   end;
   FTopRow := 0;
   Keep := FindRow(KeepName);
-  if (Keep < 0) and (FRows.Count > 0) then Keep := 0;
+  if Keep < 0 then
+  begin
+    { the selection lacks the kept property: it waits for a selection that has it, and meanwhile
+      Caption, Text, Name or the first row is selected, as in Delphi 7's inspector }
+    FWaitName[FEvents] := KeepName;
+    Keep := FindRow('Caption');
+    if Keep < 0 then Keep := FindRow('Text');
+    if Keep < 0 then Keep := FindRow('Name');
+    if (Keep < 0) and (FRows.Count > 0) then Keep := 0;
+  end;
   UpdateScrollBar;
-  SelectRow(Keep);
+  FKeepSelect := True;
+  try
+    SelectRow(Keep);
+  finally
+    FKeepSelect := False;
+  end;
   Invalidate;
   if Parent is TObjectInspector then TObjectInspector(Parent).InvalidateStatus;   // "n hidden"
 end;
@@ -1809,7 +1831,7 @@ begin
   begin
     FUpdatingEdit := True;
     try
-      FEdit.Text := EditText(FSelRow);
+      LoadEdit(FSelRow);
       FEdit.Font := ValueFont(RowIsDefault(Rows[FSelRow]));
     finally
       FUpdatingEdit := False;
@@ -1926,6 +1948,7 @@ begin
   end;
   FSelRow := Index;
   Row := Rows[Index];
+  if not FKeepSelect then FWaitName[FEvents] := '';    // a row chosen: no property waits
   if Row.Top or (Row.Category <> nil) then FSelName[FEvents] := RowPath(Index);
   P := Row.Prop;
   try
@@ -1939,7 +1962,7 @@ begin
     SetTopRow(Index - VisibleRows + 1);
   FUpdatingEdit := True;
   try
-    FEdit.Text := EditText(Index);
+    LoadEdit(Index);
     FEdit.Modified := False;
     FEdit.ReadOnly := paReadOnly in Row.Attrs;
     FEdit.MaxLength := 0;
@@ -2057,12 +2080,33 @@ begin
   end;
 end;
 
+{ the row's value into the edit, kept as the value Esc puts back }
+procedure TPropGrid.LoadEdit(Index: Integer);
+begin
+  FEdit.Text := EditText(Index);
+  FEditValue := FEdit.Text;
+end;
+
+{ Esc: the value the edit was loaded with - a value applied while typing (paAutoUpdate) goes back
+  to the property }
 procedure TPropGrid.CancelEdit;
 begin
   if (FSelRow < 0) or (FSelRow >= FRows.Count) then Exit;
+  if FEdit.Visible and not FEdit.ReadOnly and (EditText(FSelRow) <> FEditValue) then
+  begin
+    FUpdatingEdit := True;
+    try
+      FEdit.Text := FEditValue;
+    finally
+      FUpdatingEdit := False;
+    end;
+    FEdit.Modified := True;
+    ApplyEdit(False);
+  end;
+  if (FSelRow < 0) or (FSelRow >= FRows.Count) then Exit;
   FUpdatingEdit := True;
   try
-    FEdit.Text := EditText(FSelRow);
+    LoadEdit(FSelRow);
     FEdit.Modified := False;
     FEdit.SelectAll;
   finally
