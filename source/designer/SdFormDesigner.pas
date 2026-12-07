@@ -395,6 +395,7 @@ type
     function ContainerFor(C: TControl): TWinControl;
     function OnFrameInstance(C: TControl): Boolean;
     function PasteIntoFrame: Boolean;
+    procedure FitPasted(Parent: TWinControl; List: TList);
     function PristineFrame(const AClassName: string): TComponent;
     function SnapX(V: Integer): Integer;
     function SnapY(V: Integer): Integer;
@@ -2596,8 +2597,8 @@ begin
   FSharpH := 0;
 end;
 
-{ Wnd and the windows on it into DC, whose origin is Wnd's top left: Wnd itself through WM_PRINT
-  (its frame, ground and client), then its shown children from the bottom of the z-order up, each
+{ Wnd and the windows on it into DC, whose origin is Wnd's top left: Wnd itself - its frame through
+  WM_PRINT, its ground and client through WM_ERASEBKGND and WM_PRINTCLIENT -, then its shown children from the bottom of the z-order up, each
   inside its parent's client area. The default WM_PRINT paints the children from the top down: the
   form covered the tiles and grab handles that lie over it.
   Each child paints only what the screen shows of it: its window region, or its rectangle, less what
@@ -2639,8 +2640,26 @@ var
   end;
 
 begin
-  SendMessage(Wnd, WM_PRINT, WPARAM(DC), PRF_NONCLIENT or PRF_CLIENT or PRF_ERASEBKGND);
+  { the frame through WM_PRINT, the client as the screen gets it: TWinControl.WMPaint erases a
+    buffered control with WParam = LParam (its buffer's DC), and WM_PRINT's own erase comes with
+    LParam 0 - the designer then fills a buffered control with its brush (IsDesignMsg), black for
+    a control whose colour is clNone (TBX's docks and panels) }
+  SendMessage(Wnd, WM_PRINT, WPARAM(DC), PRF_NONCLIENT);
   GetWindowRect(Wnd, WR);
+  { the client area, in Wnd's window coordinates }
+  Windows.GetClientRect(Wnd, Client);
+  P := Point(0, 0);
+  Windows.ClientToScreen(Wnd, P);
+  OffsetRect(Client, P.X - WR.Left, P.Y - WR.Top);
+  Saved := SaveDC(DC);
+  try
+    ClipTo(Client);
+    OffsetViewportOrgEx(DC, Client.Left, Client.Top, nil);
+    SendMessage(Wnd, WM_ERASEBKGND, WPARAM(DC), LPARAM(DC));
+    SendMessage(Wnd, WM_PRINTCLIENT, WPARAM(DC), PRF_CLIENT);
+  finally
+    RestoreDC(DC, Saved);
+  end;
   { a client edge: WM_PRINT draws Windows' sunken 3D edge, the screen the visual style's border -
     the edit border over the outer 2 px, as the style paints it (TThemeServices.PaintBorder) }
   if ThemeServices.ThemesEnabled and (GetWindowLong(Wnd, GWL_EXSTYLE) and WS_EX_CLIENTEDGE <> 0) then
@@ -2656,11 +2675,6 @@ begin
   end;
   C := GetWindow(Wnd, GW_CHILD);
   if C = 0 then Exit;
-  { the client area, in Wnd's window coordinates }
-  Windows.GetClientRect(Wnd, Client);
-  P := Point(0, 0);
-  Windows.ClientToScreen(Wnd, P);
-  OffsetRect(Client, P.X - WR.Left, P.Y - WR.Top);
   { the shown children from the top of the z-order down, each with what the ones above leave of it }
   N := 0;
   Covered := CreateRectRgn(0, 0, 0, 0);
@@ -5895,6 +5909,7 @@ procedure TFormDesigner.SetZoom(Value: Integer; AtPoint: Boolean; const At: TPoi
 var
   V: TDesignZoomView;
   A, S: TPoint;
+  Swapping: IInterface;
 begin
   if (FSurface = nil) or not FSurface.HandleAllocated or FDestroying or (FForm = nil) then Exit;
   Value := Max(ZoomMin, Min(Value, ZoomMax));
@@ -5908,6 +5923,9 @@ begin
   FZoom := Value;
   if Value = 100 then
   begin
+    { the stage comes back as a swap of the design panel, in one paint: window by window, a dock
+      painted its ground and its tool bars up to 30 ms later (TBX's menu bar showed blank) }
+    Swapping := UISwapping(FSurface.Parent);
     if FZoomView <> nil then
     begin
       { a mouse the view still held for the stage goes with it }
@@ -5918,6 +5936,7 @@ begin
     FSurface.HorzScrollBar.Position := S.X - A.X;
     FSurface.VertScrollBar.Position := S.Y - A.Y;
     PlacePositioner;                 // back over the surface
+    Swapping := nil;
   end
   else
   begin
@@ -7814,6 +7833,67 @@ begin
   if (PasteList <> nil) and (Component <> nil) then PasteList.Add(Component);     // nil: skipped by the reader
 end;
 
+{ the controls a paste put into Parent (List: the components read, the outermost ones) kept in sight. They come with
+  the places they had in the container they were copied from: where the group of them reaches past Parent's client
+  area, the whole group moves by the least that brings it in - to the area's top-left corner when it is bigger -, its
+  new start on the grid, the controls' places relative to each other kept. Aligned controls are placed by their
+  alignment, the tiles of non-visual components are the form's }
+procedure TFormDesigner.FitPasted(Parent: TWinControl; List: TList);
+var
+  I, DX, DY: Integer;
+  U: TRect;
+  Any: Boolean;
+
+  function Placed(K: Integer): TControl;
+  begin
+    Result := nil;
+    if (TObject(List[K]) is TControl) and (TControl(List[K]).Parent = Parent) and
+      (TControl(List[K]).Align = alNone) then Result := TControl(List[K]);
+  end;
+
+  { the move on one axis (Horz: x) that brings Lo .. Hi into 0 .. Room; 0 when it lies there }
+  function Shift(Lo, Hi, Room: Integer; Horz: Boolean): Integer;
+  var
+    NewLo, Grid: Integer;
+  begin
+    Result := 0;
+    if (Lo >= 0) and (Hi <= Room) then Exit;
+    NewLo := Room - (Hi - Lo);
+    if (Lo < 0) or (NewLo < 0) then NewLo := 0;
+    if Horz then
+    begin
+      Grid := DesignEnv.GridX;
+      NewLo := SnapX(NewLo);
+    end
+    else
+    begin
+      Grid := DesignEnv.GridY;
+      NewLo := SnapY(NewLo);
+    end;
+    { rounded onto the line after: the one before, when the group then still begins in the area }
+    if (NewLo + Hi - Lo > Room) and (NewLo - Grid >= 0) and DesignEnv.SnapToGrid and (Grid > 1) then
+      Dec(NewLo, Grid);
+    Result := NewLo - Lo;
+  end;
+
+begin
+  if (Parent = nil) or (List = nil) then Exit;
+  Any := False;
+  for I := 0 to List.Count - 1 do
+    if Placed(I) <> nil then
+    begin
+      if Any then UnionRect(U, U, Placed(I).BoundsRect) else U := Placed(I).BoundsRect;
+      Any := True;
+    end;
+  if not Any then Exit;
+  DX := Shift(U.Left, U.Right, Parent.ClientWidth, True);
+  DY := Shift(U.Top, U.Bottom, Parent.ClientHeight, False);
+  if (DX = 0) and (DY = 0) then Exit;
+  for I := 0 to List.Count - 1 do
+    if Placed(I) <> nil then
+      with Placed(I) do SetBounds(Left + DX, Top + DY, Width, Height);
+end;
+
 procedure TFormDesigner.PasteFromClipboard;
 begin
   if CanPasteNow then PasteText(Clipboard.AsText);
@@ -8008,6 +8088,7 @@ begin
     for I := 0 to FRoot.ComponentCount - 1 do Before.Add(FRoot.Components[I]);
     Error := ReadAll;
     if Error <> '' then raise EReadError.Create('The components cannot be pasted: ' + Error);
+    FitPasted(Parent, PasteList);
     for I := 0 to FRoot.ComponentCount - 1 do
     begin
       C := FRoot.Components[I];

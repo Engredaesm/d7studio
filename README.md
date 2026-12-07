@@ -73,7 +73,8 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
   - **Exception reports**: the unhandled exceptions of the programs it builds reported with every
     thread's stack down to the routine and source line, the modules and the system, linked in at the
     compile without touching the sources.
-  - **Debugger**: remote debugging of programs on other computers down to Windows XP; the values of
+  - **Debugger**: Edit and Continue - code changed while the program stands applied to it, which goes
+    on with the new code and its state; remote debugging of programs on other computers down to Windows XP; the values of
     a stop at the lines' ends; visualizers for dates, colours, string lists, Variants, sets, lists
     and collections, streams and files, components and controls, event handlers, exceptions,
     interfaces, fonts and pictures, threads, window handles and messages, tree and list items,

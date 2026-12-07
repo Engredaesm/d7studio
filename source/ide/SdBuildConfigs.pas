@@ -106,8 +106,8 @@ type
 const
   { Compiler and Compiler Messages, Linker, Directories/Conditionals, Build Events - and D7 Studio's
     options of those pages: Use Debug DCUs, the unit scope names, Report memory leaks on exit, Modern program header, Report
-    unhandled exceptions, the C++ object files' namespaces and symbols }
-  ConfigKeys: array[0..10] of TConfigKey = (
+    unhandled exceptions, Reserve room for Edit and Continue, the C++ object files' namespaces and symbols }
+  ConfigKeys: array[0..11] of TConfigKey = (
     (Section: 'Compiler'; Key: ''),
     (Section: 'Linker'; Key: ''),
     (Section: 'Directories'; Key: ''),
@@ -117,11 +117,12 @@ const
     (Section: ThemeSection; Key: ReportLeaksKey),
     (Section: ThemeSection; Key: ModernHeaderKey),
     (Section: ThemeSection; Key: ExceptReportsKey),
+    (Section: ThemeSection; Key: EncRoomKey),
     (Section: ThemeSection; Key: 'ObjNamespaces'),
     (Section: ThemeSection; Key: 'ObjExportAll'));
 
   { the switches the presets set: <section>/<key>, then the value for debugging and for a release }
-  PresetKeys: array[0..8] of array[0..2] of string = (
+  PresetKeys: array[0..9] of array[0..2] of string = (
     ('Compiler/O', '0', '1'),               // optimization
     ('Compiler/W', '1', '0'),               // stack frames
     ('Compiler/D', '1', '0'),               // debug information
@@ -130,7 +131,8 @@ const
     ('Compiler/C', '1', '0'),               // assertions
     ('Linker/DebugInfo', '0', '0'),         // TD32 debug information in the program
     ('Linker/RemoteSymbols', '0', '0'),
-    (ThemeSection + '/DebugDCUs', '', '0'));
+    (ThemeSection + '/DebugDCUs', '', '0'),
+    (ThemeSection + '/' + EncRoomKey, '1', '0'));    // room for Edit and Continue
   PresetDefines: array[cpDebug..cpRelease] of string = ('DEBUG', 'RELEASE');
   ConditionalsKey = 'Directories/Conditionals';
 

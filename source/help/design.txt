@@ -111,6 +111,8 @@ The controls move and change size live under the mouse, not as outlines; while y
 
 Paste is all or nothing: text that cannot be read changes nothing, and the message says why and on which line. A pasted event keeps its handler only when the unit has a method of that name.
 
+Pasted controls keep the positions they had where they were copied. When they would lie outside the container you paste into, they move inside it together, as little as needed and onto the grid, so that none of them is out of sight.
+
 # Any character in captions and strings
 
 A caption or a string property may hold any character. It is saved in the form file as Delphi's `#nnnn` codes, so the file stays ASCII and Delphi 7 reads it.
@@ -741,12 +743,12 @@ The choices are written into the project's options, so that the compiler gets th
 @topic prj_linker
 @title Linker
 @where Project|Options
-@keywords Linker page, Project Options; map file; Modern program header; DEP; ASLR; stack size; image base
-@see project_options; modern_header
+@keywords Linker page, Project Options; map file; Modern program header; DEP; ASLR; stack size; image base; Reserve room for Edit and Continue
+@see project_options; modern_header; edit_continue
 @link project_options Project options
 @f1 TProjOptionsFrame.tsLinker
 
-Use the Linker page of Project Options to set what the linker writes besides the program file and how the program file is laid out. *Modern program header* and *Report unhandled exceptions* are D7 Studio's own; the other options are those of Delphi 7.
+Use the Linker page of Project Options to set what the linker writes besides the program file and how the program file is laid out. *Modern program header*, *Report unhandled exceptions* and *Reserve room for Edit and Continue* are D7 Studio's own; the other options are those of Delphi 7.
 
 # Map file
 
@@ -778,6 +780,7 @@ A map file is a text file beside the program that lists where the code of each u
 | Include remote debug symbols | A `.rsm` file of symbols is written beside the program, for Delphi 7's remote debugger. D7 Studio's remote debugging reads the debug information of the program here and does not need it. |
 | Modern program header (DEP, ASLR) | Gives a Win32 program a current program header after it is linked: Windows version 6.0, DEP, ASLR, terminal-server aware and its checksum. On by default. See [[modern_header]]. |
 | Report unhandled exceptions | A program, Win32 or Win64, writes a report of an exception nothing handled - its stacks with routines and source lines, its modules, the system - beside itself and shows the error. Off by default. See [[exception_reports]]. |
+| Reserve room for Edit and Continue | A Win32 program built by Run, and a package or library whenever it is compiled, gets room for code you change while the program runs: Run\\|Apply Code Changes writes the new code there. The room is reserved in memory; the file does not grow. A package or library gets its debug information with it, kept apart as a program's. On by default, off in a Release build configuration. See [[edit_continue]]. |
 
 # Memory sizes
 

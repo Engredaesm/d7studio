@@ -93,6 +93,7 @@ uses
   SdDbgRemote in 'debugger\SdDbgRemote.pas',
   SdRemoteDeploy in 'ide\SdRemoteDeploy.pas',
   SdDbgEngine in 'debugger\SdDbgEngine.pas',
+  SdDbgPatch in 'debugger\SdDbgPatch.pas',
   SdDbgEval in 'debugger\SdDbgEval.pas',
   SdDbgModules in 'debugger\SdDbgModules.pas',
   SdProfile in 'debugger\SdProfile.pas',
@@ -283,6 +284,7 @@ uses
   SdFormTools in 'ide\SdFormTools.pas',
   SdStructTools in 'ide\SdStructTools.pas',
   SdRunTools in 'ide\SdRunTools.pas',
+  SdEncTools in 'ide\SdEncTools.pas',
   SdNewTestDlg in 'ide\SdNewTestDlg.pas' {NewTestDlg},
   SdLeaksView in 'ide\SdLeaksView.pas' {LeaksView},
   SdHeapView in 'ide\SdHeapView.pas' {HeapView},
@@ -389,6 +391,21 @@ begin
   else
     MessageBox(0, PChar('D7 Studio could not start again.'#13#10#13#10 + SysErrorMessage(GetLastError)),
       'D7 Studio', MB_OK or MB_ICONERROR);
+end;
+
+function HideTopWindow(Wnd: HWND; Param: LPARAM): BOOL; stdcall;
+begin
+  if IsWindowVisible(Wnd) then
+    ShowWindow(Wnd, SW_HIDE);
+  Result := True;
+end;
+
+{ The close is agreed and the files are saved: the IDE's windows - the main window, floating views, design windows -
+  go at once, before the experts and their packages are unloaded, so that nothing paints while they end. Windows'
+  own calls, not the VCL's Hide: the forms keep their Visible, which an expert may save as it ends. }
+procedure HideIdeWindows;
+begin
+  EnumThreadWindows(GetCurrentThreadId, @HideTopWindow, 0);
 end;
 
 procedure StartupError(E: Exception);
@@ -519,6 +536,7 @@ begin
     end;
   end;
   Application.Run;
+  HideIdeWindows;
   { the experts' wizards are told Destroyed and released, the DLL experts terminated, the experts'
     packages unloaded: the main form, whose destructor would do it, is never freed }
   try

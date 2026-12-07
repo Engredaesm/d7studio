@@ -684,6 +684,19 @@ Delphi 7 has none of them.
 
 ## The debugger
 
+- **Edit and Continue.** While the program stands - at a breakpoint, a pause, an exception - change its routines and
+  go on with the new code: _Run ▸ Apply Code Changes_ (Alt+F10) builds the project again from the editor's text into a
+  folder of its own and writes the routines that changed into the running program, its forms, objects, files and
+  connections as they were. Every later call takes the new code - direct, virtual, through an event -, a call that
+  runs finishes in the old one, new routines come along; Messages lists what was applied. What cannot be applied - a
+  unit's global variables, a routine's parameters, a class's fields or virtual methods, units added or removed,
+  initialization sections - is refused with its reason, and _Program Reset_ and _Run_ are offered. A Win32 program
+  needs _Project ▸ Options ▸ Linker ▸ Reserve room for Edit and Continue_, on by default and off in a Release
+  configuration (room in memory; the file does not grow); with run-time packages too, and in the packages and DLLs of the project group the program has loaded. _Run_ and the steps apply the
+  changes first (_Debugger Options ▸ General ▸ Apply code changes before run or step_). The debugger knows the new code:
+  breakpoints on its lines, the call stack, values, Step Over and Trace Into through it, a mark in the gutter on each
+  routine applied. **_Run ▸ Restart Routine_** begins the routine the program stands in again, in its newest code, its
+  parameters as they are - a call that stood in a changed routine reruns in the new code.
 - **Diagnostic Tools.** The CPU and memory of every program the IDE runs on this machine - under the debugger, without
   it, profiled or as a test host - while it runs (_View ▸ Analysis Windows ▸ Diagnostic Tools_, and in the Debug Layout desktop while debugging): graphs of its processor share and of its private
   bytes and working set over the whole run, a lane of its events above them - the debugger's stops, shaded across the

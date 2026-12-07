@@ -138,8 +138,8 @@ type
       its view tfScroll - the tabs at their length, the arrows at its right end and the wheel scrolling them, the
       chosen tab brought into view }
     property TabFit: TSdTabFit read FTabFit write SetTabFit;
-    { tfScroll: the tabs scrolled until tab Index is shown whole (as far as they scroll) - also when it is chosen and
-      when the strip changes size }
+    { tfScroll: the tabs scrolled until tab Index is shown whole (as far as they scroll), and its left neighbour when
+      it would be the first shown - also when it is chosen (a click, TabIndex) and when the strip changes size }
     procedure ScrollIntoView(Index: Integer);
     { the chosen tab without the line and the accent along its outer edge: a strip whose outer edge meets another line
       (the palette bar's tabs, under the line of the page's bar above) }
@@ -514,19 +514,21 @@ var
   Total, Was: Integer;
 begin
   if not FScrolls or (Index < 0) or (Index >= FTabs.Count) or (Index > High(FRects)) then Exit;
-  if Index < FFirstTab then
+  if Index < FFirstTab then ScrollTabs(Index)
+  else
   begin
-    ScrollTabs(Index);
-    Exit;
+    Was := FFirstTab;
+    W := MeasureTabs(Self, Total);
+    while (FFirstTab < FMaxFirst) and (FRects[Index].Right - FRects[Index].Left < W[Index]) do
+    begin
+      Inc(FFirstTab);
+      ArrangeScroll;
+    end;
+    if FFirstTab <> Was then Invalidate;
   end;
-  Was := FFirstTab;
-  W := MeasureTabs(Self, Total);
-  while (FFirstTab < FMaxFirst) and (FRects[Index].Right - FRects[Index].Left < W[Index]) do
-  begin
-    Inc(FFirstTab);
-    ArrangeScroll;
-  end;
-  if FFirstTab <> Was then Invalidate;
+  { the first tab shown while tabs lie hidden before it: its left neighbour shown too, so that one click on it goes
+    back - whether the tab was chosen by a click or from code (a menu's command) }
+  if (Index > 0) and (Index = FFirstTab) then ScrollTabs(Index - 1);
 end;
 
 { tfScroll: the wheel scrolls the tabs a tab a notch }
@@ -695,11 +697,10 @@ begin
 end;
 
 
-{ tfScroll: the first tab shown chosen while tabs lie hidden before it - its left neighbour scrolled into view }
+{ a tab chosen by the mouse: as TabIndex from code (tfScroll: ScrollIntoView), then OnChange }
 procedure TSdTabStrip.Choose(Index: Integer);
 begin
   TabIndex := Index;
-  if (FTabFit = tfScroll) and (Index > 0) and (Index = FFirstTab) then ScrollTabs(Index - 1);
   if Assigned(FOnChange) then FOnChange(Self);
 end;
 

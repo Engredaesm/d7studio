@@ -11,6 +11,45 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.9.0.0]
+
+### Added
+
+- **Debugger**
+  - Edit and Continue:
+    - *Run ▸ Apply Code Changes* (Alt+F10): the routines changed while the program stands written into the running
+      program, which goes on with them; what cannot be applied refused with its reason, *Program Reset* and *Run*
+      offered;
+    - *Project ▸ Options ▸ Linker ▸ Reserve room for Edit and Continue*, on by default, off in a Release configuration;
+    - *Run* and the steps apply the changes first (*Debugger Options ▸ General ▸ Apply code changes before run or
+      step*, on by default);
+    - the new code debugged as any: breakpoints on its lines, the call stack, values, Step Over and Trace Into, a mark
+      in the gutter on each routine applied;
+    - *Run ▸ Restart Routine*: the routine the program stands in begins again in its newest code;
+    - the packages and DLLs of the project group the program has loaded changed too.
+
+### Fixed
+
+- **Form designer**
+  - Zoom: controls that take their ground from their parent (Toolbar2000 / TBX docks and dockable panels) are no longer
+    drawn black at another zoom than 100 %, and the form comes back to 100 % without a flicker.
+  - A component without a palette image of its own shows its nearest ancestor's (a `TPopupMenu` descendant
+    `TPopupMenu`'s) in the Components view, the palette bar and on the form, as in Delphi 7, not the default image;
+    one derived from a `TCustomX` base shows `TX`'s (a `TCustomImageList` descendant `TImageList`'s).
+  - Palette bar: a category chosen from the bar's menu shows the tab before it, as a click on its tab does.
+  - Paste: components pasted into a container where their old place lies outside it are moved in, together, instead
+    of disappearing.
+
+- **Experts**
+  - The AI Assistant's and the Git expert's dialogs open in the middle of the monitor in Delphi 7's IDE, not at the
+    top of the screen.
+  - AI Assistant: adding and restoring components on a form works in Delphi 7's IDE also while the form's designer
+    is not the active window.
+
+- **RTL/VCL**
+  - `ShowMessage` and `MessageDlg`: when the active form is smaller than the message, as Delphi 7's main window bar,
+    the message appears in the middle of its monitor, not at the top of the screen.
+
 ## [1.8.1.2]
 
 ### Fixed
@@ -1528,7 +1567,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.2...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.0.0...HEAD
+[1.9.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.2...v1.9.0.0
 [1.8.1.2]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.1...v1.8.1.2
 [1.8.1.1]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.0...v1.8.1.1
 [1.8.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.8.0.0...v1.8.1.0

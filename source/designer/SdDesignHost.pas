@@ -2114,14 +2114,18 @@ begin
 end;
 
 { As Delphi 7: the bitmap named after the class - in the module that registered it, or in any
-  loaded package; a class without one shows the default component image (the bitmap of an
-  ancestor is not used) }
+  loaded package -, else the nearest ancestor's the same way; an ancestor TCustomX without one
+  also lends TX's (TCustomImageList: TImageList's), as the published class of a VCL base has the
+  image its descendants resemble; a class none of whose ancestors has one shows the default
+  component image }
 function TDesignHost.ComponentBitmap(AClass: TClass): TBitmap;
+const
+  CustomPrefix = 'TCustom';
 var
-  I, J: Integer;
-  ResName: string;
+  I: Integer;
+  ResName, CName: string;
   H: HBITMAP;
-  M: HMODULE;
+  C: TClass;
   Item: TPaletteItem;
 
   function TryModule(Module: HMODULE): Boolean;
@@ -2130,6 +2134,18 @@ var
     if Module = 0 then Exit;
     if FindResource(Module, PChar(ResName), RT_BITMAP) = 0 then Exit;
     H := LoadBitmap(Module, PChar(ResName));
+    Result := H <> 0;
+  end;
+
+  function TryName(const AName: string): Boolean;
+  var
+    J: Integer;
+  begin
+    ResName := UpperCase(AName);
+    Item := FindItem(AName);
+    if (Item = nil) or not TryModule(Item.Module) then
+      for J := 0 to FPackages.Count - 1 do
+        if TryModule(TPackageEntry(FPackages[J]).Module) then Break;
     Result := H <> 0;
   end;
 
@@ -2142,14 +2158,16 @@ begin
   else
   begin
     H := 0;
-    ResName := UpperCase(AClass.ClassName);
-    Item := FindItem(AClass.ClassName);
-    if (Item = nil) or not TryModule(Item.Module) then
-      for J := 0 to FPackages.Count - 1 do
-      begin
-        M := TPackageEntry(FPackages[J]).Module;
-        if TryModule(M) then Break;
-      end;
+    { each class its own TBitmap, also when it is an ancestor's image: ForgetBitmap frees it }
+    C := AClass;
+    while (H = 0) and (C <> nil) and (C <> TComponent) do
+    begin
+      CName := C.ClassName;
+      if not TryName(CName) and (Length(CName) > Length(CustomPrefix))
+        and SameText(Copy(CName, 1, Length(CustomPrefix)), CustomPrefix) then
+        TryName('T' + Copy(CName, Length(CustomPrefix) + 1, MaxInt));
+      C := C.ClassParent;
+    end;
     if H <> 0 then
     begin
       Result := TBitmap.Create;

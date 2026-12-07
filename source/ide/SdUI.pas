@@ -450,9 +450,14 @@ procedure UIFreezeRedraw(Container: TWinControl; Freeze: Boolean; PaintNow: Bool
   UIBeginSwap and UIEndSwap nothing of the container reaches the screen, the old windows stay
   there whole; after the command the container is drawn, children and all, in one piece (through
   one buffer). Shown window by window, the parts of a new page not drawn yet showed the old page
-  for up to 35 ms (the design view: the stage, then the form, then each control) }
+  for up to 35 ms (the design view: the stage, then the form, then each control). Swaps nest: a
+  swap inside another (a page's view changed while its page comes up) ends with the outer one }
 procedure UIBeginSwap(Container: TWinControl);
 procedure UIEndSwap(Container: TWinControl);
+{ a swap of Container (UIBeginSwap) for as long as the result is held: UIEndSwap when it is
+  released - at the end of the routine that holds it, an exception too, or when set to nil. nil for
+  no container }
+function UISwapping(Container: TWinControl): IInterface;
 { between UIBeginSwap and UIEndSwap of Container: Companion, a window outside it that changes with
   the swap (the file tabs above the centre's pages), reaches the screen neither before the container,
   and is drawn in the same paint as it - a closed file's tab and its page go together }
@@ -1995,15 +2000,60 @@ begin
   EnumThreadWindows(GetCurrentThreadId, @VisitTopWindow, LPARAM(@P));
 end;
 
+{ The regions VirtualQuery reported during one walk of the windows (UIUnloadModule's mending), so that
+  the checks of thousands of components and hooks take a system call per region, not per address. On
+  only while nothing frees memory; a region's answer holds for every address inside it. }
+type
+  TRegionAnswer = record
+    First, Last: Cardinal;
+    Readable: Boolean;
+  end;
+
+var
+  RegionCacheOn: Boolean;
+  RegionCache: array[0..63] of TRegionAnswer;
+  RegionCacheCount, RegionCacheNext: Integer;
+
+procedure RegionCacheStart;
+begin
+  RegionCacheCount := 0;
+  RegionCacheNext := 0;
+  RegionCacheOn := True;
+end;
+
+procedure RegionCacheStop;
+begin
+  RegionCacheOn := False;
+  RegionCacheCount := 0;
+end;
+
 { Size bytes at P committed and readable }
 function Readable(P: Pointer; Size: Cardinal): Boolean;
 
   function At(A: Cardinal): Boolean;
   var
     M: TMemoryBasicInformation;
+    I: Integer;
   begin
-    Result := (A >= $10000) and (VirtualQuery(Pointer(A), M, SizeOf(M)) = SizeOf(M)) and
-      (M.State = MEM_COMMIT) and (M.Protect and (PAGE_NOACCESS or PAGE_GUARD) = 0) and (M.Protect <> 0);
+    Result := False;
+    if A < $10000 then Exit;
+    if RegionCacheOn then
+      for I := 0 to RegionCacheCount - 1 do
+        if (A >= RegionCache[I].First) and (A <= RegionCache[I].Last) then
+        begin
+          Result := RegionCache[I].Readable;
+          Exit;
+        end;
+    if VirtualQuery(Pointer(A), M, SizeOf(M)) <> SizeOf(M) then Exit;
+    Result := (M.State = MEM_COMMIT) and (M.Protect and (PAGE_NOACCESS or PAGE_GUARD) = 0) and (M.Protect <> 0);
+    if RegionCacheOn and (M.RegionSize > 0) then
+    begin
+      RegionCache[RegionCacheNext].First := Cardinal(M.BaseAddress);
+      RegionCache[RegionCacheNext].Last := Cardinal(M.BaseAddress) + M.RegionSize - 1;
+      RegionCache[RegionCacheNext].Readable := Result;
+      RegionCacheNext := (RegionCacheNext + 1) mod Length(RegionCache);
+      if RegionCacheCount < Length(RegionCache) then Inc(RegionCacheCount);
+    end;
   end;
 
 begin
@@ -2062,6 +2112,8 @@ begin
     end;
     if not LinkAlive(C.WindowProc) then C.WindowProc := Below;
   except
+    { the report allocates and frees memory: the regions found so far may no longer hold }
+    RegionCacheStop;
     ReportCaughtError('a window mended after a module was unloaded');
   end;
 end;
@@ -2118,7 +2170,14 @@ begin
     ExceptProc := OldExceptProc;
     { a module still loaded (another load of it holds it) keeps its hooks: they are live }
     if GetModuleFileName(Module, Name, Length(Name)) = 0 then
-      UIEachThreadWindow(MendWindow, nil);
+    begin
+      RegionCacheStart;
+      try
+        UIEachThreadWindow(MendWindow, nil);
+      finally
+        RegionCacheStop;
+      end;
+    end;
   end;
 end;
 
@@ -3637,6 +3696,7 @@ type
   TSwapPaint = class(TUIWindowHook)
   protected
     FPending: Boolean;
+    FDepth: Integer;                 // UIBeginSwap's not ended yet: only the outermost freezes and ends
     FCompanions: array of HWND;      // held with the container (UISwapCompanion)
     procedure Hook(var Message: TMessage); override;
     { the companions drawn again: at once (Paint), else at their next paint }
@@ -3728,9 +3788,14 @@ begin
 end;
 
 procedure UIBeginSwap(Container: TWinControl);
+var
+  S: TSwapPaint;
 begin
   if not Container.HandleAllocated or not Container.Showing then Exit;
-  if UIFindHook(Container, TSwapPaint) = nil then TSwapPaint.Create(Container, True);
+  S := TSwapPaint(UIFindHook(Container, TSwapPaint));
+  if S = nil then S := TSwapPaint.Create(Container, True);
+  Inc(S.FDepth);
+  if S.FDepth > 1 then Exit;
   SetWindowLong(Container.Handle, GWL_EXSTYLE, GetWindowLong(Container.Handle, GWL_EXSTYLE) or WS_EX_COMPOSITED);
   UIFreezeRedraw(Container, True);
 end;
@@ -3740,6 +3805,15 @@ var
   S: TSwapPaint;
 begin
   S := TSwapPaint(UIFindHook(Container, TSwapPaint));
+  if S <> nil then
+  begin
+    if S.FDepth > 1 then
+    begin
+      Dec(S.FDepth);
+      Exit;
+    end;
+    S.FDepth := 0;
+  end;
   if not Container.HandleAllocated or not Container.Showing then
   begin
     { no paint of the swap comes: the companions paint as they would }
@@ -3754,6 +3828,35 @@ begin
   end;
 end;
 
+type
+  TSwapScope = class(TInterfacedObject)
+  private
+    FContainer: TWinControl;
+  public
+    constructor Create(Container: TWinControl);
+    destructor Destroy; override;
+  end;
+
+constructor TSwapScope.Create(Container: TWinControl);
+begin
+  inherited Create;
+  FContainer := Container;
+  UIBeginSwap(Container);
+end;
+
+destructor TSwapScope.Destroy;
+begin
+  UIEndSwap(FContainer);
+  inherited;
+end;
+
+function UISwapping(Container: TWinControl): IInterface;
+begin
+  if Container = nil then
+    Result := nil
+  else
+    Result := TSwapScope.Create(Container);
+end;
 
 procedure UISwapCompanion(Container, Companion: TWinControl);
 var

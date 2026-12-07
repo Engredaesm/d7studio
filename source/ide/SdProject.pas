@@ -223,6 +223,10 @@ type
     { Project | Options | Linker: exception reports - the compile links their units into the program
       (TSdScratchBuild.LinkExceptionReports); off by default; a program only (Win32 or Win64), not a library or package }
     function ExceptionReports: Boolean;
+    { Project | Options | Linker: room for Edit and Continue - a Run's compile of a program, any compile of a package or
+      library, adds the empty section SdDbgPatch.PatchRoomName of PatchRoomSize bytes to the module and keeps its detailed
+      map beside its TD32 information (DebugMapFile); on by default, off in a Release configuration; Win32 only }
+    function EncRoom: Boolean;
     { Project | Options | Application: Target Windows is Windows XP or later - the modern header
       gets version 5.1 instead of 6.0; a Win32 program only }
     function WindowsXP: Boolean;
@@ -318,6 +322,9 @@ type
     FFinishMajor, FFinishMinor: Word;   // ... its header's version (0: the header stays)
     FFinishMoveDebug: Boolean;     // ... Run's debug information moved out
     FFinishMap: string;            // ... the detailed map whose symbol table it gets ('' none)
+    FFinishRoom: Boolean;          // ... the room for Edit and Continue added
+    FFinishRunMap: string;         // ... the detailed map kept as its DebugMapFile ('' none) ...
+    FFinishDropMap: Boolean;       // ... and taken from beside it
     FEventCommands: array[TSdBuildEvent] of string;   // CommandsNextRun: each build event's commands, a line each ...
     FEventDir: string;                 // ... and their folder
     FJob: THandle;                 // the job of the command RunCommands runs (0 none)
@@ -335,9 +342,10 @@ type
     destructor Destroy; override;
     { without -Q in Args dcc32 reports its position continuously (OnProgress) }
     function Run(const Dcc32, Args, WorkDir, SearchPath: string): Boolean;
-    { the next Run only: when it succeeds, FinishProgram(Exe, Major, Minor, MoveDebug, SymbolMap) before it
-      returns - part of the compile, so the progress dialog stays until the program is finished }
-    procedure FinishNextRun(const Exe: string; Major, Minor: Word; MoveDebug: Boolean; const SymbolMap: string);
+    { the next Run only: when it succeeds, FinishProgram(Exe, Major, Minor, MoveDebug, SymbolMap, Room, RunMap,
+      DropMap) before it returns - part of the compile, so the progress dialog stays until the program is finished }
+    procedure FinishNextRun(const Exe: string; Major, Minor: Word; MoveDebug: Boolean; const SymbolMap: string;
+      Room: Boolean = False; const RunMap: string = ''; DropMap: Boolean = False);
     { what D7 Studio found about the sources it gives dcc32: Lines (as dcc32 writes its
       messages, with full file names) are the first messages of the next Run }
     procedure Note(Lines: TStrings);
@@ -692,14 +700,19 @@ function ManifestMisses(Dpi: TSdDpiAwareness; Utf8: Boolean; Level: TSdExecution
   the same link time into every program), '' when there is none. }
 function MoveDebugInfo(const ExeName: string): Boolean;
 function DebugInfoFile(const ExeName: string): string;
+{ the detailed map of a program built with room for Edit and Continue (TSdProject.EncRoom), kept beside its TD32
+  information under the same name, for the program exactly as it is now; '' when there is none }
+function DebugMapFile(const ExeName: string): string;
 { the same in ExeName's bytes B (the block written, B cut short; the file stays as it is) }
 function CutDebugInfo(const ExeName: string; var B: string): Boolean;
 { what is done to a program the linker wrote, in one pass over the file (read once, only its header
   and what changed at its end written back): its header modernized (ModernizeHeader with Major.Minor;
   Major 0: not), the symbol table of the detailed map SymbolMap added as a section ('' none: exception
-  reports, SdDiag.ModuleSymbol), and Run's debug information moved out (MoveDebug) }
+  reports, SdDiag.ModuleSymbol), the room for Edit and Continue added (Room: SdDbgPatch.PatchRoomName), Run's
+  debug information moved out (MoveDebug), and the detailed map RunMap kept as the program's DebugMapFile ('' none;
+  DropMap: taken from beside the program, which was not asked to have one) }
 function FinishProgram(const ExeName: string; Major, Minor: Word; MoveDebug: Boolean;
-  const SymbolMap: string): Boolean;
+  const SymbolMap: string; Room: Boolean = False; const RunMap: string = ''; DropMap: Boolean = False): Boolean;
 { Project Options | Application | Icon: the icon group MAINICON of a project's .res, replaced
   by the images of an .ico stream (other resources stay) / written to Ico as an .ico file }
 function SetProjectIcon(const ResFile: string; Ico: TStream): Boolean;
@@ -787,6 +800,7 @@ const
   ModernHeaderKey = 'ModernHeader';
   ReportLeaksKey = 'ReportMemoryLeaks';
   ExceptReportsKey = 'ExceptionReports';
+  EncRoomKey = 'EncRoom';
   DpiKey = 'DpiAwareness';
   PlatformKey = 'Platform';
   UnitScopesKey = 'UnitScopes';
@@ -875,7 +889,7 @@ implementation
 
 uses
   Registry, StrUtils, SdFormSrc, SdDelphiDir, SdSettings, SdEnvOptions,
-  SdDebuggerOptions, SdPasLex, SdPEHeader, SdResImage, SdDbgTD32, SdDiag;
+  SdDebuggerOptions, SdPasLex, SdPEHeader, SdResImage, SdDbgTD32, SdDbgPatch, SdDiag;
 
 const
   CRLF = #13#10;
@@ -1830,6 +1844,50 @@ begin
   Result := Stem + IntToHex(ContentHash(B), 8) + '.tds';
   if not FileExists(Result) then Result := '';
 end;
+
+function DebugMapFile(const ExeName: string): string;
+var
+  B, Stem: string;
+  SR: TSearchRec;
+begin
+  Result := '';
+  Stem := DebugInfoDir + DebugInfoStem(ExeName) + '-';
+  if FindFirst(Stem + '*.map', faAnyFile, SR) <> 0 then Exit;
+  FindClose(SR);
+  try
+    B := ReadFileU(ExeName);
+  except
+    Exit;
+  end;
+  if PEOffset(B) = 0 then Exit;
+  Result := Stem + IntToHex(ContentHash(B), 8) + '.map';
+  if not FileExists(Result) then Result := '';
+end;
+
+{ the detailed map Map kept as the DebugMapFile of the program whose bytes are B now - the only one of the
+  program's -, taken from where the linker wrote it when Drop }
+procedure KeepDebugMap(const ExeName, B, Map: string; Drop: Boolean);
+var
+  Stem: string;
+  SR: TSearchRec;
+begin
+  try
+    ForceDirectories(DebugInfoDir);
+    Stem := DebugInfoStem(ExeName) + '-';
+    if FindFirst(DebugInfoDir + Stem + '*.map', faAnyFile, SR) = 0 then
+    begin
+      repeat
+        DeleteFile(DebugInfoDir + SR.Name);
+      until FindNext(SR) <> 0;
+      FindClose(SR);
+    end;
+    if not FileExistsU(Map) then Exit;
+    WriteFileU(DebugInfoDir + Stem + IntToHex(ContentHash(B), 8) + '.map', ReadFileU(Map));
+    if Drop then DeleteFileU(Map);
+  except
+    on E: EInOutError do ;
+  end;
+end;
 function CutDebugInfo(const ExeName: string; var B: string): Boolean;
 var
   Stem, Block: string;
@@ -1909,11 +1967,11 @@ begin
 end;
 
 function FinishProgram(const ExeName: string; Major, Minor: Word; MoveDebug: Boolean;
-  const SymbolMap: string): Boolean;
+  const SymbolMap: string; Room: Boolean; const RunMap: string; DropMap: Boolean): Boolean;
 var
   H: THandle;
   B, Symbols: string;
-  PE, Changed: Integer;
+  PE, Changed, At: Integer;
   Header: Boolean;
 begin
   Result := False;
@@ -1927,6 +1985,11 @@ begin
       Changed := MaxInt;
       Header := (Major <> 0) and ModernizeHeader(B, Major, Minor);
       if (Symbols <> '') and AddProgramSection(B, SymSectionName, Symbols, Changed) then Result := True;
+      if Room and AddProgramRoom(B, PatchRoomName, PatchRoomSize, At) then
+      begin
+        if At < Changed then Changed := At;
+        Result := True;
+      end;
       { a modern header's checksum, or one the linker wrote, right for the bytes as they are }
       if Header or (Result and (PEDWord(B, PE + 24 + 64) <> 0)) then
       begin
@@ -1939,6 +2002,7 @@ begin
     finally
       CloseHandle(H);
     end;
+    if RunMap <> '' then KeepDebugMap(ExeName, B, RunMap, DropMap);
   except
     Result := False;
   end;
@@ -2947,6 +3011,11 @@ end;
 function TSdProject.ExceptionReports: Boolean;
 begin
   Result := (OptInt(ThemeSection, ExceptReportsKey, 0) <> 0) and not IsLibrary and not IsPackage;
+end;
+
+function TSdProject.EncRoom: Boolean;
+begin
+  Result := (OptInt(ThemeSection, EncRoomKey, 1) <> 0) and (Platform = spWin32);
 end;
 
 function TSdProject.WindowsXP: Boolean;
@@ -4317,13 +4386,16 @@ begin
 end;
 
 procedure TSdCompiler.FinishNextRun(const Exe: string; Major, Minor: Word; MoveDebug: Boolean;
-  const SymbolMap: string);
+  const SymbolMap: string; Room: Boolean; const RunMap: string; DropMap: Boolean);
 begin
   FFinishExe := Exe;
   FFinishMajor := Major;
   FFinishMinor := Minor;
   FFinishMoveDebug := MoveDebug;
   FFinishMap := SymbolMap;
+  FFinishRoom := Room;
+  FFinishRunMap := RunMap;
+  FFinishDropMap := DropMap;
 end;
 
 function TSdCompiler.Run(const Dcc32, Args, WorkDir, SearchPath: string): Boolean;
@@ -4427,8 +4499,10 @@ begin
   P := Pos(' lines, ', FSummary);
   if P > 1 then FTotalLines := StrToIntDef(Trim(Copy(FSummary, 1, P - 1)), FTotalLines);
   Result := (FExitCode = 0) and (FErrors = 0) and not FCancelled;
-  if Result and (Exe <> '') and ((FFinishMajor <> 0) or FFinishMoveDebug or (FFinishMap <> '')) then
-    FinishProgram(Exe, FFinishMajor, FFinishMinor, FFinishMoveDebug, FFinishMap);
+  if Result and (Exe <> '') and ((FFinishMajor <> 0) or FFinishMoveDebug or (FFinishMap <> '') or FFinishRoom or
+    (FFinishRunMap <> '')) then
+    FinishProgram(Exe, FFinishMajor, FFinishMinor, FFinishMoveDebug, FFinishMap, FFinishRoom, FFinishRunMap,
+      FFinishDropMap);
   { the post-build commands: on the finished program, their lines after the compiler's messages }
   if Result then Result := RunEvent(bePostBuild, After, SearchPath);
 end;
@@ -5792,4 +5866,5 @@ end;
 initialization
   { the debugger, the test runs and the crash log find Run's debug information where MoveDebugInfo keeps it }
   TD32SideFile := DebugInfoFile;
+  MapSideFile := DebugMapFile;
 end.

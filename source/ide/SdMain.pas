@@ -28,7 +28,7 @@ uses
   SdCustomizeDlg, SdKeymaps, SdCpuView, SdDebugInspector, SdWatchViewFrame, SdTodo, SdAddTodoDlg, SdNewCompDlg, SdPackageViewFrame,
   SdPackageAddDlg, SdNavHistory, SdOptionsDlg, SdOtaCore, SdMessageView, SdResourceViewFrame, SdResources,
   SdResImage, SdResPage, SdOtaPalette, SdPaletteEngine, SdPaletteBar, SdOtaViews, SdOtaToDo, SdNavBar, SdPageBar, SdZoom, SdHistory,
-  SdHistoryFrame, SdUpdate, SdRefactor, SdRefactorGen, SdRefactorClean, SdRefactorMove, SdRefactorView, SdMetrics, SdMetricsView, SdProfile, SdProfSampler, SdProfilerView, SdTests, SdTestView, SdTestExplorer, SdDataTools, SdUpdater, SdDesktops, SdResTools, SdPackageTools, SdRefactorTools, SdFormTools, SdStructTools, SdRunTools, SdNewTestDlg, SdCoverage, SdDbgLeaks, SdLeaksView, SdProcStats, SdDiagView, SdCallHierarchyFrame, SdTypeHierarchyFrame, SdTypeHierarchy,
+  SdHistoryFrame, SdUpdate, SdRefactor, SdRefactorGen, SdRefactorClean, SdRefactorMove, SdRefactorView, SdMetrics, SdMetricsView, SdProfile, SdProfSampler, SdProfilerView, SdTests, SdTestView, SdTestExplorer, SdDataTools, SdUpdater, SdDesktops, SdResTools, SdPackageTools, SdRefactorTools, SdFormTools, SdStructTools, SdRunTools, SdEncTools, SdNewTestDlg, SdCoverage, SdDbgLeaks, SdLeaksView, SdProcStats, SdDiagView, SdCallHierarchyFrame, SdTypeHierarchyFrame, SdTypeHierarchy,
   SdRefactorDlg, SdRefactorListDlg, SdChangeParamsDlg, SdMacros, SdMacrosView, SdBookmarksView, SdMacroPlayDlg, SdFileExplorer, SdDataExplorer, SdDataDrivers, SdDataDrop, SdQueryResults, SdSqlScript, SdRichView, SdInsight, SdCodeLens, SdUnitIndex, SdQuickFix, SdSpell,
   SdUnitGraph, SdDiagram, SdCaptionBar, SdHash;
 
@@ -42,6 +42,7 @@ const
   WM_SDSWAPFORM = WM_APP + 91; // an expert's View as Text / View as Form of a page, posted (WMSwapForm)
   WM_SDBROWSERREBUILD = WM_APP + 92; // a unit of the active project was saved: the Browser made again (WMBrowserRebuild)
   WM_SDTESTNEXT = WM_APP + 97; // a test host's run ended: it is freed, the next run waiting starts (WMTestNext)
+  WM_SDENCRUN = WM_APP + 98; // Apply Code Changes' Program Reset and Run: the session has ended, Run (WMEncRun)
   WM_SDSHOWUPDATE = WM_APP + 93; // a check for updates found a newer release: its dialog, out of the idle handler (WMShowUpdate)
   WM_SDRESRECREATED = WM_APP + 94; // a project's missing .res was written at its open: Delphi 7's message, once the open is over (WMResRecreated)
   AppTitle = 'D7 Studio';
@@ -398,6 +399,8 @@ type
     RunUntilReturnCommand: TAction;
     RunPauseCommand: TAction;
     RunResetCommand: TAction;
+    aApplyCodeChanges: TAction;
+    aRestartRoutine: TAction;
     RunEvalModCommand: TAction;
     RunAddWatchCommand: TAction;
     aToggleBreak: TAction;
@@ -782,6 +785,8 @@ type
     RunUntilReturnItem: TMenuItem;
     RunShowCSIPItem: TMenuItem;
     RunPauseItem: TMenuItem;
+    miApplyCodeChanges: TMenuItem;
+    miRestartRoutine: TMenuItem;
     RunResetItem: TMenuItem;
     RunDetachItem: TMenuItem;
     RunInspectSeparator: TMenuItem;
@@ -1570,6 +1575,7 @@ type
     FMetricsCancel: Boolean; // ... Esc pressed while they are computed
     FRun: TSdRunTools; // the program the IDE runs: profiler, Diagnostic Tools, leaks (SdRunTools)
     FTests: TSdTestExplorer; // the Test Explorer: its tests, runs, marks and commands (SdTestExplorer)
+    FEnc: TSdEncTools; // Edit and Continue: Run | Apply Code Changes (SdEncTools)
     FBrowserFresh: Boolean; // just built (Browse Symbol): showing it builds nothing
     FBrowserStale: Boolean; // a unit of the active project was saved since the Browser was built
     FBrowserPosted: Boolean; // WM_SDBROWSERREBUILD is on its way
@@ -1785,6 +1791,7 @@ type
     procedure MetricsProgress(Done, Total: Integer; const UnitName: string; var Cancel: Boolean);
     procedure MetricsOptions(Sender: TObject);
     procedure WMTestNext(var Message: TMessage); message WM_SDTESTNEXT;
+    procedure WMEncRun(var Message: TMessage); message WM_SDENCRUN;
     procedure BrowserGoto(Sender: TObject; const FileName: string; Line, Col: Integer);
     function AlignActionKind(A: TObject; out Kind: TAlignKind; out Need: Integer): Boolean;
     procedure OpenFileAtCursor;
@@ -2221,6 +2228,8 @@ type
     function SourceOf(const FileName: string): string;
     procedure SearchOpen(Sender: TObject; const FileName: string; Line: Integer);
     procedure ShowBottom(Index: Integer; Slide: Boolean = True);
+    { the status bar's message: Text }
+    procedure ShowStatus(const Text: string);
     procedure ShowDockPanel(P: TSdDockPanel; Slide: Boolean = True);
     procedure ViewDockPanel(P: TSdDockPanel);
     { a line of a message group of the IDE's own (TSdMessageGroup: Tests, SQL): its place shown }
@@ -4589,6 +4598,7 @@ begin
   { the Test Explorer: the group's DUnit tests, the runs of their test hosts, a run's coverage - a tab of the Project
     Manager's group }
   FTests := TSdTestExplorer.Create(Self, FMsgView, FDock, FProjPanel);
+  FEnc := TSdEncTools.Create(Self);
   FData.MakeMessages(FMsgView);
   { Delphi's package editors: one view for each open package, the first made now for the arrangement to place }
   FPkgs.MakeViews;
@@ -6834,6 +6844,7 @@ begin
   MainForm := nil;
   FGroup.Free;
   FTests.Free;
+  FEnc.Free;
   FData.Free;
   FUpdater.Free;
   FResRecreated.Free;
@@ -7917,6 +7928,8 @@ begin
       L.Add('coverage=' + ActivePage.Editor.CoverageDump);
     if ActivePage <> nil then
       L.Add('testmarks=' + ActivePage.TestMarksDump);
+    if ActivePage <> nil then
+      L.Add('encmarks=' + ActivePage.AppliedMarksDump);
     { the resource page shown: kind of editor|title|modified|key, and its editor's state }
     RP := ActiveResPage;
     S := '';
@@ -8677,6 +8690,8 @@ begin
   RunUntilReturnCommand.Enabled := Paused;
   RunPauseCommand.Enabled := Dbg and not Paused;
   RunResetCommand.Enabled := Dbg;
+  aApplyCodeChanges.Enabled := FEnc.CanApply;
+  aRestartRoutine.Enabled := Paused;
   RunEvalModCommand.Enabled := Paused;
   RunInspectCommand.Enabled := Paused;
   aDsnRevert.Enabled := (D <> nil) and D.CanRevert;
@@ -12352,7 +12367,9 @@ end;
   while the package's code is there, and come again (the designer's selection) after it }
 procedure TAppBuilder.HostPackageUnloading(Sender: TObject);
 begin
-  if FInspector <> nil then
+  { while closing, an inspector without a designer holds nothing of the package: its grid is not built again for
+    each package unloaded }
+  if (FInspector <> nil) and not (FClosing and (FInspector.Designer = nil)) then
     FInspector.SetDesigner(nil);
   DropVerbs;
 end;
@@ -12719,6 +12736,7 @@ begin
   OtaModules.PageOpened(Page);
   FRun.ApplyProfileHeat(Page);
   FTests.ApplyMarks(Page);
+  FEnc.ApplyMarks(Page);
 end;
 
 { a file opened in the view it is to show: a new page goes to its design view while it is still
@@ -12753,53 +12771,49 @@ procedure TAppBuilder.SwapPage(Page, Old: TWinControl);
 var
   I: Integer;
   Swap: Boolean;
+  Swapping: IInterface;
   D: TWinControl;
 begin
   Swap := not Page.Visible;
   if Swap then
-    UIBeginSwap(CenterPanel);
+    Swapping := UISwapping(CenterPanel);
   { a closed file's tab goes in the paint that shows the page coming up - painted at once, the tab
     went first and its page only at the swap's paint }
   if Swap and (Old <> nil) then
     UISwapCompanion(CenterPanel, FPageTabs);
-  try
-    if Swap then
-    begin
-      Page.BringToFront;
-      Page.Visible := True;
-      ArrangePageBar(Page);
-    end;
-    { the window of the files' text: the page's file, over its slot (above the page); the
-      navigation bar's lists of the page while nothing reaches the screen - filled afterwards, a
-      box's refresh painted the centre at once through its composited buffer, the editor black in it }
-    if Page is TEditorPage then
-    begin
-      FEditWindow.Follow(TEditorPage(Page).Slot);
-      if not FClosing then
-        FNavBar.Follow(TEditorPage(Page), False);
-    end
-    else
-    begin
-      FEditWindow.Follow(nil);
-      if not FClosing then
-        FNavBar.Follow(nil, False);
-    end;
-    if Old <> nil then
-      FreePage(Old)
-    else
-      for I := 0 to FDocs.Count - 1 do
-      begin
-        D := TWinControl(FDocs[I]);
-        if D = Page then
-          Continue;
-        if D is TEditorPage then
-          TEditorPage(D).CloseCodePopups;
-        D.Visible := False;
-      end;
-  finally
-    if Swap then
-      UIEndSwap(CenterPanel);
+  if Swap then
+  begin
+    Page.BringToFront;
+    Page.Visible := True;
+    ArrangePageBar(Page);
   end;
+  { the window of the files' text: the page's file, over its slot (above the page); the
+    navigation bar's lists of the page while nothing reaches the screen - filled afterwards, a
+    box's refresh painted the centre at once through its composited buffer, the editor black in it }
+  if Page is TEditorPage then
+  begin
+    FEditWindow.Follow(TEditorPage(Page).Slot);
+    if not FClosing then
+      FNavBar.Follow(TEditorPage(Page), False);
+  end
+  else
+  begin
+    FEditWindow.Follow(nil);
+    if not FClosing then
+      FNavBar.Follow(nil, False);
+  end;
+  if Old <> nil then
+    FreePage(Old)
+  else
+    for I := 0 to FDocs.Count - 1 do
+    begin
+      D := TWinControl(FDocs[I]);
+      if D = Page then
+        Continue;
+      if D is TEditorPage then
+        TEditorPage(D).CloseCodePopups;
+      D.Visible := False;
+    end;
 end;
 
 { a page comes up with its tab. A resource is no place of the browse history, and the Object
@@ -15762,6 +15776,9 @@ begin
   Result := CompileNow(P, Build, ForDebug, SyntaxOnly, ForRun, Cancelled);
   if not Cancelled then
     OtaAfterCompile(Result);
+  { the group's packages and DLLs the compiler built again with a program: their room for Edit and Continue }
+  if Result and not SyntaxOnly then
+    FEnc.ProgramCompiled(P);
 end;
 
 { compiles a project of the group as the editor has its files (SdBuildRun: the IDE's pages through FBuildHost).
@@ -15809,6 +15826,9 @@ begin
     Job.HostDir := FTests.HostDir;
     if Job.HostDir <> '' then
       Job.HostExe := FTests.HostExe(P);
+    { Apply Code Changes' shadow build; Run's compile gives the program its room for it }
+    Job.ShadowDir := FEnc.ShadowDir;
+    Job.EncRoom := True;
     if not Job.Start(Err, Status) then
     begin
       Refuse(Err, Status);
@@ -15817,7 +15837,7 @@ begin
     { an installed package is loaded in D7 Studio, and Windows keeps a loaded .bpl from being
       written: it is taken out for the compile and loaded again afterwards }
     Reload := nil;
-    if not SyntaxOnly then
+    if not SyntaxOnly and (Job.ShadowDir = '') then
       Reload := FPkgs.Installed(P);
     if (Reload <> nil) and not Reload.Loaded then
       Reload := nil;
@@ -15828,7 +15848,7 @@ begin
       Exit;
     { Preferences | Autosave options | Editor files: the modified files are saved first (whichever
       project of the group is compiled) }
-    if EnvOptions.AutosaveEditor and not SyntaxOnly then
+    if EnvOptions.AutosaveEditor and not SyntaxOnly and (Job.ShadowDir = '') then
       SaveAllPages;
     { the forms that use the package are taken out of the designer with it and come back with the
       package built anew }
@@ -15852,7 +15872,7 @@ begin
       { the icon and the version information Project Options gave and the project has not saved yet,
         as Delphi 7 writes them at a compile; then Version Info: the version resource of the .res (the
         build number first goes up) - after the .res exists, also the one the first compile creates }
-      if not SyntaxOnly and (Job.HostDir = '') then
+      if not SyntaxOnly and (Job.HostDir = '') and (Job.ShadowDir = '') then
       begin
         P.WriteResChanges;
         UpdateVersionInfo(P, True);
@@ -16747,6 +16767,8 @@ begin
   { Debug Tests: the test host ended }
   if not FDebug.Active then
     FTests.DebugEnded;
+  { Edit and Continue: the code a session starts with; Program Reset and Run after a refusal }
+  FEnc.DebugStateChanged(FDebug.Active);
   { the value tip showed the program as it was stopped }
   if ValueTip <> nil then
     ValueTip.HideTip;
@@ -17866,6 +17888,19 @@ end;
 procedure TAppBuilder.WMTestNext(var Message: TMessage);
 begin
   FTests.Next;
+end;
+
+procedure TAppBuilder.WMEncRun(var Message: TMessage);
+begin
+  UpdateActionStates;
+  if RunRunCommand.Enabled then
+    RunRunCommand.Execute;
+end;
+
+procedure TAppBuilder.ShowStatus(const Text: string);
+begin
+  StatusBar.Panels[spMessage].Text := Text;
+  StatusBar.Update;
 end;
 
 { ---------------------------------------------------------------- SQL of the .sql pages (SdDataTools) }
@@ -21789,6 +21824,12 @@ begin
   { a command given in the CPU view's disassembly keeps the keyboard there when the program
     stops (Delphi's CPU window stays active; the stop shows the source line all the same) }
   FCpuStepping := FDebug.Paused and FCpuView.DisasmFocused;
+  { Edit and Continue: the code changed while the program stands applied before it runs or steps (Debugger Options |
+    Apply code changes before run or step) }
+  if FDebug.Paused and DebuggerOptions.ApplyOnRun and ((Sender = RunRunCommand) or (Sender = RunStepOverCommand) or
+    (Sender = RunTraceIntoCommand) or (Sender = RunTraceToSourceCommand) or (Sender = RunGotoCursorCommand) or
+    (Sender = RunUntilReturnCommand)) and FEnc.CodeChanged and not FEnc.Apply(True) then
+    Exit;
   if Sender = RunRunCommand then
   begin
     if FDebug.Paused then
@@ -21850,6 +21891,10 @@ begin
     FDebug.Pause
   else if Sender = RunResetCommand then
     FDebug.Stop
+  else if Sender = aApplyCodeChanges then
+    FEnc.Apply(False)
+  else if Sender = aRestartRoutine then
+    FEnc.RestartRoutine
   else if Sender = RunEvalModCommand then
     FDebug.EvaluateDialog(CursorExpression(P))
   else if Sender = RunAddWatchCommand then
