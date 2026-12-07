@@ -11,6 +11,20 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.8.1.2]
+
+### Fixed
+
+- **IDE**
+  - Closing the IDE after an expert had hooked its windows or left windows, forms or components behind no longer
+    fills the error log: an unloaded expert's or package's hooks are taken off the IDE's windows.
+  - Experts' windows: CnPack's Explorer, and any expert window whose form replaces its creation handler, docks as
+    a view like every other expert window, instead of staying a window of its own that cannot be docked.
+
+- **RTL/VCL**
+  - `ShowMessage` and `MessageDlg` appear centered on the active form and stay inside its monitor's work area,
+    instead of only near it; a position given to `ShowMessagePos` or `MessageDlgPos` is kept.
+
 ## [1.8.1.1]
 
 ### Changed
@@ -1514,7 +1528,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.1...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.2...HEAD
+[1.8.1.2]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.1...v1.8.1.2
 [1.8.1.1]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.0...v1.8.1.1
 [1.8.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.8.0.0...v1.8.1.0
 [1.8.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.7.1.1...v1.8.0.0

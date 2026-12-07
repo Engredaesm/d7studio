@@ -453,7 +453,7 @@ begin
     { the start-up screen, as Delphi 7's, while the packages load and the main window is made }
     TSplashForm.Start;
     DesignHost.LoadInstalledPackages;
-    TSplashForm.Status('Creating the main window...');
+    TSplashForm.Status('Creating the main window');
     Application.CreateForm(TAppBuilder, MainForm);
     { Delphi's edit window as experts find it past the Open Tools API, before the first expert is
       loaded (SdOtaEditWindow): the editor's menus move to it }
@@ -462,7 +462,7 @@ begin
     { the experts' DLLs once the main window is Application.MainForm, then the IDE experts among
       the packages: they put their menus into the main window as they register (the Open Tools
       API) }
-    TSplashForm.Status('Loading experts...');
+    TSplashForm.Status('Loading experts');
     { what experts put on the start-up screen, laid out after each (SdSplash) }
     OtaExpertLoaded := SplashExpertsAdded;
     OtaLoadExperts;

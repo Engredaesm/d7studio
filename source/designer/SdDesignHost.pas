@@ -277,7 +277,7 @@ procedure InstallIdeHooks;
 implementation
 
 uses
-  SysConst, ExtCtrls, SdIcons, SdSettings, SdDelphiDir, SdCrashLog, Utf8Mode, SdOtaDesktop, SdDiag;
+  SysConst, ExtCtrls, SdIcons, SdSettings, SdDelphiDir, SdCrashLog, Utf8Mode, SdOtaDesktop, SdDiag, SdUI;
 
 const
   { units whose Register procedure needs Borland IDE services }
@@ -1726,12 +1726,11 @@ end;
   while a form that is open contains one of its components or another package is built on it. }
 function TDesignHost.UnloadEntry(E: TPackageEntry; var Error: string): Boolean;
 var
-  I, J: Integer;
+  I: Integer;
   Item: TPaletteItem;
   Other: TPackageEntry;
   M: HMODULE;
   Base: string;
-  Wins: TList;
 begin
   Result := True;
   Error := '';
@@ -1762,26 +1761,8 @@ begin
     except
       ReportCaughtError('design package ' + Base + ' uninstalling, a listener');
     end;
-  { design windows whose class lives in the package - found first: freeing one may free others
-    (an editor its own windows), so each is freed only while the screen still has it }
-  Wins := TList.Create;
-  try
-    for I := 0 to Screen.CustomFormCount - 1 do
-      if HMODULE(FindClassHInstance(Screen.CustomForms[I].ClassType)) = M then Wins.Add(Screen.CustomForms[I]);
-    for I := Wins.Count - 1 downto 0 do
-      try
-        for J := 0 to Screen.CustomFormCount - 1 do
-          if Screen.CustomForms[J] = Wins[I] then
-          begin
-            Screen.CustomForms[J].Free;
-            Break;
-          end;
-      except
-        ReportCaughtError('design package ' + Base + ', its design window freed');
-      end;
-  finally
-    Wins.Free;
-  end;
+  { its design windows, before its palette and editors go }
+  UIFreeModuleForms(M, 'design package ' + Base + ', its design window freed');
   { the component templates of its classes go along (their class goes) - while its palette items
     are there to tell its classes }
   for I := FTemplates.Count - 1 downto 0 do
@@ -1820,9 +1801,10 @@ begin
     except
       on Ex: Exception do LogError(Base, 'its wizards were not released (' + Ex.Message + ')', Ex);
     end;
-  { finalization sections, class registrations (module unload procedures), the module }
+  { finalization sections, class registrations (module unload procedures), the module; then the
+    windows that still lead into it }
   try
-    UnloadPackage(M);
+    UIUnloadModule(M, True);
   except
     on Ex: Exception do LogError(Base, 'its finalization failed while it was unloaded (' + Ex.Message + ')', Ex);
   end;

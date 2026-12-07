@@ -308,6 +308,31 @@ type
 { Control's hook of the class AClass (or of one derived from it); nil when it has none }
 function UIFindHook(Control: TWinControl; AClass: TUIWindowHookClass): TUIWindowHook;
 
+{ every window of the calling thread: each top-level window, then its child windows of the same
+  thread (a child of another thread is left out: a message sent to it would wait for that thread) }
+type
+  TUIWindowVisit = procedure(Wnd: HWND; Data: Pointer);
+procedure UIEachThreadWindow(Visit: TUIWindowVisit; Data: Pointer);
+
+{ Obj is there to be used: its memory and its class's are readable and its class is a class. An
+  object an unloaded module made or owns may have neither - the module's memory manager gave the memory
+  back, its classes went with its code - while the IDE still holds it (a form, a window, a component). }
+function UIObjectAlive(Obj: TObject): Boolean;
+
+{ The forms of Module's classes freed while its code is there, before it is unloaded: what they own
+  (another expert's components too) goes with them - a module that leaves a form behind would have
+  its memory go with the module and its components point to an owner that is gone. Found first, then
+  each freed while the screen still has it (freeing one may free others); a failure is reported with
+  Context. }
+procedure UIFreeModuleForms(Module: HMODULE; const Context: string);
+
+{ Unloads a module whose code has run in the IDE - a package (UnloadPackage) or a DLL (FreeLibrary)
+  -: its forms freed first (UIFreeModuleForms), then the module, then the windows that still lead to
+  code or objects that are gone are mended, so that no message calls them: a dead link of a control's
+  hook chain is cut out, and a window whose control is gone has its messages go to DefWindowProc. An
+  exception its finalization lets go is logged, not shown. }
+procedure UIUnloadModule(Module: HMODULE; Package: Boolean);
+
 { --- a drop-down list drawn as a header's text -----------------------------------------------------
   TUIHeaderCombo hooks a combo box (csDropDownList) and paints its closed box as the text of what it lies on:
   bold on its parent's ground, underlined under the pointer or while its list is open, the open tree item's
@@ -811,7 +836,7 @@ var
 implementation
 
 uses
-  MultiMon, ExtCtrls, CheckLst, ShellAPI, ActnList, SdEncoding, SdResImage, SdSettings, SdHelp;
+  MultiMon, ExtCtrls, CheckLst, ShellAPI, ActnList, SdEncoding, SdResImage, SdSettings, SdHelp, SdDiag;
 
 procedure InstallTestGuard; forward;
 
@@ -1938,6 +1963,163 @@ begin
       Exit;
     end;
   Result := nil;
+end;
+
+type
+  TWindowVisitParam = record
+    Visit: TUIWindowVisit;
+    Data: Pointer;
+  end;
+  PWindowVisitParam = ^TWindowVisitParam;
+
+function VisitChildWindow(Wnd: HWND; Param: LPARAM): BOOL; stdcall;
+begin
+  if GetWindowThreadProcessId(Wnd, nil) = GetCurrentThreadId then
+    PWindowVisitParam(Param).Visit(Wnd, PWindowVisitParam(Param).Data);
+  Result := True;
+end;
+
+function VisitTopWindow(Wnd: HWND; Param: LPARAM): BOOL; stdcall;
+begin
+  PWindowVisitParam(Param).Visit(Wnd, PWindowVisitParam(Param).Data);
+  EnumChildWindows(Wnd, @VisitChildWindow, Param);
+  Result := True;
+end;
+
+procedure UIEachThreadWindow(Visit: TUIWindowVisit; Data: Pointer);
+var
+  P: TWindowVisitParam;
+begin
+  P.Visit := Visit;
+  P.Data := Data;
+  EnumThreadWindows(GetCurrentThreadId, @VisitTopWindow, LPARAM(@P));
+end;
+
+{ Size bytes at P committed and readable }
+function Readable(P: Pointer; Size: Cardinal): Boolean;
+
+  function At(A: Cardinal): Boolean;
+  var
+    M: TMemoryBasicInformation;
+  begin
+    Result := (A >= $10000) and (VirtualQuery(Pointer(A), M, SizeOf(M)) = SizeOf(M)) and
+      (M.State = MEM_COMMIT) and (M.Protect and (PAGE_NOACCESS or PAGE_GUARD) = 0) and (M.Protect <> 0);
+  end;
+
+begin
+  Result := At(Cardinal(P)) and At(Cardinal(P) + Size - 1);
+end;
+
+function UIObjectAlive(Obj: TObject): Boolean;
+var
+  V: Pointer;
+begin
+  Result := False;
+  if not Readable(Obj, SizeOf(Pointer)) then Exit;
+  V := PPointer(Obj)^;
+  { the class's part before its methods, from vmtSelfPtr on, which InheritsFrom and ClassName read }
+  if not Readable(Pointer(Integer(V) + vmtSelfPtr), -vmtSelfPtr) then Exit;
+  Result := PPointer(Integer(V) + vmtSelfPtr)^ = V;
+end;
+
+{ a link of a hook chain: its code still loaded and its object (the hook) still there }
+function LinkAlive(const M: TWndMethod): Boolean;
+begin
+  Result := Readable(TMethod(M).Code, 1) and ((TMethod(M).Data = nil) or UIObjectAlive(TObject(TMethod(M).Data)));
+end;
+
+{ UIUnloadModule's mending of one window. A dead link of the control's chain is replaced with what
+  lies under it of the IDE's own - its next hook (the control's hooks in the order they were made),
+  else the control's WndProc -: what the dead hook passed its messages on to is not known. A
+  component that is gone is not looked at. Called by Windows (EnumThreadWindows): no exception
+  leaves it. }
+procedure MendWindow(Wnd: HWND; Data: Pointer);
+var
+  C: TWinControl;
+  Comp: TComponent;
+  H: TUIWindowHook;
+  Below: TWndMethod;
+  I: Integer;
+begin
+  try
+    C := FindControl(Wnd);
+    if C = nil then Exit;
+    if not UIObjectAlive(C) then
+    begin
+      if IsWindowUnicode(Wnd) then SetWindowLongW(Wnd, GWL_WNDPROC, Longint(@DefWindowProcW))
+      else SetWindowLongA(Wnd, GWL_WNDPROC, Longint(@DefWindowProcA));
+      Exit;
+    end;
+    Below := TWinControlAccess(C).WndProc;
+    for I := 0 to C.ComponentCount - 1 do
+    begin
+      Comp := C.Components[I];
+      if not UIObjectAlive(Comp) or not (Comp is TUIWindowHook) then Continue;
+      H := TUIWindowHook(Comp);
+      if not Assigned(H.FOldProc) then Continue;
+      if not LinkAlive(H.FOldProc) then H.FOldProc := Below;
+      Below := H.Hook;
+    end;
+    if not LinkAlive(C.WindowProc) then C.WindowProc := Below;
+  except
+    ReportCaughtError('a window mended after a module was unloaded');
+  end;
+end;
+
+{ System's ExceptProc while a module is unloaded: an exception its finalization lets go goes into
+  the log instead of SysUtils.ExceptHandler's box; the finalization ends with Halt as there }
+procedure UnloadExceptHandler(ExceptObject: TObject; ExceptAddr: Pointer);
+begin
+  ReportCaughtError('the finalization of a module being unloaded', ExceptObject);
+  Halt(1);
+end;
+
+procedure UIFreeModuleForms(Module: HMODULE; const Context: string);
+var
+  Found: TList;
+  F: TCustomForm;
+  I, J: Integer;
+begin
+  Found := TList.Create;
+  try
+    for I := 0 to Screen.CustomFormCount - 1 do
+    begin
+      F := Screen.CustomForms[I];
+      if UIObjectAlive(F) and (HMODULE(FindClassHInstance(F.ClassType)) = Module) then Found.Add(F);
+    end;
+    for I := Found.Count - 1 downto 0 do
+      try
+        for J := 0 to Screen.CustomFormCount - 1 do
+          if Screen.CustomForms[J] = Found[I] then
+          begin
+            Screen.CustomForms[J].Free;
+            Break;
+          end;
+      except
+        ReportCaughtError(Context);
+      end;
+  finally
+    Found.Free;
+  end;
+end;
+
+procedure UIUnloadModule(Module: HMODULE; Package: Boolean);
+var
+  OldExceptProc: Pointer;
+  Name: array[0..MAX_PATH] of Char;
+begin
+  UIFreeModuleForms(Module, 'a form of a module being unloaded, freed');
+  OldExceptProc := ExceptProc;
+  ExceptProc := @UnloadExceptHandler;
+  try
+    if Package then UnloadPackage(Module)
+    else FreeLibrary(Module);
+  finally
+    ExceptProc := OldExceptProc;
+    { a module still loaded (another load of it holds it) keeps its hooks: they are live }
+    if GetModuleFileName(Module, Name, Length(Name)) = 0 then
+      UIEachThreadWindow(MendWindow, nil);
+  end;
 end;
 
 { --- the end of a press without a change (Esc, the mouse taken away) --------------------------- }

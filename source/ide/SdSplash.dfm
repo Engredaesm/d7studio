@@ -22,15 +22,29 @@ object SplashForm: TSplashForm
     Width = 450
     Height = 300
   end
-  object lblStatus: TLabel
-    Left = 200
-    Top = 257
-    Width = 239
+  object lblCopyright: TLabel
+    Left = 295
+    Top = 282
+    Width = 143
     Height = 14
     Alignment = taRightJustify
     AutoSize = False
     Font.Charset = DEFAULT_CHARSET
-    Font.Color = 16442575
+    Font.Color = 1973790
+    Font.Height = -11
+    Font.Name = 'Tahoma'
+    Font.Style = []
+    ParentFont = False
+    Transparent = True
+  end
+  object lblStatus: TLabel
+    Left = 12
+    Top = 282
+    Width = 279
+    Height = 14
+    AutoSize = False
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = 1973790
     Font.Height = -11
     Font.Name = 'Tahoma'
     Font.Style = [fsBold]

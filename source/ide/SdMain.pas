@@ -8400,6 +8400,9 @@ begin
   if E is EAbort then
     Exit;
   LogException(E, 'ui', ErrorLogFile);
+  { after the message loop (the IDE closing, the experts unloading) the error is only logged: a box's
+    own message loop would dispatch the same message again, and each error would open another box }
+  if Application.Terminated then Exit;
   MessageBox(Handle, PChar(E.Message), AppTitle, MB_OK or MB_ICONERROR);
 end;
 

@@ -13,8 +13,8 @@ unit SdSplash;
   the main window is made and the experts load, as Delphi 7's splash screen is, and freed when the
   main window is on the screen. Unlike Delphi 7's it names the package being loaded. -ns or /ns on
   the command line starts without it, as in Delphi. Like Delphi 7's it is one picture, the bitmap
-  resource SPLASH (splash.bmp, made by tools\mksplash.ps1, in the sections of Delphi 7's); the status
-  line is a label over the picture's blue band.
+  resource SPLASH (splash.bmp, made by tools\mksplash.ps1, in the sections of Delphi 7's); the
+  status line and the copyright are labels in the strip at the picture's foot, left and right.
 
   Experts put themselves on Delphi 7's splash screen: they find it by its name, SplashScreen
   (GExperts also wants the class TForm itself), and add their controls to it. So the window shown
@@ -29,6 +29,7 @@ uses
 type
   TSplashForm = class(TForm)
     imgSplash: TImage;
+    lblCopyright: TLabel;
     lblStatus: TLabel;
     procedure FormCreate(Sender: TObject);
   private
@@ -40,7 +41,7 @@ type
   public
     destructor Destroy; override;
     class procedure Start;                         // shows it, unless -ns / /ns
-    class procedure Status(const Text: string);    // the status line, painted at once
+    class procedure Status(const Text: string);    // the status line, Text + ' ...', painted at once
     class procedure Finish;                        // frees it (nothing when it was not shown)
   end;
 
@@ -57,7 +58,7 @@ var
 implementation
 
 uses
-  SdUI, SdSettings, SdDesignHost;
+  SdUI, SdSettings, SdDesignHost, SdEncoding;
 
 {$R *.dfm}
 
@@ -78,6 +79,8 @@ var
   R: TRect;
 begin
   imgSplash.Picture.Bitmap.LoadFromResourceName(HInstance, 'SPLASH');
+  { the sign is beyond ASCII: the form's text cannot carry it in UTF-8 mode }
+  lblCopyright.Caption := WideToIde('Copyright ' + WideChar($A9) + ' 2026 iznoguuud');
   ClientWidth := imgSplash.Picture.Width;
   ClientHeight := imgSplash.Picture.Height;
   imgSplash.SetBounds(0, 0, ClientWidth, ClientHeight);
@@ -135,7 +138,7 @@ end;
 
 procedure TSplashForm.PackageLoading(const FileName: string);
 begin
-  Status('Loading ' + ExtractFileName(FileName) + '...');
+  Status('Loading ' + ExtractFileName(FileName));
 end;
 
 class procedure TSplashForm.Start;
@@ -153,7 +156,7 @@ end;
 class procedure TSplashForm.Status(const Text: string);
 begin
   if SplashForm = nil then Exit;
-  SplashForm.lblStatus.Caption := Text;
+  SplashForm.lblStatus.Caption := Text + ' ...';
   PaintNow(SplashForm.FScreen);
   UITestStartShot(SplashForm.FScreen, 'D7S_SPLASHSHOT');
 end;
