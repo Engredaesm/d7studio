@@ -91,7 +91,7 @@ Right-click the bar for its menu:
 | Category | Shows another category; the one shown is checked. |
 | Categories as a List | Shows the categories as the list at the left of the bar. |
 | Categories as Tabs | Shows the categories as tabs above the buttons. The way in use is checked. |
-| Hide Palette Bar | Hides the bar. Check *Show palette bar* on the Designer page of Environment Options to show it again. |
+| Hide Palette Bar | Hides the bar and displays the Components view in its place. Check *Show palette bar* on the Designer page of Environment Options to show the bar again. |
 | Configure Palette... | Opens the Palette page of Environment Options, which arranges the categories and their components. |
 | Properties | Opens the Designer page of Environment Options. |
 
@@ -613,9 +613,11 @@ The pages are those of Delphi 7, and D7 Studio's own options sit on the page tha
 | [[prj_versioninfo]] | The version information of the program. |
 | [[prj_packages]] | Design packages and runtime packages. |
 
-Check *Default* below the pages to make the options the default of new projects. Without a project open, Options on the Project menu edits the default options (*Default Project Options*): the Compiler, Compiler Messages, Linker, Directories/Conditionals and Packages pages, with *Default* checked and unavailable.
+Check *Default* below the pages to make the options the default of new projects. Without a project open, Options on the Project menu edits the default options (*Default Project Options*): the Application, Compiler, Compiler Messages, Linker, Directories/Conditionals and Packages pages, with *Default* checked and unavailable. On the Application page the title, help file and icon are unavailable there, as they belong to a project.
 
 The options are kept in the project's `.dof` file with Delphi 7's keys, so Delphi 7 reads them; D7 Studio's own options are in a section of their own there.
+
+As in Delphi 7, OK changes the project's options but writes no file: the project is modified. Its options are written - into the `.dof` and `.cfg` files, a new icon and changed version information into its `.res` file - when you save the project: File|Save All, or Save on the project's context menu in the Project Manager. A compile uses the options as they are, and puts the new icon and version information into the `.res` file. When you close the project, the project group or D7 Studio with options not saved, D7 Studio asks whether to save the changes to the project; No leaves the options as the `.dof` file has them. The same holds for Run|Parameters and the build configurations. The default options are written at once.
 
 @topic prj_forms
 @title Forms
@@ -849,7 +851,7 @@ Use the Version Info page of Project Options to give the program file a version 
 | Locale ID | The language the texts are written in. |
 | Key, Value | The texts of the version resource: CompanyName, FileDescription, FileVersion, InternalName, LegalCopyright, LegalTrademarks, OriginalFilename, ProductName, ProductVersion and Comments. Click a value to type it. |
 
-D7 Studio reads the version information of the project's `.res` when the dialog opens, so a version an expert changed is what the page shows. FileVersion follows the numbers when you edit them. OK writes the `.res` only when the version information changed.
+D7 Studio reads the version information of the project's `.res` when the dialog opens, so a version an expert changed is what the page shows. FileVersion follows the numbers when you edit them. The version information goes into the `.res` file only when it changed, when you save or compile the project (see [[project_options]]).
 
 Right-click the list of keys for *Add Key...*, *Rename Key...* and *Delete Key*. A name another key has is refused, and the last key stays.
 
@@ -1106,7 +1108,7 @@ Build All Configurations builds the project in each of its configurations, the a
 
 Use the Configuration Manager to add, activate, rename and delete the build configurations of a project. To open it for the active project, choose Project|Configuration Manager; for any project of the group, right-click it in the Project Manager and choose Configuration Manager. Its caption names the project.
 
-**Build configurations** lists every configuration of the project. The active one is bold and marked (active), and is chosen when the dialog box opens. The line under the list names the active configuration. The commands beside the list act on the configuration chosen, and every change is saved into the project's `.dof` file at once:
+**Build configurations** lists every configuration of the project. The active one is bold and marked (active), and is chosen when the dialog box opens. The line under the list names the active configuration. The commands beside the list act on the configuration chosen. Every change modifies the project, and is written into its `.dof` file when you save the project (see [[project_options]]):
 
 | Button | Description |
 |---|---|
@@ -1120,7 +1122,7 @@ Use the Configuration Manager to add, activate, rename and delete the build conf
 
 When you delete every configuration but Default, the project is as it was before it had configurations.
 
-When the project's options cannot be saved - its `.dof` file is read-only, say - a message says why. D7 Studio keeps the change and writes it the next time it saves the project's options.
+When the project's options cannot be saved - its `.dof` file is read-only, say - a message says why when you save the project. D7 Studio keeps the changes and writes them the next time it saves the project's options.
 @topic path_list_editor
 @title Path list editor
 @keywords path list editor; search path, editing; Edit as text (path list); Make Relative command; Make Absolute command; Delete Invalid Paths command

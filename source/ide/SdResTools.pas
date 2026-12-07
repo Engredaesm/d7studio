@@ -518,8 +518,9 @@ begin
   try
     if It.Kind = rkVersion then
     begin
+      { the .res changes at once: the options follow it as a record (RecordChanged) }
       Prj.SetOptInt('Version Info', 'IncludeVerInfo', 0);
-      Prj.SaveOptions;
+      Prj.RecordChanged;
       UpdateVersionInfo(Prj, False);
     end
     else
@@ -530,7 +531,7 @@ begin
         if Prj.TargetWindows = twWindows10Utf8 then Prj.SetTargetWindows(twVista);
         Prj.SetDpiAwareness(daUnaware);
         Prj.SetExecutionLevel(elAsInvoker);
-        Prj.SaveOptions;
+        Prj.RecordChanged;
       end;
       R.Delete(It);
     end;

@@ -143,7 +143,10 @@ Options in Setup:
 - A Start menu group, *D7 Studio*: D7 Studio, this file, the comparison with Delphi 7's IDE, the
   modernized RTL/VCL's document, the license and *Uninstall D7 Studio*. A desktop shortcut.
 - File associations, each off by default: `.dpr`, `.dpk`, `.bpg`, `.pas`, `.dfm`, `.inc`, `.res`,
-  `.rc`, `.tlb`.
+  `.rc`, `.tlb`. They are set for the user who installs, and each type keeps the icon Explorer
+  showed for it (D7 Studio's if it had none). A program you chose in Explorer's *Open with* for a
+  type stays in force. Uninstalling, or leaving a type out of an update, puts back what the type
+  opened with before.
 
 **Shared with Delphi 7.** D7 Studio reads and writes these where Delphi 7's IDE keeps them, so a
 change made in one IDE shows in the other:

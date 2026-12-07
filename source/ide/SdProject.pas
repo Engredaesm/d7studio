@@ -75,6 +75,10 @@ type
     FUnits: TObjectList;
     FUnitFiles, FUnitNames: TTextMap;        // FUnits by file and by name (the first of each): FindUnit, FindUnitByName
     FDof: TMemIniFile;
+    FOptionsModified: Boolean;               // FDof changed since it was read or written (OptionsChanged)
+    FNewIcon: TMemoryStream;                 // an icon for the .res, not written yet (IconChanged); nil none
+    FIconChanges: Integer;                   // ... counted: IconKey
+    FVersionPending: Boolean;                // the version options changed, the .res not yet (VersionChanged)
     FLibPrefix, FLibSuffix: string;          // {$LIBPREFIX}/{$LIBSUFFIX} of a package
     FDescription: string;                    // {$DESCRIPTION} of a package
     FRunOnly: Boolean;                       // {$RUNONLY}
@@ -88,6 +92,8 @@ type
     { a folder option of Directories/Conditionals as the compiler needs it: $(DELPHI), $(NAME)
       ... expanded (Delphi expands them when it writes the .cfg; dcc32 does not know them) }
     function DirOpt(const Key: string): string;
+    { the .dof read (the default options for a project without one); nothing modified, nothing pending }
+    procedure ReadOptions;
   public
     constructor Create;
     destructor Destroy; override;
@@ -104,10 +110,35 @@ type
     { the units and resource scripts of the project source - Source: the editor's text of it, in
       its encoding E (a code page's text is its bytes); the file names become D7 Studio's text }
     procedure ParseSource(const Source: string; const E: TSdEncoding);
-    { the .dof (safely: the old one stays when the write fails) and the .cfg. SaveOptions,
-      SaveAsDefaults and WriteCfg raise EInOutError (the file and the reason) when a file cannot
-      be written - nothing is lost silently }
+    { the .dof (safely: the old one stays when the write fails), the .cfg and what the .res waits for
+      (WriteResChanges); the options are not modified afterwards. SaveOptions, SaveAsDefaults and
+      WriteCfg raise EInOutError (the file and the reason) when a file cannot be written - nothing is
+      lost silently }
     procedure SaveOptions;
+    { the options were changed in memory (Project Options, Run Parameters, the build configurations,
+      an expert): the project is modified, as Delphi 7's - Save writes them, closing asks about them,
+      a compile takes them as they are. The default options are no project's: written at once }
+    procedure OptionsChanged;
+    { a record the IDE keeps in the .dof to follow the files on the disk (the version the .res has, the
+      configuration a folder's units were built with): written at once while the options are not
+      modified, else with them - never options the user has not saved. Raises EInOutError }
+    procedure RecordChanged;
+    { the options as the .dof on the disk has them again, the changes let go (a project closed without
+      saving them); the .cfg follows when a compile wrote it from them }
+    procedure DiscardOptions;
+    { Project Options' icon and version information: the .res takes them with the options
+      (SaveOptions) or at a compile (WriteResChanges), as Delphi 7 writes it }
+    procedure IconChanged(Ico: TStream);
+    procedure VersionChanged;
+    procedure WriteResChanges;
+    { the project's icon as an .ico file into Ico: the one not written yet (IconChanged), else MAINICON
+      of its .res; False: none. IconKey changes with it }
+    function ReadIcon(Ico: TStream): Boolean;
+    function IconKey: string;
+    { all the options as one text: what tells whether a dialog changed them }
+    function OptionsText: string;
+    property OptionsModified: Boolean read FOptionsModified;
+    property VersionPending: Boolean read FVersionPending;
     { the options for dcc32 in <project>.cfg; a scratch build (TSdScratchBuild) writes its own
       (CfgFile) with an explicit output folder and ExtraDirs searched for include files and
       resources first. A .cfg that already says this is not written again (it may be read-only).
@@ -222,7 +253,8 @@ type
     function OptInt(const Section, Key: string; Default: Integer): Integer;
     { the conditional defines of Directories/Conditionals, a line each (trimmed, no empty one) }
     function Conditionals: string;
-    { Define among the conditional defines, the options saved; False when it was there already }
+    { Define among the conditional defines, the options changed (OptionsChanged); False when it was there
+      already }
     function AddConditional(const Define: string): Boolean;
     procedure SetOptStr(const Section, Key, Value: string);
     procedure SetOptInt(const Section, Key: string; Value: Integer);
@@ -672,9 +704,9 @@ function FinishProgram(const ExeName: string; Major, Minor: Word; MoveDebug: Boo
   by the images of an .ico stream (other resources stay) / written to Ico as an .ico file }
 function SetProjectIcon(const ResFile: string; Ico: TStream): Boolean;
 function ProjectIcon(const ResFile: string; Ico: TStream): Boolean;
-{ the icon the program of ProjectFile gets, as an .ico file's bytes: MAINICON of its .res, else the
-  icon a new project's .res is given (ProjectFile '': that one) }
-function ProgramIconOf(const ProjectFile: string): string;
+{ the icon the program of Project gets, as an .ico file's bytes: its icon (TSdProject.ReadIcon), else
+  the icon a new project's .res is given (Project nil: that one) }
+function ProgramIconOf(Project: TSdProject): string;
 { the Resources view: a 32-bit resource file (one the view may write);
   the manifest D7 Studio writes for Project | Options; the text of a new manifest of the project's
   own - what the options would give (at least the visual styles), without D7 Studio's mark }
@@ -683,14 +715,14 @@ function IsIdeManifest(const Data: string): Boolean;
 function OwnManifestText(Project: TSdProject): string;
 { Project Options | Version Info: puts the version resource into the project's .res (or takes it
   out when "Include version information" is off). AutoIncrement (a compile): the build number
-  goes up first when the option asks for it, and the .dof is written; otherwise a compile keeps
+  goes up first when the option asks for it (TSdProject.RecordChanged); otherwise a compile keeps
   the version resource the .res has (an expert may have changed it) and only adds one that is
   missing. Raises EInOutError when the .dof or the .res cannot be written. }
 function UpdateVersionInfo(Project: TSdProject; AutoIncrement: Boolean): Boolean;
 { the other way: the version resource of the project's .res (as an expert changed it) into the
   options - Version Info's numbers, flags, locale and keys - while the project includes version
-  information; the .dof is written when anything differs (True). Raises EInOutError when the
-  .dof cannot be written. }
+  information and none waits for the .res (TSdProject.VersionPending); True when anything differed
+  (TSdProject.RecordChanged). Raises EInOutError when the .dof cannot be written. }
 function VersionInfoFromRes(Project: TSdProject): Boolean;
 { the version options as one text: what tells whether Project Options changed them }
 function VersionOptionsText(Project: TSdProject): string;
@@ -1086,7 +1118,7 @@ begin
   Result := TResourceStream.Create(HInstance, 'DEFAULTICON', RT_RCDATA);
 end;
 
-function ProgramIconOf(const ProjectFile: string): string;
+function ProgramIconOf(Project: TSdProject): string;
 var
   S: TStream;
   Found: Boolean;
@@ -1095,7 +1127,7 @@ begin
   try
     { a .res that cannot be read, or not as a 32-bit resource file, gives the default icon }
     try
-      Found := (ProjectFile <> '') and ProjectIcon(ChangeFileExt(ProjectFile, '.res'), S);
+      Found := (Project <> nil) and not Project.IsDefaults and Project.ReadIcon(S);
     except
       on Exception do Found := False;
     end;
@@ -1268,7 +1300,7 @@ begin
       Project.SetOptInt('Version Info', 'Build', Project.OptInt('Version Info', 'Build', 0) + 1);
       if Project.Dof.ValueExists(VersionKeysSection, 'FileVersion') then
         Project.Dof.WriteString(VersionKeysSection, 'FileVersion', VersionString(Project));
-      WriteSystemIniFile(Project.Dof);      // raises when the .dof cannot be written
+      Project.RecordChanged;                // raises when the .dof cannot be written
     end;
   end;
   ResFile := ChangeFileExt(Project.FileName, '.res');
@@ -1379,7 +1411,7 @@ var
 begin
   Result := False;
   Changed := False;
-  if (Project = nil) or Project.IsDefaults or (Project.Dof = nil) or
+  if (Project = nil) or Project.IsDefaults or (Project.Dof = nil) or Project.VersionPending or
     (Project.OptInt('Version Info', 'IncludeVerInfo', 0) = 0) then Exit;
   ResFile := ChangeFileExt(Project.FileName, '.res');
   if not FileExists(ResFile) or not ReadRes(ReadFileU(ResFile), Items) then Exit;
@@ -1459,7 +1491,7 @@ begin
         Project.Dof.WriteString(VersionKeysSection, Keys.Names[I], Keys.ValueFromIndex[I]);
       Changed := True;
     end;
-    if Changed then WriteSystemIniFile(Project.Dof);
+    if Changed then Project.RecordChanged;
     Result := Changed;
   finally
     Old.Free;
@@ -2277,6 +2309,7 @@ end;
 destructor TSdProject.Destroy;
 begin
   FDof.Free;
+  FNewIcon.Free;
   FUnits.Free;
   FUnitFiles.Free;
   FUnitNames.Free;
@@ -2369,19 +2402,28 @@ begin
   end;
 end;
 
-procedure TSdProject.Load(const AFileName: string);
+procedure TSdProject.ReadOptions;
 var
   New: Boolean;
+begin
+  FreeAndNil(FDof);
+  FOptionsModified := False;
+  FreeAndNil(FNewIcon);
+  FVersionPending := False;
+  New := not FileExists(ChangeFileExt(FFileName, '.dof'));
+  FDof := OpenSystemIniFile(ChangeFileExt(FFileName, '.dof'));
+  { a project without options starts with the default ones (Project Options | Default) }
+  if New then CopyOptions(DefaultOptions, FDof);
+end;
+
+procedure TSdProject.Load(const AFileName: string);
+var
   Bytes: string;
   E: TSdEncoding;
 begin
   FFileName := ExpandFileName(AFileName);
   FRenamedFrom := '';
-  FreeAndNil(FDof);
-  New := not FileExists(ChangeFileExt(FFileName, '.dof'));
-  FDof := OpenSystemIniFile(ChangeFileExt(FFileName, '.dof'));
-  { a project without options starts with the default ones (Project Options | Default) }
-  if New then CopyOptions(DefaultOptions, FDof);
+  ReadOptions;
   { the project source as the editor opens it: the encoding chosen for the file, else the
     detected one }
   Bytes := ReadFileU(FFileName);
@@ -3203,7 +3245,7 @@ begin
     S := Trim(OptStr('Directories', 'Conditionals', ''));
     if S <> '' then S := S + ';';
     SetOptStr('Directories', 'Conditionals', S + Define);
-    SaveOptions;
+    OptionsChanged;
   finally
     L.Free;
   end;
@@ -3287,6 +3329,103 @@ begin
     if FileExists(ChangeFileExt(FRenamedFrom, '.res')) and not FileExists(ChangeFileExt(FFileName, '.res')) then
       CopyFile(PChar(ChangeFileExt(FRenamedFrom, '.res')), PChar(ChangeFileExt(FFileName, '.res')), True);
     FRenamedFrom := '';
+  end;
+  FOptionsModified := False;
+  WriteResChanges;
+end;
+
+procedure TSdProject.OptionsChanged;
+begin
+  if FDof = nil then Exit;
+  if IsDefaults then SaveOptions
+  else FOptionsModified := True;
+end;
+
+procedure TSdProject.RecordChanged;
+begin
+  if (FDof <> nil) and not FOptionsModified then WriteSystemIniFile(FDof);
+end;
+
+procedure TSdProject.DiscardOptions;
+begin
+  if (FDof = nil) or IsDefaults or not (FOptionsModified or (FNewIcon <> nil) or FVersionPending) then Exit;
+  ReadOptions;
+  { a .cfg that says this already is not written again }
+  try
+    WriteCfg;
+  except
+    on EInOutError do ;
+  end;
+end;
+
+procedure TSdProject.IconChanged(Ico: TStream);
+begin
+  if FNewIcon = nil then FNewIcon := TMemoryStream.Create;
+  FNewIcon.Clear;
+  FNewIcon.CopyFrom(Ico, 0);
+  Inc(FIconChanges);
+end;
+
+procedure TSdProject.VersionChanged;
+begin
+  FVersionPending := True;
+end;
+
+{ the icon first: a version resource written after it is not lost with the old icon's group. Each change
+  goes before it is written, so that one which cannot be written stops no later save }
+procedure TSdProject.WriteResChanges;
+var
+  Ico: TMemoryStream;
+begin
+  if IsDefaults then Exit;
+  if FNewIcon <> nil then
+  begin
+    Ico := FNewIcon;
+    FNewIcon := nil;
+    try
+      Ico.Position := 0;
+      SetProjectIcon(ChangeFileExt(FFileName, '.res'), Ico);
+    finally
+      Ico.Free;
+    end;
+  end;
+  if FVersionPending then
+  begin
+    FVersionPending := False;
+    UpdateVersionInfo(Self, False);
+  end;
+end;
+
+function TSdProject.ReadIcon(Ico: TStream): Boolean;
+begin
+  Result := FNewIcon <> nil;
+  if Result then
+  begin
+    Ico.Size := 0;
+    Ico.CopyFrom(FNewIcon, 0);
+    Ico.Position := 0;
+  end
+  else
+    Result := ProjectIcon(ChangeFileExt(FFileName, '.res'), Ico);
+end;
+
+function TSdProject.IconKey: string;
+begin
+  Result := FileStampKey(ChangeFileExt(FFileName, '.res')) + '|' + IntToStr(FIconChanges);
+end;
+
+function TSdProject.OptionsText: string;
+var
+  L: TStringList;
+begin
+  Result := '';
+  if FDof = nil then Exit;
+  L := TStringList.Create;
+  try
+    FDof.GetStrings(L);
+    Result := L.Text;
+  finally
+    L.Free;
   end;
 end;
 

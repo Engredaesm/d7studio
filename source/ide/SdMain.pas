@@ -2002,6 +2002,13 @@ type
     function RootNameUsed(const Name: string): Boolean;
     function UniqueRootName(const Base: string): string;
     function SaveProject(P: TSdProject): Boolean;
+    { P's options written (TSdProject.SaveOptions); False: they could not be, said }
+    function SaveProjectOptions(P: TSdProject): Boolean;
+    { Delphi's "Save changes to project X?" (the MessageBox's answer) }
+    function AskSaveProject(const FileName: string): Integer;
+    { the options of P changed and are not saved: the question about the project - No lets them go,
+      False: Cancel, or the save failed }
+    function ConfirmSaveOptions(P: TSdProject): Boolean;
     function CIGetSource(const FileName: string; var Source: string): Boolean;
     procedure CIGetPendingUses(const FileName: string; Units: TStrings);
     { Name - a file's name in D7 Studio's text - as text of the project source SourceFile, whose
@@ -2685,8 +2692,7 @@ begin
   Result := (P <> nil) and FMain.SaveProjectAsName(P, FileName);
 end;
 
-{ File | Save All: the options an expert changed are written too (else at the next idle), the
-  group of several projects when it changed }
+{ File | Save All: the projects' modified options too, the group of several projects when it changed }
 function TOtaMainHost.SaveAll: Boolean;
 begin
   Result := FMain.SaveAllFiles;
@@ -2862,22 +2868,15 @@ begin
   Result := FMain.CloseGroupProject(FileName, Force);
 end;
 
-{ the active project's: written and applied once, at the next idle (an expert sets many in a row);
-  another project's at once - code insight follows when it works for that project }
+{ the project modified (written when it is saved); the active project's options applied once, at the next
+  idle (an expert sets many in a row), another project's at once - code insight follows when it works for
+  that project }
 procedure TOtaMainHost.ProjectOptionsChanged(P: TSdProject);
 begin
+  P.OptionsChanged;
   if P = FMain.FProject then
-  begin
-    FMain.FOtaProjectOptions := True;
-    Exit;
-  end;
-  try
-    P.SaveOptions;
-  except
-    on E: Exception do
-      OtaError(E, 'project options');
-  end;
-  if P = FMain.FCIProject then
+    FMain.FOtaProjectOptions := True
+  else if P = FMain.FCIProject then
     FMain.ConfigureCodeInsight;
 end;
 
@@ -3566,8 +3565,8 @@ begin
     Result := FSGetUnitName(Pas);
 end;
 
-{ the project's icon, MAINICON of its .res (SdProject.ProgramIconOf); the key changes with the
-  project and with its .res }
+{ the project's icon (SdProject.ProgramIconOf: one Project Options gave it, else MAINICON of its .res);
+  the key changes with the project and with its icon }
 function TMainServices.ProgramIconKey(Page: TEditorPage): string;
 var
   P: TSdProject;
@@ -3576,18 +3575,12 @@ begin
   if P = nil then
     Result := '|'
   else
-    Result := P.FileName + '|' + FileStampKey(ChangeFileExt(P.FileName, '.res'));
+    Result := P.FileName + '|' + P.IconKey;
 end;
 
 function TMainServices.ProgramIcon(Page: TEditorPage): string;
-var
-  P: TSdProject;
 begin
-  P := PageProject(Page);
-  if P = nil then
-    Result := ProgramIconOf('')
-  else
-    Result := ProgramIconOf(P.FileName);
+  Result := ProgramIconOf(PageProject(Page));
 end;
 
 { the header the compile gives a Win32 program (TSdProject.HeaderVersion: 0 - the linker's 4.0 - or
@@ -8340,7 +8333,7 @@ end;
 { what experts changed through the Open Tools API since the last idle: the environment and the
   editor options written, then taken by the editors, the designers, the Object Inspector, the dock
   and code insight (its library and browsing paths) - once for both; the active project's options
-  written, code insight and the tree with them }
+  taken by code insight and the tree (the project is modified: TSdProject.OptionsChanged) }
 procedure TAppBuilder.FlushOtaOptions;
 var
   Apply: Boolean;
@@ -8363,12 +8356,6 @@ begin
     FOtaProjectOptions := False;
     if FProject = nil then
       Exit;
-    try
-      FProject.SaveOptions;
-    except
-      on E: Exception do
-        OtaError(E, 'project options');
-    end;
     ConfigureCodeInsight;
     RefreshProjectTree;
   end;
@@ -13690,6 +13677,16 @@ begin
       Result := False;
       Exit;
     end;
+  { the projects' options changed and not saved; those let go are read again from their files }
+  for I := 0 to FGroup.AllCount - 1 do
+    if not ConfirmSaveOptions(FGroup.AllProject(I)) then
+    begin
+      Result := False;
+      Exit;
+    end;
+  for I := 0 to FGroup.AllCount - 1 do
+    if FGroup.AllProject(I) <> nil then
+      FGroup.AllProject(I).DiscardOptions;
   { remember the breakpoints of the projects }
   SaveProjectBreakpoints(nil);
   { no page is activated on the way: each one would be parsed and shown only to go (a form's
@@ -14878,30 +14875,39 @@ begin
     ProjectOwnDocs(P, FileName, Docs);
     if Remove and not Force then
     begin
-      Unsaved := False;
+      Unsaved := (P <> nil) and P.OptionsModified;
       for I := 0 to Docs.Count - 1 do
         if DocModified(TWinControl(Docs[I])) then
           Unsaved := True;
       if Unsaved then
-        case MessageBox(Handle, PChar(Format('Save changes to project %s?', [ChangeFileExt(ExtractFileName(FileName), '')])),
-          'Confirm', MB_YESNOCANCEL or MB_ICONQUESTION) of
+        case AskSaveProject(FileName) of
           IDYES:
-            for I := 0 to Docs.Count - 1 do
-              if DocModified(TWinControl(Docs[I])) and not SaveDoc(TWinControl(Docs[I])) then
+            begin
+              for I := 0 to Docs.Count - 1 do
+                if DocModified(TWinControl(Docs[I])) and not SaveDoc(TWinControl(Docs[I])) then
+                  Exit;
+              if (P <> nil) and P.OptionsModified and not SaveProjectOptions(P) then
                 Exit;
+            end;
           IDNO: ;
         else
           Exit;
         end;
     end
     else if not Force then
+    begin
       for I := 0 to Docs.Count - 1 do
         if not ConfirmSave(TWinControl(Docs[I])) then
           Exit;
+      if not ConfirmSaveOptions(P) then
+        Exit;
+    end;
     if not OtaFileNotification(ofnFileClosing, FileName) then
       Exit;
     if P <> nil then
     begin
+      { options still modified were let go: No, or Force }
+      P.DiscardOptions;
       SaveProjectBreakpoints(P);
       DropProjectBreakpoints(P);
     end;
@@ -15840,10 +15846,14 @@ begin
         .res: its model of the file reads it again afterwards, with nothing of its own lost }
       OtaFlushResources;
       Job.PrepareFiles;
-      { Version Info: the version resource of the .res (the build number first goes up) - after
-        the .res exists, also the one the first compile creates }
+      { the icon and the version information Project Options gave and the project has not saved yet,
+        as Delphi 7 writes them at a compile; then Version Info: the version resource of the .res (the
+        build number first goes up) - after the .res exists, also the one the first compile creates }
       if not SyntaxOnly and (Job.HostDir = '') then
+      begin
+        P.WriteResChanges;
         UpdateVersionInfo(P, True);
+      end;
       { the experts' IOTAIDENotifier.BeforeCompile, as in Delphi: they see the resources as they
         are compiled, and what they change there (the version information) is written before the
         compiler runs. One that cancels ends the compile; the package taken out is loaded again
@@ -18895,14 +18905,21 @@ begin
 end;
 
 { File | Save All (Delphi's Modules.SaveModifiedModules): every modified page, the active
-  project's options (the other projects' are written whenever they change), and the project group
-  when it has more than one project and changed - a group without a file asks for its name }
+  project's options and every other project's that are modified (of the group and beside it), and the
+  project group when it has more than one project and changed - a group without a file asks for its name }
 function TAppBuilder.SaveAllFiles: Boolean;
+var
+  I: Integer;
+  P: TSdProject;
 begin
   FlushOtaOptions;
   Result := SaveAllPages;
-  if FProject <> nil then
-    FProject.SaveOptions;
+  for I := 0 to FGroup.AllCount - 1 do
+  begin
+    P := FGroup.AllProject(I);
+    if (P <> nil) and ((P = FProject) or P.OptionsModified) and not SaveProjectOptions(P) then
+      Result := False;
+  end;
   if (FGroup.Count > 1) and FGroup.Modified and not SaveGroup(FGroup.FileName = '') then
     Result := False;
 end;
@@ -19300,6 +19317,8 @@ begin
   begin
     DesignEnv.ShowPaletteBar := False;
     ArrangePageBar(ActiveDoc);
+    { the Components view takes over the bar's work: shown, its tab chosen, the keyboard in it }
+    aViewComponents.Execute;
   end
   else if Sender = aPaletteProperties then
     ShowOptions(osEnvironment, EnvOptionsDesignerPage);
@@ -21309,14 +21328,42 @@ begin
   finally
     L.Free;
   end;
+  if not SaveProjectOptions(P) then
+    Result := False;
+end;
+
+function TAppBuilder.SaveProjectOptions(P: TSdProject): Boolean;
+begin
+  Result := True;
   try
     P.SaveOptions;
   except
-    on E: EInOutError do
+    { the .dof or the .cfg (EInOutError), or the icon of the .res }
+    on E: Exception do
     begin
-      MessageBox(Handle, PChar(E.Message), AppTitle, MB_OK or MB_ICONERROR);
+      OptionsNotSaved(Self, E);
       Result := False;
     end;
+  end;
+end;
+
+function TAppBuilder.AskSaveProject(const FileName: string): Integer;
+begin
+  Result := MessageBox(Handle, PChar(Format('Save changes to project %s?', [ChangeFileExt(ExtractFileName(FileName),
+    '')])), 'Confirm', MB_YESNOCANCEL or MB_ICONQUESTION);
+end;
+
+function TAppBuilder.ConfirmSaveOptions(P: TSdProject): Boolean;
+begin
+  Result := True;
+  if (P = nil) or not P.OptionsModified then
+    Exit;
+  case AskSaveProject(P.FileName) of
+    IDYES:
+      Result := SaveProjectOptions(P);
+    IDNO: ;
+  else
+    Result := False;
   end;
 end;
 
@@ -21523,19 +21570,21 @@ end;
 { Build All Configurations - of the Project menu (the active project) and of the Project Manager (the
   project of the node chosen): P built in each of its configurations - the active one last, so that the
   units are its own afterwards -, the active one active again at the end. It stops at the first build
-  that fails, whose messages stay in Messages }
+  that fails, whose messages stay in Messages. The switches change no option of the user's: a project
+  that was not modified is saved again at the end, with the folders' records the builds made }
 function TAppBuilder.BuildAllConfigsOf(P: TSdProject): Boolean;
 var
   L: TStringList;
   I: Integer;
   Active, Failed: string;
-  Batch: Boolean;
+  Batch, WasModified: Boolean;
 begin
   Result := False;
   if (P = nil) or CompileBusy then
     Exit;
   Failed := '';
   Active := ActiveBuildConfig(P);
+  WasModified := P.OptionsModified;
   L := TStringList.Create;
   try
     BuildConfigNames(P, L);
@@ -21557,6 +21606,8 @@ begin
       finally
         EndCompileBatch(Batch);
         ActivateBuildConfig(P, Active);
+        if not WasModified then
+          P.SaveOptions;
       end;
     except
       on E: EInOutError do
@@ -21593,8 +21644,8 @@ procedure TAppBuilder.ShowProjectOptionsOf(P: TSdProject; Page: Integer);
 var
   Src, Old, OldVersion: string;
 begin
-  { Version Info shows the version resource the program gets (an expert may have changed it), and
-    a change made there goes into the .res at once - a compile keeps the one the .res has }
+  { Version Info shows the version resource the program gets (an expert may have changed it) - not while
+    a change made there waits for the .res (TSdProject.VersionPending); a compile keeps the one the .res has }
   if P <> nil then
     try
       VersionInfoFromRes(P);
@@ -21616,8 +21667,9 @@ begin
   end
   else if P <> nil then
   begin
+    { the .res takes the version with the options, when the project is saved or compiled }
     if VersionOptionsText(P) <> OldVersion then
-      UpdateVersionInfo(P, False);
+      P.VersionChanged;
     { the Forms page edits the Application.CreateForm lines of the project source }
     if Src <> Old then
       SetProjectSourceOf(P, Src);

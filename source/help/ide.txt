@@ -170,7 +170,7 @@ Setup shows D7 Studio's license first. Its Components page lists what it install
 | Git | The Git expert, in the same way. See [[git_expert]]. |
 | Windows 11 components | The Windows 11 components on four palette pages, their units on the library path, and the W11Demo gallery in `Demos`. See [[w11_components]]. |
 
-The Shortcuts page offers a Start menu group (D7 Studio, its documents and Uninstall D7 Studio) and a desktop shortcut. The File associations page opens `.dpr`, `.dpk`, `.bpg`, `.pas`, `.dfm`, `.inc`, `.res`, `.rc` and `.tlb` files with D7 Studio; each is off by default.
+The Shortcuts page offers a Start menu group (D7 Studio, its documents and Uninstall D7 Studio) and a desktop shortcut. The File associations page opens `.dpr`, `.dpk`, `.bpg`, `.pas`, `.dfm`, `.inc`, `.res`, `.rc` and `.tlb` files with D7 Studio; each is off by default. The associations are made for the user who installs, and each file type keeps the icon Explorer showed for it, or gets D7 Studio's when it had none. A program chosen for a file type in Explorer's Open with stays in force. Uninstalling D7 Studio, or leaving a file type out when Setup runs again, puts back the program the file type opened with before.
 
 The experts and packages Setup installs are registered with Delphi 7, so both D7 Studio and Delphi 7's own IDE load them.
 

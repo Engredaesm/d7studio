@@ -11,6 +11,27 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.8.1.1]
+
+### Changed
+
+- **IDE**
+  - Project options: *Project ▸ Options*, *Run ▸ Parameters* and the build configurations modify the project, as in
+    Delphi 7 - written by *Save* / *Save All* (the `.res` too), asked about on close; a compile uses them unsaved.
+  - *Default Project Options* (*Project ▸ Options* without an open project) has the Application page: target extension,
+    platform, runtime themes, Target Windows, DPI awareness and execution level for new projects.
+- **Form designer**
+  - Palette bar: *Hide Palette Bar* also displays the Components view in its place.
+- **Setup**
+  - File associations: each file type keeps the icon Explorer showed for it; D7 Studio's icon only for a type without
+    one.
+
+### Fixed
+
+- **Setup**
+  - File associations: they take effect when another IDE registered the type for the user, and uninstalling puts back
+    the program each type opened with before.
+
 ## [1.8.1.0]
 
 ### Added
@@ -1493,7 +1514,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.1...HEAD
+[1.8.1.1]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.0...v1.8.1.1
 [1.8.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.8.0.0...v1.8.1.0
 [1.8.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.7.1.1...v1.8.0.0
 [1.7.1.1]: https://github.com/iznoguuud/d7studio/compare/v1.7.1.0...v1.7.1.1
