@@ -12841,6 +12841,17 @@ object AppBuilder: TAppBuilder
         'ain)'
       OnExecute = ActPaletteBar
     end
+    object aPaletteList: TAction
+      Caption = 'Categories as a &List'
+      Hint = 'The categories as a drop-down list beside the components'
+      OnExecute = ActPaletteBar
+    end
+    object aPaletteTabs: TAction
+      Tag = 1
+      Caption = 'Categories as &Tabs'
+      Hint = 'The categories as tabs above the components'
+      OnExecute = ActPaletteBar
+    end
     object aPaletteProperties: TAction
       Caption = 'Properties'
       Hint = 'The palette bar'#39's options'
@@ -14698,6 +14709,14 @@ object AppBuilder: TAppBuilder
       ImageIndex = 344
       OnExecute = ActView
     end
+    object aSaveCurrentDesktop: TAction
+      Category = 'View'
+      Caption = 'Save &Current Desktop'
+      Enabled = False
+      Hint = 'Save Current Desktop: the layout on screen into the desktop shown'
+      ImageIndex = 344
+      OnExecute = ActView
+    end
     object ViewDeleteDesktopCommand: TAction
       Category = 'View'
       Caption = 'Dele&te...'
@@ -16280,6 +16299,17 @@ object AppBuilder: TAppBuilder
       Caption = '&Category'
     end
     object pbSep2: TMenuItem
+      Caption = '-'
+    end
+    object pbList: TMenuItem
+      Action = aPaletteList
+      RadioItem = True
+    end
+    object pbTabs: TMenuItem
+      Action = aPaletteTabs
+      RadioItem = True
+    end
+    object pbSep4: TMenuItem
       Caption = '-'
     end
     object pbHide: TMenuItem

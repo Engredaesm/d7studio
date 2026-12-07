@@ -1145,6 +1145,7 @@ Setup installs them unless you leave them out on its Components page:
 
 - the packages in Delphi 7's `Projects\Bpl`, the design-time package among the installed packages of D7 Studio and Delphi 7;
 - their units in Delphi 7's `Components\W11`, which Setup adds to the library path;
+- for Win64 programs, their run-time package in `Projects\Bpl\Win64` and its units in `Components\W11\Win64`, which every Win64 build of D7 Studio finds;
 - their gallery, W11Demo, in Delphi 7's `Demos\W11Demo`: open `W11Demo.dpr` and run it to see every control.
 
 The components are on four pages of the Components view (and of Delphi 7's palette):
@@ -1153,12 +1154,12 @@ The components are on four pages of the Components view (and of Delphi 7's palet
 |---|---|
 | W11 Input | Buttons, check boxes, toggles, sliders, colors, text boxes, dates and times. |
 | W11 Collections | Lists, grids, trees, navigation, command and menu bars, the popup menu. |
-| W11 Status | Progress, info bars, badges, notifications, dialogs, teaching tips, flyouts, charts. |
+| W11 Status | Progress, info bars, badges, notifications in the form and Windows' own, dialogs, teaching tips, flyouts, charts. |
 | W11 Layout | The window, title bar and theme, task bar and tray, cards, expanders, settings cards, scroll viewers, split views, panels, images. |
 
 To start a Windows 11 form, drop a **TW11Window** (W11 Layout) on the form: at run time the form gets the backdrop and a title bar in the theme's mode. The W11Demo shows how its pages are built.
 
-Note: The components need Delphi 7 patched by D7 Studio's Setup ([[modern_rtl]]) and look complete on Windows 11; Windows 10 shows the controls and themes without the backdrop. Their sources and documentation, with how to write controls of your own, are in the `components\W11` folder of D7 Studio's public repository on GitHub.
+Note: The components need Delphi 7 patched by D7 Studio's Setup ([[modern_rtl]]) and look complete on Windows 11; earlier Windows, down to Windows XP, shows the controls and themes without the backdrop - before Windows 10 their icons drawn as shapes of the same design, and without Aero under Windows' own title bar. Their sources and documentation, with how to write controls of your own, are in the `components\W11` folder of D7 Studio's public repository on GitHub.
 
 @topic configure_tools
 @title Tool Options dialog box

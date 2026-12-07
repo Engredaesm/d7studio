@@ -254,7 +254,7 @@ type
 
 implementation
 
-uses SysUtils, StdCtrls, W11Edits, W11Lists, W11Pickers, W11Color;
+uses SysUtils, StdCtrls, W11Compat, W11Edits, W11Lists, W11Pickers, W11Color;
 
 const
   WM_W11ENDEDIT = WM_APP + $0711;
@@ -263,7 +263,7 @@ const
 { '.' as the decimal separator, whatever the user's locale: the numbers kept as text. }
 function DotFormat: TFormatSettings;
 begin
-  GetLocaleFormatSettings(LOCALE_USER_DEFAULT, Result);
+  LocaleFormatSettings(LOCALE_USER_DEFAULT, Result);
   Result.DecimalSeparator := '.';
   Result.ThousandSeparator := #0;
 end;

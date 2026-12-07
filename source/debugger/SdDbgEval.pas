@@ -103,6 +103,7 @@ type
 
   EDbgEval = class(Exception);
 
+
   { reads debuggee memory: TDbgEvalHost.ReadMem, or the debugger's own reader }
   TDbgReadMem = function(Addr: TEvAddr; var Buf; Size: Integer): Boolean of object;
 
@@ -462,10 +463,20 @@ function DbgMessageText(Msg, WParam, LParam: Cardinal): string;
   to the window (its thread is stopped) -, (no window) when it names none, 0 for none }
 function DbgWindowText(Wnd: Cardinal): string;
 
+{ the message of an exception an evaluation caught: an EDbgEval is what the program's data or the expression
+  says; another is a fault of the evaluator, reported as well (SdDiag.ReportCaughtError) }
+function EvalFault(E: Exception): string;
+
 implementation
 
 uses
-  Graphics, SdEncoding, SdDbgDisasm;
+  Graphics, SdEncoding, SdDbgDisasm, SdDiag;
+
+function EvalFault(E: Exception): string;
+begin
+  Result := E.Message;
+  if not (E is EDbgEval) then ReportCaughtError('debugger, an evaluation', E);
+end;
 
 const
   MAX_STR_DISPLAY = 1024;
@@ -5570,7 +5581,7 @@ begin
   except
     on E: Exception do
     begin
-      Result.Value := '<' + E.Message + '>';
+      Result.Value := '<' + EvalFault(E) + '>';
       Result.Expandable := False;
     end;
   end;
@@ -5704,7 +5715,7 @@ begin
                   AddValue(Props, Nm, ChildExpr(ParentExpr, '.' + Nm), CallValue(Getter, []));
               except
                 on E: Exception do
-                  AddText(Props, Nm, ChildExpr(ParentExpr, '.' + Nm), '<' + E.Message + '>', Info.TypeName(PT.ElemType));
+                  AddText(Props, Nm, ChildExpr(ParentExpr, '.' + Nm), '<' + EvalFault(E) + '>', Info.TypeName(PT.ElemType));
               end;
           end
           else
@@ -5712,7 +5723,7 @@ begin
               AddValue(Props, Nm, ChildExpr(ParentExpr, '.' + Nm), MemValue(Info, Base, Addr + PT.PropGet, PT.ElemType));
             except
               on E: Exception do
-                AddText(Props, Nm, ChildExpr(ParentExpr, '.' + Nm), '<' + E.Message + '>', Info.TypeName(PT.ElemType));
+                AddText(Props, Nm, ChildExpr(ParentExpr, '.' + Nm), '<' + EvalFault(E) + '>', Info.TypeName(PT.ElemType));
             end;
     end;
   end;
@@ -5856,7 +5867,7 @@ begin
     Result := True;
   except
     on E: EDbgEval do Error := E.Message;
-    on E: Exception do Error := 'Evaluation failed: ' + E.Message;
+    on E: Exception do Error := 'Evaluation failed: ' + EvalFault(E);
   end;
   FFmt := #0;
 end;
@@ -5879,7 +5890,7 @@ begin
     Result := True;
   except
     on E: EDbgEval do Error := E.Message;
-    on E: Exception do Error := 'Evaluation failed: ' + E.Message;
+    on E: Exception do Error := 'Evaluation failed: ' + EvalFault(E);
   end;
 end;
 
@@ -6073,7 +6084,7 @@ begin
       Result := True;
     except
       on Ex: EDbgEval do Error := Ex.Message;
-      on Ex: Exception do Error := 'Evaluation failed: ' + Ex.Message;
+      on Ex: Exception do Error := 'Evaluation failed: ' + EvalFault(Ex);
     end;
   finally
     Rows.Free;
@@ -6104,7 +6115,7 @@ begin
       Result := True;
     except
       on Ex: EDbgEval do Error := Ex.Message;
-      on Ex: Exception do Error := 'Evaluation failed: ' + Ex.Message;
+      on Ex: Exception do Error := 'Evaluation failed: ' + EvalFault(Ex);
     end;
   finally
     MRows.Free;
@@ -6142,7 +6153,7 @@ begin
       end;
     except
       on Ex: EDbgEval do Error := Ex.Message;
-      on Ex: Exception do Error := 'Evaluation failed: ' + Ex.Message;
+      on Ex: Exception do Error := 'Evaluation failed: ' + EvalFault(Ex);
     end;
     if Seen then
       try
@@ -6151,7 +6162,7 @@ begin
         PRows.Finish(Props);
       except
         on Ex: EDbgEval do Error := Ex.Message;
-        on Ex: Exception do Error := 'Evaluation failed: ' + Ex.Message;
+        on Ex: Exception do Error := 'Evaluation failed: ' + EvalFault(Ex);
       end;
   finally
     Rows.Free;
@@ -6192,7 +6203,7 @@ begin
           except
             on E: Exception do
             begin
-              R.Value := '<' + E.Message + '>';
+              R.Value := '<' + EvalFault(E) + '>';
               R.TypeName := FFrameInfo.TypeName(FFrameSyms[Idx].TypeIdx);
             end;
           end;
@@ -6210,7 +6221,7 @@ begin
         except
           on E: Exception do
           begin
-            R.Value := '<' + E.Message + '>';
+            R.Value := '<' + EvalFault(E) + '>';
             R.TypeName := FFrameInfo.TypeName(FLost[I].TypeIdx);
           end;
         end;
@@ -6219,7 +6230,11 @@ begin
       Rows.Finish(Vars);
       Result := True;
     except
-      on E: Exception do Result := False;
+      on E: Exception do
+      begin
+        EvalFault(E);
+        Result := False;
+      end;
     end;
   finally
     Rows.Free;
@@ -6241,7 +6256,7 @@ begin
     Result := True;
   except
     on E: EDbgEval do Error := E.Message;
-    on E: Exception do Error := 'Modify failed: ' + E.Message;
+    on E: Exception do Error := 'Modify failed: ' + EvalFault(E);
   end;
 end;
 

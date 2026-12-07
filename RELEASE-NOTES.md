@@ -11,6 +11,63 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.8.1.0]
+
+### Added
+
+- **IDE**
+  - Desktops: *Save Current Desktop*, a button on the title bar beside the desktops box and an item of its menu - the
+    layout on screen saved into the desktop shown, after a question.
+- **Form designer**
+  - Palette bar: the categories as tabs above the components instead of the list, in one row that scrolls;
+    *Tools ▸ Environment Options ▸ Designer ▸ Categories shown as* and the bar's menu choose.
+- **Components**
+  - Windows 11 components:
+    - for Win64 programs: the run-time package and its units built with RAD Studio's dcc64, the W11Demo gallery too;
+    - on Windows XP, Vista, 7 and 8: the icons drawn as shapes of the same design where Windows has no icon font, and
+      Windows' own title bar where it cannot extend the frame (no Aero), in place of a black band without caption buttons;
+    - `TW11Path.BezierTo`: cubic Bezier curves in the painter's paths;
+    - `TW11SystemNotification` (W11 Status): Windows' own notifications - texts, pictures, buttons, a text box or a
+      choice, a progress bar updated in place, sounds and scenarios; a balloon before Windows 10;
+    - `TW11TrayIcon.OnBalloonClosed`: the balloon closed or timed out;
+    - W11Demo: *System* and *With progress* on the Flyouts and notifications page show Windows' own notifications.
+- **Setup**
+  - Installs the Windows 11 components' Win64 package into `Projects\Bpl\Win64` and their units into
+    `Components\W11\Win64`, which D7 Studio's Win64 builds find.
+
+### Changed
+
+- **Form designer**
+  - Palette bar: on Windows' menu colour.
+
+### Fixed
+
+- **IDE**
+  - Opening a project whose resource file is missing no longer ends in an access violation; the file is written again,
+    as Delphi 7 does.
+  - D7 Studio's own sources: `D7Studio.dpr` opens in Delphi 7's IDE without the error that `AppEvents.OnMessage`'s
+    method has an incompatible parameter list.
+  - Structural Search: the *Pattern:* label is shown again; Edit Pattern's *Name:* and *Message:* labels sit beside
+    their boxes.
+  - Dialogs: Esc closes a dialog that has a Cancel or Close button also while a multi-line box or a code box has the
+    keyboard (Structural Search, Code Templates, Add To-Do Item ...).
+  - `error.log` also records, with their stack, the errors the IDE catches and shows or passes over: forms that cannot
+    be read or opened, design packages' and components' code (property editors, unloading a package), files and
+    projects that cannot be opened or saved, resources, refactorings, formatting, Import Delphi 7 Settings, and the
+    debugger's and code insight's own faults.
+- **Form designer**
+  - Custom modules whose class creates its objects in its constructor (php4Delphi's `TPHPExtension`) open without an
+    access violation while their form is read (`Error reading ...Functions`).
+  - Removing a design package that registers a custom module while its units initialise (php4Delphi) no longer
+    stops every form from opening with an access violation.
+- **Experts**
+  - AI Assistant: Esc closes the approval dialog while its edit box has the keyboard.
+  - AI Assistant and Git in Delphi 7's IDE: a tool button's icon no longer covers the box of the button under the
+    pointer with a grey square.
+- **Components**
+  - Windows 11 components: a list box or tree view on the backdrop keeps its border when it is shown after the form,
+    on a card or page shown later.
+
 ## [1.8.0.0]
 
 **Highlight: Win64 programs, end to end.** With *Project ▸ Options ▸ Application ▸ Target platform* set to Win64,
@@ -1436,7 +1493,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.8.0.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.0...HEAD
+[1.8.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.8.0.0...v1.8.1.0
 [1.8.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.7.1.1...v1.8.0.0
 [1.7.1.1]: https://github.com/iznoguuud/d7studio/compare/v1.7.1.0...v1.7.1.1
 [1.7.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.7.0.0...v1.7.1.0

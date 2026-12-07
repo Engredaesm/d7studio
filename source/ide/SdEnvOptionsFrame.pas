@@ -66,6 +66,8 @@ type
     cbShowNonVisualComponents: TCheckBox;
     cbNoParentBackground: TCheckBox;
     cbShowPaletteBar: TCheckBox;
+    lbPaletteCategories: TLabel;
+    cxPaletteCategories: TComboBox;
     GridOptions: TGroupBox;
     lbGridSizeX: TLabel;
     lbGridSizeY: TLabel;
@@ -484,9 +486,11 @@ begin
   cbShowExtendedControlHints.Checked := E.ShowExtendedHints;
   cbShowFormPositioner.Checked := DesignEnv.ShowPositioner;
   cbPositionerSnap.Checked := DesignEnv.PositionerSnap;
+  cbShowPaletteBar.Checked := DesignEnv.ShowPaletteBar;
+  cxPaletteCategories.ItemIndex := DesignEnv.PaletteCategories;
+  if cxPaletteCategories.ItemIndex < 0 then cxPaletteCategories.ItemIndex := 1;
   SubOptionsClick(nil);
   cbNoParentBackground.Checked := DesignEnv.NoParentBackground;
-  cbShowPaletteBar.Checked := DesignEnv.ShowPaletteBar;
   cbDFMsAsText.Checked := E.NewFormsAsText;
   cbAutoCreateForms.Checked := E.AutoCreateForms;
   { Object Inspector }
@@ -624,6 +628,7 @@ begin
   DesignEnv.PositionerSnap := cbPositionerSnap.Checked;
   DesignEnv.NoParentBackground := cbNoParentBackground.Checked;
   DesignEnv.ShowPaletteBar := cbShowPaletteBar.Checked;
+  DesignEnv.PaletteCategories := cxPaletteCategories.ItemIndex;
   E.NewFormsAsText := cbDFMsAsText.Checked;
   E.AutoCreateForms := cbAutoCreateForms.Checked;
   E.OIShowInstanceList := cbShowInstanceList.Checked;
@@ -865,6 +870,8 @@ begin
   cbSnapText.Enabled := cbSnapLines.Checked;
   cbShowExtendedControlHints.Enabled := cbShowDesignerHints.Checked;
   cbPositionerSnap.Enabled := cbShowFormPositioner.Checked;
+  lbPaletteCategories.Enabled := cbShowPaletteBar.Checked;
+  cxPaletteCategories.Enabled := cbShowPaletteBar.Checked;
 end;
 
 { ---------------------------------------------------------------- Palette }

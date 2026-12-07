@@ -43,6 +43,7 @@ const
   WM_SDBROWSERREBUILD = WM_APP + 92; // a unit of the active project was saved: the Browser made again (WMBrowserRebuild)
   WM_SDTESTNEXT = WM_APP + 97; // a test host's run ended: it is freed, the next run waiting starts (WMTestNext)
   WM_SDSHOWUPDATE = WM_APP + 93; // a check for updates found a newer release: its dialog, out of the idle handler (WMShowUpdate)
+  WM_SDRESRECREATED = WM_APP + 94; // a project's missing .res was written at its open: Delphi 7's message, once the open is over (WMResRecreated)
   AppTitle = 'D7 Studio';
   { the bottom views (TAppBuilder.ShowBottom) }
   BT_MESSAGES = 0;
@@ -315,6 +316,8 @@ type
     aPaletteAdd: TAction;
     aPaletteFavourite: TAction;
     aPaletteHide: TAction;
+    aPaletteList: TAction;
+    aPaletteTabs: TAction;
     aPaletteProperties: TAction;
     SearchFindCommand: TAction;
     SearchFileFindCommand: TAction;
@@ -478,6 +481,7 @@ type
     DebugFPUCommand: TAction;
     aDesktops: TAction;
     ViewSaveDesktopCommand: TAction;
+    aSaveCurrentDesktop: TAction;
     ViewDeleteDesktopCommand: TAction;
     ViewRuntimeDesktopCommand: TAction;
     aResetLayout: TAction;
@@ -872,6 +876,9 @@ type
     pbSep1: TMenuItem;
     pbCategory: TMenuItem;
     pbSep2: TMenuItem;
+    pbList: TMenuItem;
+    pbTabs: TMenuItem;
+    pbSep4: TMenuItem;
     pbHide: TMenuItem;
     pbSep3: TMenuItem;
     pbConfigure: TMenuItem;
@@ -1406,7 +1413,7 @@ type
     procedure AppActivate(Sender: TObject);
     procedure AppHint(Sender: TObject);
     procedure AppShowHint(var HintStr: string; var CanShow: Boolean; var HintInfo: THintInfo);
-    procedure AppMessage(var Msg: TMsg; var Handled: Boolean);
+    procedure AppMessage(var Msg: tagMSG; var Handled: Boolean);
     procedure AppException(Sender: TObject; E: Exception);
     procedure DesignPopupPopup(Sender: TObject);
   private
@@ -1491,6 +1498,7 @@ type
     FClosing: Boolean;
     FRestart: Boolean; // closing to start again (a new UI font): D7Studio.dpr starts the EXE
     FUpdater: TSdUpdater; // the check for updates, a newer release's dialog and setup (SdUpdater)
+    FResRecreated: TStringList; // the .res files written at the open of their projects, still to be told of (WMResRecreated)
     FClosingAll: Boolean; // every page closes (project closed): none is activated on the way
     FCheckingFiles: Boolean; // AppActivate asks about files changed on the disk (its boxes activate again)
     FErrorPage: TEditorPage;
@@ -1649,6 +1657,7 @@ type
     procedure BrowserFileSaved(const FileName: string);
     procedure WMBrowserRebuild(var Message: TMessage); message WM_SDBROWSERREBUILD;
     procedure WMShowUpdate(var Message: TMessage); message WM_SDSHOWUPDATE;
+    procedure WMResRecreated(var Message: TMessage); message WM_SDRESRECREATED;
     function GetUpdateSetup: string;
     function ActiveResPage: TSdResPage;
     procedure ImportTypeLibrary(ActiveX: Boolean);
@@ -2316,7 +2325,7 @@ uses
   SdPrintDlg, SdPasLex, SdDfmText, SdWatchEditDlg, TypInfo, FileCtrl, CommCtrl, PropertyCategories,
   SdFormatter, SdFormatterOptions, ToolsAPI, SdOtaModules, SdOtaServices,
   SdOtaDesktop, SdOtaCodeInsight, SdOtaEditWindow, SdDesignMenus, SdHints, Dialogs, SdUpdateDlg,
-  SdImportDlg, SdRichDoc, SdHelp, SdDbgRemote, SdRemoteDeploy, SdBuildConfigs, SdEditorThemes;
+  SdImportDlg, SdRichDoc, SdHelp, SdDbgRemote, SdRemoteDeploy, SdBuildConfigs, SdEditorThemes, SdDiag;
 
 {$R *.dfm}
 
@@ -3639,9 +3648,18 @@ begin
   Result := FMain.UndoBar;
 end;
 
-{ none while Environment Options | Designer | Show palette bar is off: the design view's second bar hidden }
+{ Environment Options | Designer | Categories shown as: the palette bar's categories as a drop-down list (0) or as
+  tabs (1, and a value it does not know) }
+function PaletteCategoryStyle: TPaletteCategories;
+begin
+  if DesignEnv.PaletteCategories = 0 then Result := pgList else Result := pgTabs;
+end;
+
+{ none while Environment Options | Designer | Show palette bar is off: the design view's second bar hidden; its
+  categories as Categories shows them }
 function TMainServices.PaletteBar: TWinControl;
 begin
+  FMain.FPaletteBar.Categories := PaletteCategoryStyle;
   if DesignEnv.ShowPaletteBar then Result := FMain.FPaletteBar else Result := nil;
 end;
 
@@ -4351,7 +4369,7 @@ begin
   { the design view's palette bar: a category's components to drag onto the form, on the page's second bar }
   FPaletteBar := TSdPaletteBar.Create(Self, FPalette);
   FPaletteBar.Visible := False;
-  FPaletteBar.Category := Settings.ReadString(CompSection, 'PaletteBarCategory', '');
+  FPaletteBar.Restore(Settings.ReadString(CompSection, 'PaletteBarCategory', ''));
   FPaletteBar.PopupMenu := PaletteBarPopup;
   { Delphi's palette as experts reach it (AppBuilder's TabControl and Palette): hidden, filled
     with the palette the Components view shows; a tool an expert chooses there is placed by the
@@ -5750,8 +5768,10 @@ type
 { an Alt that made the wheel zoom (SdZoom: Alt as the zoom key) opens no menu when it is released.
   F1 alone, in any form of the IDE's, modal dialogs too (their keys come here before the VCL's
   shortcuts and WM_HELP): the help of the dialog, Options page or view that has the keyboard
-  (ContextHelp); where it has none, the key goes on - in the code editor to Topic Search }
-procedure TAppBuilder.AppMessage(var Msg: TMsg; var Handled: Boolean);
+  (ContextHelp); where it has none, the key goes on - in the code editor to Topic Search.
+  Msg is a tagMSG, not its alias TMsg: TMessageEvent's type information names tagMSG, and Delphi 7's
+  form designer compares the names as text when it opens the form }
+procedure TAppBuilder.AppMessage(var Msg: tagMSG; var Handled: Boolean);
 begin
   UINextActionPass; // what the message runs updates the states it needs first (SdUI)
   if (Msg.Message = WM_SYSKEYUP) and (Msg.wParam = VK_MENU) and TakeZoomAlt then
@@ -6540,7 +6560,7 @@ begin
   OldSize := Settings.ReadInteger('UI', 'FontSize', 0);
   if OptionsDialog(Self, Section, Page) then
   begin
-    { Designer | Show palette bar: the page shown's second bar, at once }
+    { Designer | Show palette bar, Categories: the page shown's second bar, at once }
     ArrangePageBar(ActiveDoc);
     ApplyEditorOptions;
     FMetricsView.SettingsChanged(EnvOptions.Metrics);
@@ -6823,6 +6843,7 @@ begin
   FTests.Free;
   FData.Free;
   FUpdater.Free;
+  FResRecreated.Free;
   FDesktops.Free;
   FRes.Free;
   FPkgs.Free;
@@ -8004,6 +8025,7 @@ begin
       OptFlag('PositionerSnap', PositionerSnap),
       OptFlag('NoParentBackground', NoParentBackground),
       OptFlag('ShowPaletteBar', ShowPaletteBar),
+      OptInt('PaletteCategories', PaletteCategories),
       OptInt('GridX', GridX),
       OptInt('GridY', GridY),
       OptFlag('SnapLines', SnapLines),
@@ -10649,6 +10671,20 @@ begin
   FUpdater.ShowRelease;
 end;
 
+{ Delphi 7's message of a project's .res written again at its open - out of the open: a box shown during it ran the
+  message loop while the project was in the group but not yet the active one (an access violation in the idle work) }
+procedure TAppBuilder.WMResRecreated(var Message: TMessage);
+var
+  Res: string;
+begin
+  while (FResRecreated <> nil) and (FResRecreated.Count > 0) do
+  begin
+    Res := FResRecreated[0];
+    FResRecreated.Delete(0);
+    DelphiMessageDlg(Format('Cannot find resource file: %s.  Recreated.', [Res]), mtError, [mbOK]);
+  end;
+end;
+
 function TAppBuilder.GetUpdateSetup: string;
 begin
   Result := FUpdater.Setup;
@@ -12639,6 +12675,7 @@ begin
     except
       on E: Exception do
       begin
+        ReportCaughtError('file ' + ExtractFileName(Full) + ' opened', E);
         FreePage(Result);
         Result := nil;
         MessageBox(Handle, PChar('Cannot open ' + Full + #13#10 + E.Message), AppTitle, MB_OK or MB_ICONERROR);
@@ -13579,6 +13616,7 @@ begin
   except
     on E: Exception do
     begin
+      ReportCaughtError('project ' + ExtractFileName(FileName) + ' loaded', E);
       FreeAndNil(Result);
       Why := E.Message;
     end;
@@ -13599,10 +13637,15 @@ end;
   (its section of the settings) join the engine's }
 procedure TAppBuilder.ProjectJoined(const FileName: string; P: TSdProject);
 begin
-  { the project's .res ($R *.res) missing: Delphi 7's message (the next compile writes the file) }
+  { the project's .res ($R *.res) missing: written again, as Delphi 7 does (the application icon; a compile adds the
+    manifest the options ask for), and Delphi 7's message once the open is over }
   if LinksProjectRes(SourceOf(FileName)) and not FileExistsU(ChangeFileExt(FileName, '.res')) then
-    DelphiMessageDlg(Format('Cannot find resource file: %s.  Recreated.', [ChangeFileExt(FileName, '.res')]),
-      mtError, [mbOK]);
+  begin
+    NewProjectRes(FileName);
+    if FResRecreated = nil then FResRecreated := TStringList.Create;
+    FResRecreated.Add(ChangeFileExt(FileName, '.res'));
+    PostMessage(Handle, WM_SDRESRECREATED, 0, 0);
+  end;
   OtaFileNotification(ofnFileOpened, FileName);
   LoadProjectBreakpoints(P);
 end;
@@ -14355,6 +14398,7 @@ begin
       D.UpdateFile;
       OtaFileNotification(ofnProjectDesktopSave, D.FileName);
     except
+      ReportCaughtError('project desktop ' + ExtractFileName(D.FileName) + ' saved');
     end;
   finally
     L.Free;
@@ -17139,6 +17183,7 @@ begin
   except
     on E: Exception do
     begin
+      ReportCaughtError('Data Explorer: a drop on the form', E);
       MessageBox(Handle, PChar(E.Message), 'Data Explorer', MB_OK or MB_ICONWARNING);
       Exit;
     end;
@@ -17461,6 +17506,7 @@ begin
     except
       on E: Exception do
       begin
+        ReportCaughtError('Code Explorer: ' + NewName + ' renamed in the form', E);
         ExpApply(P, False, '', E.Message);
         Exit;
       end;
@@ -19236,14 +19282,20 @@ begin
     EditCreationOrder(D);
 end;
 
-{ the palette bar's menu: the commands of the button it opened on (FPaletteBar.MenuItem), the bar hidden - Environment
-  Options | Designer | Show palette bar off, kept with the designer's options -, its options }
+{ the palette bar's menu: the commands of the button it opened on (FPaletteBar.MenuItem), its categories as a list
+  or as tabs (the action's Tag) and the bar hidden - Environment Options | Designer | Categories shown as and Show
+  palette bar, kept with the designer's options -, its options }
 procedure TAppBuilder.ActPaletteBar(Sender: TObject);
 begin
   if Sender = aPaletteAdd then
     FPalette.Add(FPaletteBar.MenuItem)
   else if Sender = aPaletteFavourite then
     FPalette.ToggleFavourite(FPaletteBar.MenuItem)
+  else if (Sender = aPaletteList) or (Sender = aPaletteTabs) then
+  begin
+    DesignEnv.PaletteCategories := TComponent(Sender).Tag;
+    ArrangePageBar(ActiveDoc);
+  end
   else if Sender = aPaletteHide then
   begin
     DesignEnv.ShowPaletteBar := False;
@@ -19254,7 +19306,7 @@ begin
 end;
 
 { the menu opens: the button's commands named for its component and enabled with one (Add to Form while a form is
-  designed); Category the bar's categories, the one shown checked }
+  designed); Category the bar's categories, the one shown checked; how the categories show, the one in use checked }
 procedure TAppBuilder.PaletteBarPopupPopup(Sender: TObject);
 var
   It: TPaletteItem;
@@ -19263,6 +19315,8 @@ var
 begin
   It := FPaletteBar.MenuItem;
   FPalette.PrepareItemActions(It, aPaletteAdd, aPaletteFavourite);
+  aPaletteList.Checked := PaletteCategoryStyle = pgList;
+  aPaletteTabs.Checked := PaletteCategoryStyle = pgTabs;
   pbCategory.Clear;
   for I := 0 to FPaletteBar.CategoryActions.ActionCount - 1 do
   begin
@@ -20894,7 +20948,7 @@ begin
       ActivatePage(TWinControl(FDocs[(FDocs.IndexOf(ActiveDoc) + I) mod FDocs.Count]));
   end
   else if (Sender = aDesktops) or (Sender = aResetLayout) or (Sender = ViewSaveDesktopCommand) or
-    (Sender = ViewDeleteDesktopCommand) or (Sender = ViewRuntimeDesktopCommand) then
+    (Sender = aSaveCurrentDesktop) or (Sender = ViewDeleteDesktopCommand) or (Sender = ViewRuntimeDesktopCommand) then
     FDesktops.Act(Sender)
   else if Sender = aViewComponents then
     ViewDockPanel(FCompPanel)
@@ -22314,7 +22368,10 @@ begin
           FCodeInsight.InvalidateFile(F);
       except
         on Ex: Exception do
+        begin
+          ReportCaughtError('Format Project Sources: ' + ExtractFileName(F), Ex);
           Problems.Add(ExtractFileName(F) + ': ' + Ex.Message);
+        end;
       end;
     end;
     Msg := Format('%d of %d files formatted on the disk; open files were formatted in their editors.',

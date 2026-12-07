@@ -6,7 +6,7 @@ installed Delphi 7's RTL and VCL in place: native Unicode, per-monitor DPI aware
 current Windows API.
 
 <p>
-<a href="screenshots/00-default-layout-v3.png"><img src="screenshots/00-default-layout-v3.png" width="49%" alt="D7 Studio in its default layout designing a small form: its components in the Object TreeView, the selected button's properties in the Object Inspector, the palette bar above the form"></a>
+<a href="screenshots/00-default-layout-v5.png"><img src="screenshots/00-default-layout-v5.png" width="49%" alt="D7 Studio in its default layout designing a small form: its components in the Object TreeView, the selected button's properties in the Object Inspector, the palette bar above the form"></a>
 <a href="screenshots/02-code-editor-v3.png"><img src="screenshots/02-code-editor-v3.png" width="49%" alt="D7 Studio: code completion between folded routines, with the Code Explorer, the Object Inspector, the Project Manager and the Components view"></a>
 </p>
 
@@ -65,6 +65,8 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
     the Project Manager; pre-build and post-build commands with macros.
   - **Win64**: 64-bit programs built with RAD Studio's 64-bit compiler, then run, debugged, profiled and
     tested from the IDE as 32-bit ones are, with 64-bit checks in the editor; `d7build` builds them too.
+    Within the limits [source/README.md](source/README.md#win64-programs) lists: Delphi 7's packages
+    and components that come only as Delphi 7 DCUs do not carry over.
   - **Data Explorer**: your database connections and those of your forms - ADO, dbExpress, InterBase
     Express and the BDE - with their tables, fields and procedures; SQL files run on them, their rows in a Query
     Results view; a table, field or procedure dragged onto a form brings its components along.
@@ -108,10 +110,12 @@ from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own file
   load, and programs start on Windows XP unless they opt into the newer features.
 - **Windows 11 components**: VCL controls for programs with the look of a native Windows 11
   application - buttons, text fields, pickers, lists, trees, grids, a navigation pane, menus, command
-  bars, dialogs, cards, charts and more, drawn as WinUI 3 draws them, crisp at every scale - with the
-  window's Mica backdrop and title bar and light and dark themes that follow Windows. Setup installs
-  them into the patched Delphi 7 - the packages on four palette pages, the units on the library path,
-  the gallery in its `Demos` -; their sources are in `components\W11\`.
+  bars, dialogs, Windows' own notifications, cards, charts and more, drawn as WinUI 3 draws them, crisp at every scale - with the
+  window's Mica backdrop and title bar and light and dark themes that follow Windows; they run on
+  Windows XP and later, the backdrop on Windows 11. Setup installs them into the patched Delphi 7 - the
+  packages on four palette pages, the units on the library path, the gallery in its `Demos` -, and for
+  Win64 programs their run-time package and units built with RAD Studio's dcc64; their sources are in
+  `components\W11\`.
 
 Setup's Components page lists the two experts and the Windows 11 components, each on by default.
 
@@ -119,7 +123,7 @@ Setup's Components page lists the two experts and the Windows 11 components, eac
 
 | Document | For |
 |---|---|
-| [source/README.md](source/README.md) | Installing D7 Studio, what Setup changes, the modernized RTL/VCL in your programs, the IDE |
+| [source/README.md](source/README.md) | Installing D7 Studio, what Setup changes, the modernized RTL/VCL in your programs, Win64 programs, the IDE |
 | [source/FEATURES.md](source/FEATURES.md) | What D7 Studio's IDE has that Delphi 7's IDE does not, area by area |
 | [source/D7BUILD.md](source/D7BUILD.md) | d7build, the command-line build for build servers: its options, tests and reports, with pipeline examples |
 | [RELEASE-NOTES.md](RELEASE-NOTES.md) | The release notes: what changed in each version - the IDE, its experts, the modernized RTL/VCL and Setup |

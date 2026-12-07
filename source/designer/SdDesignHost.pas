@@ -133,6 +133,7 @@ type
     { a package that does not load or register: into error.log - E with its stack when the error is
       an exception -, and to OnLog as "Context: Text" }
     procedure LogError(const Context, Text: string; E: Exception);
+    procedure FreeGroupOf(E: TPackageEntry; const Base: string);
     procedure CallRegister(Module: HMODULE; const PackageName: string);
     procedure ReadPaletteSettings(Cfg: TStrings);
     procedure WritePaletteSettings(const Text: string);
@@ -538,6 +539,7 @@ begin
         nkDesignerClosed: N.DesignerClosed(D, False);
       end;
     except
+      ReportCaughtError('design notifier of a package');
     end;
 end;
 
@@ -654,12 +656,19 @@ begin
 end;
 
 procedure TDesignHost.LogError(const Context, Text: string; E: Exception);
-var
-  Where: string;
 begin
-  Where := 'design package ' + Context;
-  if E <> nil then LogException(E, Where, ErrorLogFile) else LogMessage(Where, Text, ErrorLogFile);
+  ReportCaughtError('design package ' + Context, E, Text);
   Log(Context + ': ' + Text);
+end;
+
+{ the editors the entry's package registered go (its editor group); a failure is logged }
+procedure TDesignHost.FreeGroupOf(E: TPackageEntry; const Base: string);
+begin
+  try
+    FreeEditorGroup(E.Group);
+  except
+    on Ex: Exception do LogError(Base, 'its editors were not released (' + Ex.Message + ')', Ex);
+  end;
 end;
 
 procedure InstallIdeHooks;
@@ -1447,50 +1456,58 @@ begin
     Log(Base + ': IDE expert - loaded with the main window');
     Exit;
   end;
-  HookDialogs;
   try
-    E.Module := SafeLoadLibrary(FileName);
-    if E.Module = 0 then
-      E.Error := SysErrorMessage(GetLastError)
-    else
-      try
-        { UTF-8 mode: the package and the ones it brought along draw their text through the
-          RTL's UTF-8 shims, as SysUtils.LoadPackage would set them (Utf8Mode) }
-        InstallUtf8ShimsForModules;
-        RedirectExeName;
+    HookDialogs;
+    try
+      E.Module := SafeLoadLibrary(FileName);
+      if E.Module = 0 then
+        E.Error := SysErrorMessage(GetLastError)
+      else
+      begin
+        { the package's editor group and module are current from before its units initialise
+          until its Register procedures have run: what a unit's initialization registers (a custom
+          module, a property editor, components) is the package's and goes when it is unloaded -
+          not the run-time package its class lives in or the group of the package loaded before }
+        FCurModule := E.Module;
+        E.Group := NewEditorGroup;
         try
-          InitializePackage(E.Module);
-        finally
-          { the IDE core, which this package may have brought along, has set its own }
-          InstallIdeHooks;
-        end;
-      except
-        on Ex: Exception do
-        begin
-          E.Error := Ex.Message;
-          if IsDuplicateUnitError(Ex) then
+          { UTF-8 mode: the package and the ones it brought along draw their text through the
+            RTL's UTF-8 shims, as SysUtils.LoadPackage would set them (Utf8Mode) }
+          InstallUtf8ShimsForModules;
+          RedirectExeName;
+          try
+            InitializePackage(E.Module);
+          finally
+            { the IDE core, which this package may have brought along, has set its own }
+            InstallIdeHooks;
+          end;
+        except
+          on Ex: Exception do
           begin
-            { refused before any of its units ran (a second copy of a run-time package that is
-              loaded already, from another folder): nothing points into it, and kept it would
-              stand in for that package when later ones are loaded }
-            FreeLibrary(E.Module);
-            E.Module := 0;
-          end
-          else
-            { the module stays mapped on purpose: units that did initialise may have left
-              pointers into it behind }
-            LogError(Base, 'its initialization failed (' + Ex.Message + ')', Ex);
+            E.Error := Ex.Message;
+            if IsDuplicateUnitError(Ex) then
+            begin
+              { refused before any of its units ran (a second copy of a run-time package that is
+                loaded already, from another folder): nothing points into it, and kept it would
+                stand in for that package when later ones are loaded }
+              FreeLibrary(E.Module);
+              E.Module := 0;
+              FreeGroupOf(E, Base);
+              E.Group := 0;
+            end
+            else
+              { the module stays mapped on purpose: units that did initialise may have left
+                pointers into it behind }
+              LogError(Base, 'its initialization failed (' + Ex.Message + ')', Ex);
+          end;
         end;
       end;
-  finally
-    UnhookDialogs;
-  end;
-  if E.Module = 0 then
-    LogError(Base, 'cannot be loaded (' + E.Error + '): ' + FileName, nil);
-  if (E.Module = 0) or (E.Error <> '') then Exit;
-  FCurModule := E.Module;
-  E.Group := NewEditorGroup;
-  try
+    finally
+      UnhookDialogs;
+    end;
+    if E.Module = 0 then
+      LogError(Base, 'cannot be loaded (' + E.Error + '): ' + FileName, nil);
+    if (E.Module = 0) or (E.Error <> '') then Exit;
     CallRegister(E.Module, Base);
   finally
     FCurModule := 0;
@@ -1503,6 +1520,7 @@ begin
     try
       DesignEnvironment.PackagesInstalled.Send(Self);
     except
+      ReportCaughtError('design package ' + Base + ' installed, a listener');
     end;
   PaletteChanged;
   if Assigned(OtaPackageChanged) then OtaPackageChanged(FileName, True);
@@ -1742,6 +1760,7 @@ begin
     try
       DesignEnvironment.PackagesUninstalling.Send(Self);
     except
+      ReportCaughtError('design package ' + Base + ' uninstalling, a listener');
     end;
   { design windows whose class lives in the package - found first: freeing one may free others
     (an editor its own windows), so each is freed only while the screen still has it }
@@ -1758,6 +1777,7 @@ begin
             Break;
           end;
       except
+        ReportCaughtError('design package ' + Base + ', its design window freed');
       end;
   finally
     Wins.Free;
@@ -1786,10 +1806,7 @@ begin
   ArrangePalette;
   PaletteChanged(True);
   { property, component and selection editors of the package, its custom modules }
-  try
-    FreeEditorGroup(E.Group);
-  except
-  end;
+  FreeGroupOf(E, Base);
   for I := FCustomModules.Count - 1 downto 0 do
     if (TCustomModuleEntry(FCustomModules[I]).Module = M) or (TCustomModuleEntry(FCustomModules[I]).Group = E.Group) then
     begin
@@ -1801,13 +1818,13 @@ begin
     try
       OtaPackageUnloading(M);
     except
-      on Ex: Exception do Log(Format('%s: %s while its wizards were released', [Base, Ex.Message]));
+      on Ex: Exception do LogError(Base, 'its wizards were not released (' + Ex.Message + ')', Ex);
     end;
   { finalization sections, class registrations (module unload procedures), the module }
   try
     UnloadPackage(M);
   except
-    on Ex: Exception do Log(Format('%s: %s while unloading', [Base, Ex.Message]));
+    on Ex: Exception do LogError(Base, 'its finalization failed while it was unloaded (' + Ex.Message + ')', Ex);
   end;
   E.Module := 0;
   E.Loaded := False;
@@ -1834,9 +1851,10 @@ begin
       E := TPackageEntry(FPackages[I]);
       if not E.Loaded or (Modules.IndexOf(Pointer(E.Module)) < 0) then Continue;
       try
+        { a refusal (a package another one still loaded is built on) is no error at exit }
         if not UnloadEntry(E, Err) then Log(Err);
       except
-        on Ex: Exception do Log(Format('%s: %s while unloading at exit', [ExtractFileName(E.FileName), Ex.Message]));
+        on Ex: Exception do LogError(ExtractFileName(E.FileName), 'not unloaded at exit (' + Ex.Message + ')', Ex);
       end;
     end;
   finally

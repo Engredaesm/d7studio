@@ -106,6 +106,8 @@ type
     PositionerSnap: Boolean;          // the positioner snaps a dragged form to edges and centre lines
     NoParentBackground: Boolean;      // a component added to a form gets ParentBackground False
     ShowPaletteBar: Boolean;          // Show palette bar: the design view's bar of a category's components
+    PaletteCategories: Integer;       // Categories shown as: its categories as a drop-down list (0) or as tabs (1, the
+                                      // default)
     Options: TCustomIniFile;
     OnSelectionChanged: TDesignerNotify;
     OnModified: TDesignerNotify;
@@ -740,7 +742,7 @@ function SelectionExtent(D: TFormDesigner): TRect;
 implementation
 
 uses
-  StdCtrls, ComCtrls, Themes, UxTheme, Math, DesignWindows, SdOsFrame, SdCrashLog, SdSettings, SdDelphiDir, SdEncoding, SdFileNames,
+  StdCtrls, ComCtrls, Themes, UxTheme, Math, DesignWindows, SdOsFrame, SdDiag, SdSettings, SdDelphiDir, SdEncoding, SdFileNames,
   SdResImage, SdDfmText, SdDfmConvert;
 
 const
@@ -946,13 +948,13 @@ begin
   C.DesignInfo := MakeLong(Word(X), Word(Y));
 end;
 
-{ a problem nobody is shown at once, into error.log (SdCrashLog) with the stack where it was found }
-procedure LogDesignError(const Context, Text: string);
+{ Obj freed; what its destructor raises - a component's code - is reported, not passed on }
+procedure FreeCaught(Obj: TObject; const Context: string);
 begin
   try
-    raise EReadError.Create(Text);
+    Obj.Free;
   except
-    on E: Exception do LogException(E, Context, ErrorLogFile);
+    ReportCaughtError(Context);
   end;
 end;
 
@@ -1247,6 +1249,7 @@ begin
   PositionerSnap := True;
   NoParentBackground := True;
   ShowPaletteBar := True;
+  PaletteCategories := 1;
 end;
 
 { ---------------------------------------------------------------- TSdDesignForm }
@@ -3283,10 +3286,8 @@ begin
   ForgetDesigner(Self);
   ClearHelpers;
   FSelection.Clear;
-  try
-    FreeAndNil(FModule);
-  except
-  end;
+  FreeCaught(FModule, 'form designer, the module freed');
+  FModule := nil;
   if FForm <> nil then
   begin
     FForm.Designer := nil;
@@ -3297,10 +3298,7 @@ begin
   end;
   if FRoot <> nil then
   begin
-    try
-      FRoot.Free;
-    except
-    end;
+    FreeCaught(FRoot, 'form designer, the form freed');
     FRoot := nil;
     FForm := nil;
   end;
@@ -3674,26 +3672,15 @@ begin
       OldForm.ParentWindow := 0;
     except
     end;
-    try
-      OldForm.Free;
-    except
-    end;
+    FreeCaught(OldForm, 'form designer, the form read again: the old one freed');
     OldAnc.Free;
-    try
-      OldModule.Free;
-    except
-    end;
+    FreeCaught(OldModule, 'form designer, the form read again: the old module freed');
     SelectNames(Selected);
     StructureChanged;
     FModified := True;
     { a form text that lost something on the way back - a step, a component its frame or ancestor
-      no longer has (never silently) }
-    if Errs.Count > 0 then
-    begin
-      LogDesignError('designer, form read again', Format('%s: %d read error(s): %s', [FRoot.Name, Errs.Count,
-        StringReplace(Trim(Errs.Text), #13#10, '; ', [rfReplaceAll])]));
-      if Errors <> nil then Errors.AddStrings(Errs);
-    end;
+      no longer has (never silently; ReaderError logged each) }
+    if (Errs.Count > 0) and (Errors <> nil) then Errors.AddStrings(Errs);
   finally
     Errs.Free;
     SendMessage(Stage, WM_SETREDRAW, 1, 0);
@@ -3821,8 +3808,10 @@ end;
 
 procedure TFormDesigner.ReaderError(Reader: TReader; const Message: string; var Handled: Boolean);
 begin
-  { unknown properties are skipped (Delphi's "Ignore"); the caller reports them }
+  { unknown properties are skipped (Delphi's "Ignore"); the caller reports them, error.log keeps each
+    with the stack of its exception (an access violation of a component's code: the property it read) }
   if FLoadErrors <> nil then FLoadErrors.Add(Message);
+  ReportCaughtError('form designer, form read');
   Handled := True;
 end;
 
@@ -6837,10 +6826,27 @@ begin
 end;
 
 { an instance of the module class for the root AName: designing, nothing of it runs - and not
-  among the Screen's data modules, where TDataModule.CreateNew puts it }
+  among the Screen's data modules, where TDataModule.CreateNew puts it.
+  As Delphi's designer, the instance is marked csDesigning before its class's virtual Create runs:
+  a module class makes its owned objects (collections, lists) there, and its Create - as
+  TDataModule.Create - skips InitInheritedComponent and OnCreate while designing. A Create that
+  fails all the same falls back to CreateNew, which makes the module alone. }
+function NewDesigningModule(ModuleClass: TClass): TComponent;
+begin
+  Result := TComponent(ModuleClass.NewInstance);
+  try
+    TComponentCracker(Result).SetDesigning(True);
+    Result.Create(nil);            // on the instance: the class's constructor, no new allocation
+    Result.AfterConstruction;
+  except
+    Result.Free;
+    Result := TModuleClass(ModuleClass).CreateNew(nil, -1);
+  end;
+end;
+
 function TFormDesigner.NewModule(const AName: string): TComponent;
 begin
-  Result := TModuleClass(FModuleClass).CreateNew(nil, -1);
+  Result := NewDesigningModule(FModuleClass);
   try
     if Assigned(RemoveDataModule) then RemoveDataModule(TDataModule(Result));
     TComponentCracker(Result).SetDesigning(True);

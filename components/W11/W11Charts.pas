@@ -295,7 +295,7 @@ function W11ParseValues(const S: string): TW11DoubleArray;
 
 implementation
 
-uses SysUtils, Math;
+uses SysUtils, Math, W11Compat;
 
 const
   { series colours after the accent: green, magenta, orange, teal, purple (WinUI's chart hues) }
@@ -309,11 +309,11 @@ var
   Fmt: TFormatSettings;
 begin
   Result := nil;
-  GetLocaleFormatSettings(0, Fmt);
+  LocaleFormatSettings(0, Fmt);
   Fmt.DecimalSeparator := '.';
   Start := 1;
   for I := 1 to Length(S) + 1 do
-    if (I > Length(S)) or (S[I] in [',', ';', ' ', #9, #13, #10]) then
+    if (I > Length(S)) or CharInSet(S[I], [',', ';', ' ', #9, #13, #10]) then
     begin
       Part := Trim(Copy(S, Start, I - Start));
       Start := I + 1;
@@ -487,7 +487,7 @@ var
   S: string;
   Fmt: TFormatSettings;
 begin
-  GetLocaleFormatSettings(0, Fmt);
+  LocaleFormatSettings(0, Fmt);
   Fmt.DecimalSeparator := '.';
   S := '';
   for I := 0 to High(AValues) do
@@ -758,7 +758,7 @@ begin
   end;
   if (FKind <> ckDonut) or (Inner < Scale(24)) then Exit;
   { the donut's centre: the total, or the slice under the mouse }
-  GetLocaleFormatSettings(0, Fmt);
+  LocaleFormatSettings(0, Fmt);
   F := TextFont(txSubtitle);
   if (Hot >= 0) and (Hot < N) then
   begin
@@ -974,7 +974,7 @@ var
 begin
   if PointAt(Msg.HintInfo.CursorPos.X, Msg.HintInfo.CursorPos.Y, S, J) then
   begin
-    GetLocaleFormatSettings(0, Fmt);
+    LocaleFormatSettings(0, Fmt);
     if J < FCategories.Count then Cat := FCategories[J] + ': ' else Cat := '';
     Msg.HintInfo.HintStr := Series[S].Caption;
     if Msg.HintInfo.HintStr <> '' then Msg.HintInfo.HintStr := Msg.HintInfo.HintStr + ' - ';

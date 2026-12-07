@@ -305,7 +305,7 @@ implementation
 
 uses
   {$WARN UNIT_PLATFORM OFF} FileCtrl, {$WARN UNIT_PLATFORM ON}
-  Graphics, SdUI, SdFormSrc, SdSettings, SdFileNames, SdDesignHost, SdDelphiDir, SdDialogs, SdEnvOptions,
+  Graphics, SdUI, SdFormSrc, SdSettings, SdDiag, SdFileNames, SdDesignHost, SdDelphiDir, SdDialogs, SdEnvOptions,
   SdFormDesigner, SdBuildConfigs;
 
 {$R *.dfm}
@@ -1212,7 +1212,11 @@ begin
     try
       SetProjectIcon(ChangeFileExt(P.FileName, '.res'), FIcon);
     except
-      on E: Exception do MessageBox(GetParentForm(Self).Handle, PChar('The icon cannot be used: ' + E.Message), PChar(FTitle), MB_OK or MB_ICONERROR);
+      on E: Exception do
+      begin
+        ReportCaughtError('project icon set', E);
+        MessageBox(GetParentForm(Self).Handle, PChar('The icon cannot be used: ' + E.Message), PChar(FTitle), MB_OK or MB_ICONERROR);
+      end;
     end;
   { the project source: the forms it creates, the title and help file of the application }
   Src := DprSource;

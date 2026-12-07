@@ -758,7 +758,7 @@ type
 implementation
 
 uses
-  WindowsEx, SdFileNames, SdEncoding;
+  WindowsEx, SdFileNames, SdEncoding, SdDiag;
 
 { an x86 thread's CONTEXT record inside Ctx (its FPU's registers) }
 function X86Context(var Ctx: TDbgContext): PContext;
@@ -2090,7 +2090,11 @@ begin
     try
       Snap := ReadHeapSnapshot(Buf, HeapClassName, LocationOf);
     except
-      on X: Exception do Error := X.Message;
+      on X: Exception do
+      begin
+        ReportCaughtError('debugger, a heap snapshot read', X);
+        Error := X.Message;
+      end;
     end;
   finally
     Unlock;
@@ -5780,7 +5784,7 @@ begin
   except
     on E: Exception do
     begin
-      Error := E.Message;
+      Error := EvalFault(E);
       Result := False;
     end;
   end;
@@ -5855,7 +5859,7 @@ begin
   except
     on E: Exception do
     begin
-      Error := E.Message;
+      Error := EvalFault(E);
       Result := False;
     end;
   end;
@@ -5884,7 +5888,7 @@ begin
   except
     on E: Exception do
     begin
-      Error := E.Message;
+      Error := EvalFault(E);
       Result := False;
     end;
   end;
@@ -5912,7 +5916,7 @@ begin
   except
     on E: Exception do
     begin
-      Error := E.Message;
+      Error := EvalFault(E);
       Result := False;
     end;
   end;

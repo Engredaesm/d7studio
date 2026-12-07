@@ -149,8 +149,10 @@ procedure UIRepaintOnWidth(Control: TWinControl);
 { a flat line under a control and Padding pixels of space below the line (the tool bar), Margin
   pixels of space around its client area (above the line too) - in its
   non-client area, so its layout and automatic size stay as they are. (A tool bar's BorderWidth
-  is no margin: the VCL counts it twice, TWinControl's and TToolWindow's - the buttons were cut.) }
-procedure UIBottomBorder(Control: TWinControl; Padding: Integer; Margin: Integer = 0);
+  is no margin: the VCL counts it twice, TWinControl's and TToolWindow's - the buttons were cut.)
+  SideMargin, TopMargin: the space left and right of the client area, above it, instead (-1: Margin) }
+procedure UIBottomBorder(Control: TWinControl; Padding: Integer; Margin: Integer = 0; SideMargin: Integer = -1;
+  TopMargin: Integer = -1);
 { ... the line above it, Padding pixels of space above the line (a status line under a page) }
 procedure UITopBorder(Control: TWinControl; Padding: Integer; Margin: Integer = 0);
 { a control's non-client area calculated again (WM_NCCALCSIZE) and painted, at once if it has a window - after a
@@ -235,6 +237,9 @@ function UIPaneCaptionHeight: Integer;      // a docked view's title bar and the
 { the height of Font's text (tmHeight), measured on the screen: no window is needed for it (a
   list's rows before the list has one) }
 function UIFontHeight(Font: TFont): Integer;
+{ the face of Windows' icon font (Windows 11: Segoe Fluent Icons, 10: Segoe MDL2 Assets), '' without
+  one; looked up once }
+function UIIconFontFace: string;
 
 type
   TUINonClientFont = (ncCaption, ncSmallCaption, ncMenu, ncStatus, ncMessage);
@@ -450,6 +455,12 @@ function UISeparatorColor(Back: TColor): TColor;
 { a strip's scroll arrow: a solid triangle in Color pointing Dir, centred on (CX, CY), D (at least 2) half its
   base - the Components view's letter bar, the designer's palette bar }
 procedure UIDrawArrow(C: TCanvas; CX, CY, D: Integer; Dir: TUIArrowDir; Color: TColor);
+const
+  UIScrollArrowWidth = 16;           // a strip's scroll arrow: the palette bar's buttons', a tab strip's (tfScroll)
+{ a strip's scroll arrow in R: its flat button in State while it scrolls and the arrow in the text colour, the arrow grey
+  (no button) while nothing lies beyond it; Back: pointing left, else right }
+procedure UIDrawScrollArrow(C: TCanvas; const R: TRect; Back, Scrolls: Boolean; State: TUIButtonState;
+  Ground: TColor);
 
 { --- drawing primitives --------------------------------------------------------------------- }
 
@@ -564,10 +575,12 @@ function UIIsDark(Color: TColor): Boolean;
 { a tint of the selection colour on Back: the inspector's selected row, a list's selection while
   the list has not the focus }
 function UISelectionTint(Back: TColor): TColor;
+{ OpenEdges: a chosen tab's edges drawn without their line, besides the one towards its view (the accent goes with
+  its outer edge) }
 procedure UIDrawTab(DC: HDC; const R: TRect; const Text: WideString; State: TUIButtonState;
   Side: TUITabSide; CloseBox: Boolean = False; CloseState: TUIButtonState = bsNormal;
   Images: TCustomImageList = nil; ImageIndex: Integer = -1; TextColor: TColor = clNone;
-  BackColor: TColor = clNone);
+  BackColor: TColor = clNone; OpenEdges: TUIEdges = []);
 { a tab's edge that faces its view, for a strip at Side of it: the strip's side seen from the view, turned round }
 function UITowardsView(Side: TUITabSide): TUITabSide;
 { one edge of R's 1 px frame (UIFrame with the others open) }
@@ -1974,7 +1987,9 @@ type
   private
     FTop: Boolean;                 // the line above the client area, else under it
     FPadding: Integer;             // between the line and the window's edge
-    FMargin: Integer;              // around the client area (on the line's side too)
+    FMargin: Integer;              // between the client area and the line
+    FFarMargin: Integer;           // on the client area's other side (above it for a line under it)
+    FSideMargin: Integer;          // left and right of it
   protected
     procedure Hook(var Message: TMessage); override;
   end;
@@ -1990,16 +2005,16 @@ begin
     WM_NCCALCSIZE:     { the first rectangle, in both forms of the message: the client area }
       with PRect(Message.LParam)^ do
       begin
-        Inc(Left, FMargin);
-        Dec(Right, FMargin);
+        Inc(Left, FSideMargin);
+        Dec(Right, FSideMargin);
         if FTop then
         begin
           Inc(Top, FMargin + 1 + FPadding);
-          Dec(Bottom, FMargin);
+          Dec(Bottom, FFarMargin);
         end
         else
         begin
-          Inc(Top, FMargin);
+          Inc(Top, FFarMargin);
           Dec(Bottom, FMargin + 1 + FPadding);
         end;
       end;
@@ -2014,8 +2029,9 @@ begin
           if FTop then Line := FPadding else Line := R.Bottom - 1 - FPadding;
           SaveDC(DC);
           try
-            if FTop then ExcludeClipRect(DC, FMargin, Line + 1 + FMargin, R.Right - FMargin, R.Bottom - FMargin)
-            else ExcludeClipRect(DC, FMargin, FMargin, R.Right - FMargin, Line - FMargin);
+            if FTop then
+              ExcludeClipRect(DC, FSideMargin, Line + 1 + FMargin, R.Right - FSideMargin, R.Bottom - FFarMargin)
+            else ExcludeClipRect(DC, FSideMargin, FFarMargin, R.Right - FSideMargin, Line - FMargin);
             UIFill(DC, R, TControlAccess(FControl).Color);
             FillRect(DC, Rect(R.Left, Line, R.Right, Line + 1), GetSysColorBrush(COLOR_BTNSHADOW));
           finally
@@ -2035,7 +2051,7 @@ begin
       SWP_NOZORDER or SWP_NOACTIVATE);
 end;
 
-procedure EdgeLine(Control: TWinControl; Top: Boolean; Padding, Margin: Integer);
+procedure EdgeLine(Control: TWinControl; Top: Boolean; Padding, Margin, SideMargin, FarMargin: Integer);
 var
   E: TEdgeLine;
 begin
@@ -2044,17 +2060,22 @@ begin
   E.FTop := Top;
   E.FPadding := Padding;
   E.FMargin := Margin;
+  if SideMargin < 0 then SideMargin := Margin;
+  E.FSideMargin := SideMargin;
+  if FarMargin < 0 then FarMargin := Margin;
+  E.FFarMargin := FarMargin;
   UIFrameChanged(Control);
 end;
 
-procedure UIBottomBorder(Control: TWinControl; Padding: Integer; Margin: Integer);
+procedure UIBottomBorder(Control: TWinControl; Padding: Integer; Margin: Integer; SideMargin: Integer;
+  TopMargin: Integer);
 begin
-  EdgeLine(Control, False, Padding, Margin);
+  EdgeLine(Control, False, Padding, Margin, SideMargin, TopMargin);
 end;
 
 procedure UITopBorder(Control: TWinControl; Padding: Integer; Margin: Integer);
 begin
-  EdgeLine(Control, True, Padding, Margin);
+  EdgeLine(Control, True, Padding, Margin, -1, -1);
 end;
 
 procedure UIPageBar(Bar: TWinControl);
@@ -3235,6 +3256,33 @@ begin
   end;
 end;
 
+{ A modal dialog's Esc pressed in a control that keeps Esc for itself (DLGC_WANTALLKEYS: a multi-line memo, the code
+  editor) goes to the dialog as it does from any other control - its Cancel or Close button. CM_CHILDKEY reaches the
+  form before the control acts on the key; a dialog without such a button leaves the key to the control. }
+type
+  TEscapeCancel = class(TUIWindowHook)
+  protected
+    procedure Hook(var Message: TMessage); override;
+  end;
+
+procedure TEscapeCancel.Hook(var Message: TMessage);
+var
+  Child: TWinControl;
+begin
+  if (Message.Msg = CM_CHILDKEY) and (Message.WParam = VK_ESCAPE) and
+    (fsModal in TCustomForm(FControl).FormState) then
+  begin
+    Child := TWinControl(Message.LParam);
+    if (Child <> nil) and (Child.Perform(WM_GETDLGCODE, 0, 0) and DLGC_WANTALLKEYS <> 0) and
+      (FControl.Perform(CM_DIALOGKEY, VK_ESCAPE, 0) <> 0) then
+    begin
+      Message.Result := 1;
+      Exit;
+    end;
+  end;
+  FOldProc(Message);
+end;
+
 procedure UIPrepareForm(AForm: TCustomForm);
 begin
   NeedMetrics;
@@ -3249,6 +3297,7 @@ begin
   if not UILayoutPass then UIContrastLines(AForm);
   { not for a layout pass: an OnClick of another object than the form cannot be written }
   if not UILayoutPass then PrepareHelpButton(AForm);
+  if not UILayoutPass and (UIFindHook(AForm, TEscapeCancel) = nil) then TEscapeCancel.Create(AForm, True);
   PrepareRoot(AForm);
 end;
 
@@ -3896,6 +3945,23 @@ begin
     uaLeft: C.Polygon([Point(CX + D div 2, CY - D), Point(CX + D div 2, CY + D), Point(CX - D div 2 - 1, CY)]);
     uaRight: C.Polygon([Point(CX - D div 2, CY - D), Point(CX - D div 2, CY + D), Point(CX + D div 2 + 1, CY)]);
   end;
+end;
+
+procedure UIDrawScrollArrow(C: TCanvas; const R: TRect; Back, Scrolls: Boolean; State: TUIButtonState;
+  Ground: TColor);
+const
+  Dirs: array[Boolean] of TUIArrowDir = (uaRight, uaLeft);
+var
+  Ink: TColor;
+begin
+  if Scrolls then
+  begin
+    UIDrawFlatButton(C.Handle, R, State, Ground);
+    Ink := clBtnText;
+  end
+  else
+    Ink := clGrayText;
+  UIDrawArrow(C, (R.Left + R.Right) div 2, (R.Top + R.Bottom) div 2, (R.Right - R.Left) div 4, Dirs[Back], Ink);
 end;
 
 procedure UIFill(DC: HDC; const R: TRect; Color: TColor);
@@ -4790,7 +4856,7 @@ end;
   its view has the keyboard or not. }
 procedure UIDrawTab(DC: HDC; const R: TRect; const Text: WideString; State: TUIButtonState;
   Side: TUITabSide; CloseBox: Boolean; CloseState: TUIButtonState;
-  Images: TCustomImageList; ImageIndex: Integer; TextColor: TColor; BackColor: TColor);
+  Images: TCustomImageList; ImageIndex: Integer; TextColor: TColor; BackColor: TColor; OpenEdges: TUIEdges);
 const
   FLAGS = DT_CENTER or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX or DT_END_ELLIPSIS;
 var
@@ -4892,11 +4958,11 @@ begin
     PlgBlt(DC, P, MemDC, 0, 0, L, T, 0, 0, 0);
   end;
   { the views' flat line along its three outer edges; the edge towards its view stays open - there
-    the view's frame meets it -; its outer edge the accent }
+    the view's frame meets it -, and OpenEdges; its outer edge the accent, unless it is open }
   if State = bsChecked then
   begin
-    UIFrame(DC, R, clBtnShadow, [UITowardsView(Side)]);
-    UIDrawTabAccent(DC, R, Side);
+    UIFrame(DC, R, clBtnShadow, [UITowardsView(Side)] + OpenEdges);
+    if not (Side in OpenEdges) then UIDrawTabAccent(DC, R, Side);
   end;
   { a caption's close box: the cross alone in the title's colour, the red square under the pointer }
   if CloseBox and (CloseState <> bsDisabled) then UIDrawCloseBox(DC, UITabCloseRect(R), CloseState, Fore);
@@ -5485,41 +5551,55 @@ begin
 end;
 
 var
+  IconFace: string;            // UIIconFontFace's answer ...
+  IconFaceKnown: Boolean;      // ... once looked up
   CheckFont: HFONT;            // the icon font of the menus' check marks (0: not made yet)
-  CheckFontMissing: Boolean;   // ... neither of Windows' icon fonts is there
 
-{ Windows' icon font (Windows 11: Segoe Fluent Icons, 10: Segoe MDL2 Assets), 0 without one }
-function MenuCheckFont: HFONT;
+function UIIconFontFace: string;
 const
   Faces: array[0..1] of string = ('Segoe Fluent Icons', 'Segoe MDL2 Assets');
-  CLEARTYPE_QUALITY = 5;
 var
   I: Integer;
   DC: HDC;
+  F: HFONT;
   Old: HGDIOBJ;
   Face: array[0..LF_FACESIZE] of Char;
 begin
-  if (CheckFont = 0) and not CheckFontMissing then
+  if not IconFaceKnown then
   begin
+    IconFaceKnown := True;
     DC := GetDC(0);
     try
       for I := Low(Faces) to High(Faces) do
       begin
-        CheckFont := CreateFont(-16, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-          CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, PChar(Faces[I]));
+        F := CreateFont(-16, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+          CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH, PChar(Faces[I]));
         { Windows gives another font when the face is not there }
-        Old := SelectObject(DC, CheckFont);
+        Old := SelectObject(DC, F);
         GetTextFace(DC, SizeOf(Face), Face);
         SelectObject(DC, Old);
-        if SameText(Face, Faces[I]) then Break;
-        DeleteObject(CheckFont);
-        CheckFont := 0;
+        DeleteObject(F);
+        if SameText(Face, Faces[I]) then
+        begin
+          IconFace := Faces[I];
+          Break;
+        end;
       end;
     finally
       ReleaseDC(0, DC);
     end;
-    CheckFontMissing := CheckFont = 0;
   end;
+  Result := IconFace;
+end;
+
+{ Windows' icon font for the menus' check marks, 0 without one }
+function MenuCheckFont: HFONT;
+const
+  CLEARTYPE_QUALITY = 5;
+begin
+  if (CheckFont = 0) and (UIIconFontFace <> '') then
+    CheckFont := CreateFont(-16, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+      CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, PChar(UIIconFontFace));
   Result := CheckFont;
 end;
 

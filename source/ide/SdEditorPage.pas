@@ -906,7 +906,7 @@ implementation
 {$R *.dfm}
 
 uses
-  Proxies, Graphics, ShellAPI, SdUI, SdProject, SdSettings, SdPasParser, SdEditorThemes, SdEditorOptions,
+  Proxies, Graphics, ShellAPI, SdUI, SdProject, SdSettings, SdDiag, SdPasParser, SdEditorThemes, SdEditorOptions,
   SdCodeTemplates, SdFormatter, SdFormatterOptions, SdPageFileSystem, SdRichDoc, SdMarkdown, SdQuickFix, SdDelphiDir,
   SdParamNames, SdPasBlocks, SdLineValues, SdTypeHierarchy, SdHash, SdDfmText, SdStructSearch;
 
@@ -1775,6 +1775,7 @@ begin
   FSecondBar.Parent := FViewFrame;
   FSecondBar.Top := FPageBar.Top + FPageBar.Height;    // under the page bar
   FSecondBar.Align := alTop;
+  FSecondBar.Color := clMenu;                           // the palette bar's ground: the system's menu colour
   DesignPanel.Parent := FViewFrame;
   FCodeArea := TCodeArea.Create(Self);
   FCodeArea.Parent := FViewFrame;
@@ -2023,6 +2024,7 @@ begin
           stays as it was (Reload keeps it), Messages says why - not a box at every showing }
         on E: Exception do
         begin
+          ReportCaughtError('form designer, ' + ExtractFileName(FormFileName) + ' read again', E);
           FormMessage(E.Message);
           Exit;
         end;
@@ -3080,8 +3082,11 @@ begin
     Result := True;
   except
     on E: Exception do
+    begin
+      ReportCaughtError('file ' + ExtractFileName(FFileName) + ' saved', E);
       MessageBox(GetParentForm(Self).Handle, PChar('Cannot save ' + FFileName + #13#10 + E.Message),
         'Error', MB_OK or MB_ICONERROR);
+    end;
   end;
   HistoryEndMoment;
   if IDE <> nil then IDE.PageChanged(Self);
@@ -3257,6 +3262,7 @@ begin
       on E: Exception do
       begin
         FDesignFailed := True;
+        ReportCaughtError('form designer, ' + ExtractFileName(FormFileName) + ' opened', E);
         if IDE <> nil then
           IDE.ShowMessage('Form ' + ExtractFileName(FormFileName) + ' cannot be opened in the designer: ' +
             E.Message);

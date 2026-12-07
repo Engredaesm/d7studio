@@ -708,12 +708,15 @@ function Dcc32Utf8Exe: string;
 { the folder of its 64-bit run-time packages (rtl290.bpl ...) }
 function Win64PackageDir: string;
 { Environment Options | Library's library path of a platform, expanded: Delphi 7's for Win32, the Win64 one's
-  (RAD Studio's macros) for Win64, then ModernWin64Dir }
+  (RAD Studio's macros) for Win64, then ModernWin64Dir and W11Win64Dir }
 function LibraryPathFor(Platform: TSdPlatform): string;
 { the modernized RTL/VCL's own units for Win64 builds - those RAD Studio has none of (Utf8Mode, WindowsEx, FastMM4 ...),
   which compile with dcc64 too: copied from the installed Delphi 7's Source and Lib, where Setup's patch puts them, into
   D7 Studio's data (LocalDataDir's Win64), a file again when it changed there; '' when Delphi 7 has none of them }
 function ModernWin64Dir: string;
+{ the Windows 11 components' units for Win64 builds, which D7 Studio's Setup installs into Delphi 7's
+  Components\W11\Win64 beside their Win32 ones (on Delphi 7's library path); '' when they are not there }
+function W11Win64Dir: string;
 { the root folder of that RAD Studio, with its backslash; RadStudioVersion: its registration's version ('23.0');
   '' = none. A Community Edition or a trial is none: its compilers refuse the command line }
 function RadStudioRoot: string;
@@ -3003,6 +3006,9 @@ begin
     Modern := ModernWin64Dir;
     if (Result <> '') and (Modern <> '') then Result := Result + ';';
     Result := Result + Modern;
+    Modern := W11Win64Dir;
+    if (Result <> '') and (Modern <> '') then Result := Result + ';';
+    Result := Result + Modern;
   end
   else
     Result := ExpandPathMacros(EnvOptions.LibraryPath);
@@ -3051,6 +3057,15 @@ begin
   for I := Low(ModernWin64Files) to High(ModernWin64Files) do
     RefreshCopy(DelphiRoot + ModernWin64Files[I], Dir + ExtractFileName(ModernWin64Files[I]));
   Result := FolderArg(Dir);
+end;
+
+function W11Win64Dir: string;
+begin
+  Result := DelphiRoot + 'Components\W11\Win64';
+  if DirectoryExists(Result) then
+    Result := FolderArg(Result)
+  else
+    Result := '';
 end;
 
 function TSdProject.UnitScopes: string;

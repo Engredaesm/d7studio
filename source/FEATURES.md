@@ -51,7 +51,8 @@ modernized RTL/VCL in full is in [MODERNIZATION.md](MODERNIZATION.md).
 - **Desktops on the title bar.** A box left of the main window's minimize button shows the current desktop; a
   click lists the saved desktops to switch to, with _Desktops..._, _Save Desktop..._, _Delete..._, _Set Debug
   Desktop..._ and _Reset Layout_, which View ▸ Desktops has too. It looks and works like the window's own minimize and maximize buttons: as tall as they are,
-  the title bar showing through it, their hover and pressed shades.
+  the title bar showing through it, their hover and pressed shades. A button beside it, and _Save Current Desktop_
+  in its menu, save the layout on screen into the desktop shown.
 - **Default Layout and Debug Layout desktops, ready-made**, as in RAD Studio. _Default Layout_ is the default layout;
   _Debug Layout_ is the debug desktop unless you chose another, so a debug run brings the Call Stack, Watches and
   Local Variables to the left, the Event Log, Breakpoints and Thread Status below the editor and Diagnostic Tools to a
@@ -499,7 +500,9 @@ Delphi 7 has none of them.
   drops the list of the categories, as the Components view's header does -
   your favourites first, then the palette's pages - and the chosen category's components as buttons. Drag one onto the
   form, click it and then the form (Shift keeps it for several), or double-click it into the selected container; the
-  arrows at its end and the wheel scroll it. It shares the favourites and the usage of the Components view. Right-click
+  arrows at its end and the wheel scroll it. The categories can be tabs above the buttons instead, in one row that
+  scrolls (_Categories shown as_ on the same page). It shares the favourites and the usage
+  of the Components view. Right-click
   it to add the component or make it a favourite, switch the category, hide the bar or open its options
   (_Tools ▸ Environment Options ▸ Designer ▸ Show palette bar_, on). Delphi 7's palette is a band of tabs above the
   whole window, whatever the page shows.
