@@ -83,6 +83,10 @@ clipboard, sorting and formatting.
   code 1150 (`ERROR_OLD_WIN_VERSION`). The check is the EXE's (`MainInstance`), never a DLL's, and
   needs `SysUtils` or `Utf8Mode` in the program.
 - `System` encodes and decodes UTF-8 correctly for characters outside the BMP (emoji).
+- Under a Chinese, Japanese or Korean locale `SysUtils` keeps `LeadBytes` empty in UTF-8 mode:
+  UTF-8 has no lead bytes, and the locale's double-byte ranges made `ExtractFileName`,
+  `ExtractFilePath` and the other routines that walk a string by `ByteType` take the `\` after
+  a CJK folder name for part of its last character. `SysLocale.FarEast` stays the locale's.
 - `SysUtils` starts UTF-8 mode before it reads the locale; `Classes` reads text files with a BOM
   or in a legacy code page, and converts DFM strings from their legacy code page.
 - `Clipbrd`, `StdCtrls`, `Controls`: the clipboard through `CF_UNICODETEXT`, selections in bytes,

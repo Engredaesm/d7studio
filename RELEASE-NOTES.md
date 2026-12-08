@@ -11,6 +11,15 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.9.0.1]
+
+### Fixed
+
+- **RTL/VCL**
+  - Chinese, Japanese and Korean Windows: a path through a folder with a name in these languages is split right in
+    UTF-8 mode (`ExtractFileName`, `ExtractFilePath` ...); D7 Studio saves a new project into such a folder instead
+    of refusing it with "The project name must be a valid identifier".
+
 ## [1.9.0.0]
 
 ### Added
@@ -1567,7 +1576,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.0.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.0.1...HEAD
+[1.9.0.1]: https://github.com/iznoguuud/d7studio/compare/v1.9.0.0...v1.9.0.1
 [1.9.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.2...v1.9.0.0
 [1.8.1.2]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.1...v1.8.1.2
 [1.8.1.1]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.0...v1.8.1.1
