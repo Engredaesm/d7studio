@@ -1,0 +1,6 @@
+/* W11Demo's manifest when RAD Studio builds it (W11Demo.dpr links W11DemoManifest.res under UNICODE): Common Controls 6,
+   per-monitor DPI awareness V2, the supported versions of Windows, long paths. Delphi 7's build takes ModernManUtf8's,
+   which adds UTF-8 as the code page. W11DemoManifest.res, made from this script by brcc32, lies beside it: run
+   brcc32 W11DemoManifest.rc after a change to the manifest. */
+LANGUAGE 0, 0
+1 24 "W11DemoManifest.manifest"

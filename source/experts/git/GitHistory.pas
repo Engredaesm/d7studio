@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -401,7 +402,7 @@ end;
 procedure TGitHistoryView.CommitListCustomDrawItem(Sender: TCustomListView; Item: TListItem;
   State: TCustomDrawState; var DefaultDraw: Boolean);
 begin
-  if Item.Index >= FCommits.Count then Sender.Canvas.Font.Color := clGrayText;
+  if Item.Index >= FCommits.Count then Sender.Canvas.Font.Color := KitColor(clGrayText);
   DefaultDraw := True;
 end;
 
@@ -452,7 +453,7 @@ begin
     FInfoId := Task.Text;
     { the message first - the list has the author and the date -, then the commit's details }
     FMessage := Task.Info;
-    S := Task.Info + #10#10 + 'Commit ' + Task.Text + #10 + Task.Text2 + '  ' + #$C2#$B7 + '  ' +
+    S := Task.Info + #10#10 + 'Commit ' + Task.Text + #10 + Task.Text2 + '  ' + #$00C2#$00B7 + '  ' +
       GitTimeText(Task.Time);
     if Task.Bytes <> '' then S := S + #10 + Task.Bytes;
     InfoMemo.Text := Utf8ToIde(NormalizeNewLines(S, #13#10));

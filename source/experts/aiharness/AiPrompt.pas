@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -19,6 +20,8 @@ unit AiPrompt;
   harness itself, so that every provider and model gets them without a tool call. }
 
 interface
+
+{$I ..\kit\KitCompiler.inc}
 
 uses
   Classes, Contnrs;
@@ -187,7 +190,7 @@ begin
   try
     L.Add('<ide_context>');
     P := ActiveProject;
-    if P <> nil then L.Add('Active project: ' + P.FileName) else L.Add('No project is open.');
+    if P <> nil then L.Add('Active project: ' + KitProjectFile(P)) else L.Add('No project is open.');
     V := TopView;
     if (V <> nil) and Supports(V.Buffer, IOTASourceEditor, E) then
     begin

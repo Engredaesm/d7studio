@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -26,7 +27,7 @@ uses
 implementation
 
 uses
-  IniFiles, ExtCtrls, ToolsAPI, GitText;
+  IniFiles, ExtCtrls, TypInfo, Themes, ToolsAPI, GitText;
 
 {$I ..\kit\KitUI.inc}
 

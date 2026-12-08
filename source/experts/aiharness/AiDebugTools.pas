@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -26,6 +27,8 @@ unit AiDebugTools;
   approved first; reading the state, breakpoints and an evaluation without side effects are not. }
 
 interface
+
+{$I ..\kit\KitCompiler.inc}
 
 uses
   AiCore;
@@ -52,6 +55,8 @@ type
     FProblem: string;        // UTF-8
     FText: string;           // UTF-8: what the command did, before the state
     FWaits: Boolean;         // the command runs the program: wait for it
+    FSettle: Cardinal;       // ms after which a stop at the old place counts as the command's own
+    FMoves: Boolean;         // the command stops elsewhere (a step): a stop at the old place is not its own before FSettle
     FPhase: TDbgPhase;
     FSig: string;
     FStartPhase: TDbgPhase;
@@ -169,6 +174,10 @@ var
   P: IOTAProcess;
   T: IOTAThread;
   Eip: Cardinal;
+  {$IFDEF UNICODE}
+  Ctx: TOTAThreadContextEx;
+  I: Integer;
+  {$ENDIF}
 begin
   Sig := '';
   P := DebugProcess;
@@ -185,11 +194,43 @@ begin
   end;
   Result := dpStopped;
   try
+    {$IFDEF UNICODE}
+    { RAD Studio's context is the program's platform's (x86, x64): its bytes hashed (FNV-1a) - every stop changes
+      them, the same stop reads the same }
+    Ctx := T.OTAThreadContextEx;
+    Eip := 2166136261;
+    for I := 0 to SizeOf(Ctx) - 1 do Eip := (Eip xor PByte(PAnsiChar(@Ctx) + I)^) * 16777619;
+    {$ELSE}
     Eip := T.Context.Eip;
+    {$ENDIF}
   except
     Eip := 0;
   end;
   Sig := Format('%d|%s|%d|%x', [T.GetOSThreadID, T.CurrentFile, T.CurrentLine, Eip]);
+end;
+
+{ where the stopped thread T stands: its file and line (none: no source there). RAD Studio's 64-bit IDE gives
+  CurrentFile and CurrentLine of the stop before (none after the first): the call stack's innermost frame there }
+procedure StopPlace(T: IOTAThread; out F: string; out Line: Integer);
+{$IFDEF UNICODE}
+var
+  FrameFile: string;
+  FrameLine: Integer;
+{$ENDIF}
+begin
+  F := T.CurrentFile;
+  Line := T.CurrentLine;
+  {$IFDEF UNICODE}
+  if T.GetCallCount > 0 then
+  begin
+    T.GetCallPos(1, FrameFile, FrameLine);
+    if FrameFile <> '' then
+    begin
+      F := FrameFile;
+      Line := FrameLine;
+    end;
+  end;
+  {$ENDIF}
 end;
 
 { a file the debugger names, with its folder: as it is when it has one, else the active project's }
@@ -226,9 +267,9 @@ var
   Buf: array[0..255] of Char;
 begin
   Result := True;
-  if IsWindowVisible(Wnd) and (GetWindowText(Wnd, Buf, SizeOf(Buf)) > 0) and (StrPas(Buf) = NoticeCaption) then
+  if IsWindowVisible(Wnd) and (GetWindowText(Wnd, Buf, Length(Buf)) > 0) and (StrPas(Buf) = NoticeCaption) then
   begin
-    PDWORD(Found)^ := Wnd;
+    PHandle(Found)^ := Wnd;
     Result := False;
   end;
 end;
@@ -239,8 +280,8 @@ var
   Cls: array[0..63] of Char;
 begin
   Result := True;
-  GetClassName(Wnd, Cls, SizeOf(Cls));
-  if SameText(StrPas(Cls), 'Static') and (GetWindowText(Wnd, Buf, SizeOf(Buf)) > 0) then
+  GetClassName(Wnd, Cls, Length(Cls));
+  if SameText(StrPas(Cls), 'Static') and (GetWindowText(Wnd, Buf, Length(Buf)) > 0) then
     TStrings(Lines).Add(StrPas(Buf));
 end;
 
@@ -288,8 +329,8 @@ begin
       B.Add(Format('The program (process %d) is running.', [P.GetOSProcessId]))
     else
     begin
-      F := SourcePath(T.CurrentFile);
-      Line := T.CurrentLine;
+      StopPlace(T, F, Line);
+      F := SourcePath(F);
       if (F <> '') and (Line > 0) then
         B.Add(Format('The program (process %d) is stopped in thread %d at %s(%d): %s', [P.GetOSProcessId,
           T.GetOSThreadID, IdeToUtf8(F), Line, SourceLine(F, Line)]))
@@ -329,8 +370,9 @@ begin
       for I := 0 to P.ThreadCount - 1 do
       begin
         T := P.Threads[I];
-        if T.CurrentFile <> '' then
-          B.Add(Format('  %d at %s(%d)', [T.GetOSThreadID, IdeToUtf8(ExtractFileName(T.CurrentFile)), T.CurrentLine]))
+        StopPlace(T, FrameFile, FrameLine);
+        if FrameFile <> '' then
+          B.Add(Format('  %d at %s(%d)', [T.GetOSThreadID, IdeToUtf8(ExtractFileName(FrameFile)), FrameLine]))
         else
           B.Add(Format('  %d', [T.GetOSThreadID]));
       end;
@@ -369,6 +411,8 @@ var
   SeenProcess, SeenRun: Boolean;
 begin
   Start := GetTickCount;
+  { the old place counts before the time is up }
+  if FSettle + 200 > Cardinal(Seconds) * 1000 then FSettle := Cardinal(Seconds) * 1000 - 200;
   SeenProcess := FStartPhase <> dpNone;
   SeenRun := False;
   repeat
@@ -395,8 +439,9 @@ begin
       dpStopped:
         begin
           SeenProcess := True;
-          { a stop of its own: seen running since, somewhere else, or still stopped after a while }
-          if SeenRun or (FSig <> FStartSig) or (Elapsed >= 1500) then
+          { a stop of its own: seen running since (not at the old place when the command moves - RAD Studio's 64-bit IDE
+            gives the stop before for a while after a step), somewhere else, or still stopped after a while }
+          if (SeenRun and not FMoves) or (FSig <> FStartSig) or (Elapsed >= FSettle) then
           begin
             Result := doStopped;
             Exit;
@@ -426,6 +471,8 @@ begin
   FProblem := '';
   FText := '';
   FWaits := True;
+  FSettle := 1500;
+  FMoves := False;
   Seconds := 0;
   Context.RunInMainThread(Poll);
   FStartPhase := FPhase;
@@ -509,9 +556,9 @@ begin
   Result := ProjectArgOrFail(Input, Res, P);
   if not Result then Exit;
   Change.IsAction := True;
-  Change.FileName := P.FileName;
-  if Input.Bool('debug', False) then Change.Title := 'Run ' + DisplayPath(P.FileName) + ' under the debugger'
-  else Change.Title := 'Build and run ' + DisplayPath(P.FileName);
+  Change.FileName := KitProjectFile(P);
+  if Input.Bool('debug', False) then Change.Title := 'Run ' + DisplayPath(KitProjectFile(P)) + ' under the debugger'
+  else Change.Title := 'Build and run ' + DisplayPath(KitProjectFile(P));
   Change.After := ProjectOutputFile(P);
   if Input.Has('parameters') and not Input.Bool('debug', False) then
     Change.After := Change.After + ' ' + ArgIde(Input, 'parameters');
@@ -526,10 +573,10 @@ var
 begin
   if not BuildableProject(FInput, 'The program runs under the debugger already: use debug_control (continue, or ' +
     'reset to end it).', P, FProblem) then Exit;
-  FOther := IsOtherProject(P.FileName);
+  FOther := IsOtherProject(KitProjectFile(P));
   if not BuildInIde(P, False, Output, Note) then
   begin
-    FProblem := 'The build of ' + IdeToUtf8(ExtractFileName(P.FileName)) + ' failed: build_project gives its messages.';
+    FProblem := 'The build of ' + IdeToUtf8(ExtractFileName(KitProjectFile(P))) + ' failed: build_project gives its messages.';
     Exit;
   end;
   FExe := Output;
@@ -552,15 +599,15 @@ begin
   if FInput.Has('parameters') then FParams := ArgIde(FInput, 'parameters')
   else FParams := OptionText(ProjectOptionsOf(P), 'RunParams');
   FDir := ExtractFilePath(FExe);
-  FText := IdeToUtf8(Format('Built %s (%s: %s). ', [ExtractFileName(P.FileName), Output, Note]));
+  FText := IdeToUtf8(Format('Built %s (%s: %s). ', [ExtractFileName(KitProjectFile(P)), Output, Note]));
 end;
 
 { main thread: Run | Run }
 procedure TRunProgramTool.StartDebug;
 var
-  A: TContainedAction;
+  A: TBasicAction;
 begin
-  A := IdeAction('RunRunCommand');
+  A := KitIdeAction('RunRunCommand');
   if A = nil then
     FProblem := 'The IDE has no Run | Run command to start the debugger with.'
   else if not A.Execute then
@@ -763,6 +810,13 @@ begin
     Exit;
   end;
   Action := FInput.Str('action');
+  { a step always stops elsewhere: RAD Studio's 64-bit IDE goes on reporting the old stop for a while, so the old place
+    counts only after longer }
+  if (Action = 'step_over') or (Action = 'trace_into') then
+  begin
+    FSettle := 10000;
+    FMoves := True;
+  end;
   Stopped := IsStopped(DebugThread(P));
   if (Action = 'pause') and not Stopped then P.Pause
   else if Action = 'pause' then FWaits := False
@@ -942,7 +996,7 @@ begin
       for I := D.SourceBkptCount - 1 downto 0 do
         if BreakpointAt(D.SourceBkpts[I], F, Line) then
         begin
-          D.SourceBkpts[I].Destruct;
+          {$IFDEF UNICODE}D.RemoveBreakpoint(D.SourceBkpts[I]);{$ELSE}D.SourceBkpts[I].Destruct;{$ENDIF}
           Inc(N);
         end;
     if (N > 0) and HasBreakpoint(D, F, Line) then
@@ -1050,7 +1104,8 @@ begin
     if Spec <> '' then Expr := Trim(Copy(Expr, 1, K - 1));
   end;
   FillChar(Buf, SizeOf(Buf), 0);
-  R := T.Evaluate(Expr, Buf, SizeOf(Buf), CanModify, Input.Bool('allow_side_effects', False), PChar(Spec), Addr,
+  R := T.Evaluate(Expr, Buf, Length(Buf), CanModify, Input.Bool('allow_side_effects', False),
+    PAnsiChar({$IFDEF UNICODE}AnsiString(Spec){$ELSE}Spec{$ENDIF}), Addr,
     Size, Val);
   case R of
     erOK: Res.Ok(IdeToUtf8(Expr + ' = ' + StrPas(Buf)), TruncateUtf8(IdeToUtf8(StrPas(Buf)), 60));

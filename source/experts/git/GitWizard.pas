@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -19,8 +20,9 @@ unit GitWizard;
   of GitIcons.bmp, added to the IDE's image list (KitIdeImage); Git and Git History also have buttons at
   the end of the standard tool bar, after a separator (the kit's TKitToolButtons). Its IDE notifier also tells the host
   (GitHost) of projects opened, closed or made active. With the environment variable
-  GITEXPERT_SELFTEST_LOG set it also adds Tools | Git Self-Test (GitSelfTest). Removing the package
-  takes all of it away (the destructor). }
+  GITEXPERT_SELFTEST_LOG set it also adds Tools | Git Self-Test (GitSelfTest), and with GITEXPERT_SELFTEST_START set too
+  it starts the self-test by itself once the IDE's main window has been shown for a while - in Delphi 7's and RAD
+  Studio's IDEs, whose menus a script cannot reach. Removing the package takes all of it away (the destructor). }
 
 interface
 
@@ -56,6 +58,7 @@ type
     FEditorMenu: TKitLocalMenu; // the Git submenu of the code editor's local menus
     FToolButtons: TKitToolButtons;  // Git's and Git History's buttons at the end of the standard tool bar
     FNotifier: Integer;
+    FStarter: TKitStarter;      // the self-test started by itself (GITEXPERT_SELFTEST_START)
     { an action in the IDE's action list, with the cell Cell of GitIcons.bmp (-1: none) as its image }
     function NewAction(const ACaption, AName: string; Cell: Integer; Handler, Update: TNotifyEvent): TAction;
     procedure AddMenuItem(A: TAction; const AName: string; Parent, After: TMenuItem);
@@ -136,6 +139,7 @@ begin
     A := NewAction('Git Self-Test', 'GitSelfTestCommand', -1, SelfTest, nil);
     Tools := KitFindMenuItem(NTA.MainMenu.Items, 'ToolsMenu');
     AddMenuItem(A, 'GitSelfTestItem', Tools, nil);
+    if GetEnvironmentVariable('GITEXPERT_SELFTEST_START') <> '' then FStarter := TKitStarter.Create(StartGitSelfTest);
   end;
   N := TGitIdeNotifier.Create;
   N.Expert := Self;
@@ -151,6 +155,7 @@ destructor TGitExpert.Destroy;
 var
   I: Integer;
 begin
+  FreeAndNil(FStarter);
   StopGitSelfTest;
   if FNotifier >= 0 then (BorlandIDEServices as IOTAServices).RemoveNotifier(FNotifier);
   FreeAndNil(FToolButtons);

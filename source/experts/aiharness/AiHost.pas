@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -151,7 +152,7 @@ var
   F: string;
 begin
   P := ActiveProject;
-  if P <> nil then F := P.FileName else F := '';
+  if P <> nil then F := KitProjectFile(P) else F := '';
   Result := SystemPrompt(IdeName, ProjectInstructions(F, Files));
 end;
 

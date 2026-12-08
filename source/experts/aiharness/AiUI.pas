@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -37,7 +38,7 @@ procedure ShowDiff(List: TListBox; const Before, After: string; Context: Integer
 implementation
 
 uses
-  IniFiles, ExtCtrls, ToolsAPI, AiText, AiChats;
+  IniFiles, ExtCtrls, TypInfo, Themes, ToolsAPI, AiText, AiChats;
 
 const
   DiffMarkWidth = 18;          // the column of the marks, before the text

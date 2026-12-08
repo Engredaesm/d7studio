@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -1617,7 +1618,7 @@ end;
 
 function DollarText(Value: Double): string;
 begin
-  Result := StringReplace(FormatFloat('0.00', Value), DecimalSeparator, '.', []);
+  Result := StringReplace(FormatFloat('0.00', Value), KitDecimalSeparator, '.', []);
 end;
 
 function ParseDollars(const S: string; out Value: Double): Boolean;

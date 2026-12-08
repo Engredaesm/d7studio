@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -21,6 +22,8 @@ unit AiCommands;
   sends the built-in ones. }
 
 interface
+
+{$I ..\kit\KitCompiler.inc}
 
 uses
   Classes, Contnrs;

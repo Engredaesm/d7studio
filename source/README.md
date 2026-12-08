@@ -406,6 +406,7 @@ IDE, area by area: what is new and what works better.
   runs Git for Windows' `git.exe`.
 - Both experts are design packages that Setup installs unless they are left out on its Components
   page (`AiHarness.bpl`, `GitExpert.bpl` in Delphi 7's `Projects\Bpl`) and registers with Delphi 7, so both D7 Studio and Delphi 7's own IDE
-  load them (they use only Delphi 7's Tools API); Component ▸ Install Packages in either IDE turns
+  load them (they use only Delphi 7's Tools API; their sources also build for RAD Studio's IDE, 32-bit and 64-bit, in its light or dark theme:
+  their READMEs); Component ▸ Install Packages in either IDE turns
   them off or removes them for both.
 - **Delphi 7's keyboard defaults** and menus.

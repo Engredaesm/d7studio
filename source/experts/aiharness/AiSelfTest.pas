@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -24,6 +25,8 @@ unit AiSelfTest;
   starts it takes the pictures and closes the dialogs). }
 
 interface
+
+{$I ..\kit\KitCompiler.inc}
 
 procedure StartSelfTest;
 procedure StopSelfTest;
@@ -54,6 +57,7 @@ type
     procedure TestSession;
     procedure TestCore;
     procedure TestChanges;
+    procedure TestApproveButtons;
     procedure TestCap;
     procedure TestEntryPoints;
     procedure TestFormChanges;
@@ -254,7 +258,7 @@ var
 begin
   Line := StringOfChar('x', 99) + #10;
   SetLength(S, Length(Line) * 50000);
-  for I := 0 to 49999 do Move(Line[1], S[I * Length(Line) + 1], Length(Line));
+  for I := 0 to 49999 do Move(Line[1], S[I * Length(Line) + 1], Length(Line) * SizeOf(Char));
   Res.Ok(S, 'big');
 end;
 
@@ -353,13 +357,15 @@ begin
   CheckD(FileExists(Dpr), 'scratch project', Dpr);
   if not FileExists(Dpr) then Exit;
   (BorlandIDEServices as IOTAActionServices).OpenProject(Dpr, True);
-  CheckD((ActiveProject <> nil) and SameText(ActiveProject.FileName, Dpr), 'project open', Dpr);
+  CheckD((ActiveProject <> nil) and SameText(KitProjectFile(ActiveProject), Dpr), 'project open', Dpr);
   if ActiveProject = nil then Exit;
   FTools := NewTools;
   { Delphi 7's IDE says so of a project saved with $R *.res before its .res is there, and writes it;
     and its Project Manager's Remove asks once more }
   Expect('Cannot find resource file: ', mrOk);
   Expect('Confirm: Remove ', mrYes);
+  { RAD Studio asks whether to give a project of Delphi 7's (no framework) the VCL when one of its units uses it }
+  Expect('references the "Visual Component Library" framework', mrYes);
   Dpr := LowerCase(ExtractFilePath(ExcludeTrailingPathDelimiter(DelphiBinFolder)) + 'Lib');
   CheckD(Pos(Dpr, LowerCase(IdeLibraryPath)) > 0, 'the IDE''s library path holds Delphi''s Lib',
     Dpr + ' not in ' + IdeLibraryPath);
@@ -369,6 +375,7 @@ begin
   TestProjectTools;
   TestSession;
   TestCore;
+  TestApproveButtons;
   TestChanges;
   TestCap;
   TestEntryPoints;
@@ -376,6 +383,10 @@ begin
   TestGitTools;
   TestStudioTools;
   TestTranscriptLinks;
+  { RAD Studio: the assistant's window opened where it had no place for it, then its theme switched and back }
+  ShowChatWindow;
+  CheckNewViewPlaces([AiChatWindow]);
+  CheckThemeSwitch([AiChatWindow]);
 end;
 
 { The transcript's links to files, in a chat opened in the assistant's window (written beside the scratch project,
@@ -452,7 +463,7 @@ begin
   { a click in the middle of the answer's link, its first character's line }
   I := V.LinkCount - 1;
   Pt := Point(0, 0);
-  V.Perform(EM_POSFROMCHAR, Integer(@Pt), V.Links[I].Start + 1);
+  V.Perform(EM_POSFROMCHAR, LPARAM(@Pt), V.Links[I].Start + 1);
   V.Perform(WM_LBUTTONDOWN, MK_LBUTTON, MakeLParam(Pt.X + 2, Pt.Y + 3));
   V.Perform(WM_LBUTTONUP, 0, MakeLParam(Pt.X + 2, Pt.Y + 3));
   View := TopView;
@@ -567,7 +578,11 @@ begin
     'edit_file error in');
   Buf := EditorText(E);
   Line := LineOfPos(Buf, Pos('FCount: Intger;', Buf));
+  { RAD Studio's compiler gives its message's code first }
   Expected := Format('Unit1.pas(%d): Error: Undeclared identifier: ''Intger''', [Line]);
+  {$IFDEF UNICODE}
+  Expected := Format('Unit1.pas(%d): Error: E2003 Undeclared identifier: ''Intger''', [Line]);
+  {$ENDIF}
   Check(Tool('compile_project', '{}') and Has('failed') and Has(Expected),
     Format('compile_project reports the error at line %d of Unit1.pas', [Line]));
   Check(Tool('edit_file', '{"path":"Unit1.pas","old_text":"FCount: Intger;","new_text":"FCount: Integer;"}'),
@@ -693,7 +708,7 @@ var
   Buf: array[0..63] of Char;
 begin
   Result := True;
-  if (GetWindowText(Wnd, Buf, SizeOf(Buf)) > 0) and SameText(StrPas(Buf), AnswerButton) and IsWindowVisible(Wnd) then
+  if (GetWindowText(Wnd, Buf, Length(Buf)) > 0) and SameText(StrPas(Buf), AnswerButton) and IsWindowVisible(Wnd) then
   begin
     AnswerFound := Wnd;
     Result := False;
@@ -795,7 +810,8 @@ begin
   Check(Tool('run_program', '{"debug":true,"timeout_seconds":60}') and Has(Format('Project1.dpr(%d)', [Line])) and
     Has('Call stack'), 'run_program under the debugger stops at the breakpoint');
   Check(Tool('debug_state', '{}') and Has('is stopped') and Has('runs next'), 'debug_state');
-  Check(Tool('debug_evaluate', '{"expression":"Form1 = nil"}') and Has('= True'), 'debug_evaluate');
+  { RAD Studio's 64-bit IDE writes a Boolean in small letters }
+  Check(Tool('debug_evaluate', '{"expression":"Form1 = nil"}') and (Has('= True') or Has('= true')), 'debug_evaluate');
   Check(not Tool('debug_evaluate', '{"expression":"NoSuchName"}'), 'debug_evaluate error');
   Check(Tool('debug_control', '{"action":"step_over","timeout_seconds":30}') and Has(Format('Project1.dpr(%d)', [Line + 1])),
     'debug_control step_over');
@@ -812,6 +828,7 @@ procedure TSelfTest.TestProjectTools;
 var
   Dpr, NewDir: string;
   A: TDialogAnswer;
+  P: IOTAProject;
 begin
   Dpr := FDir + 'Project1.dpr';
   Check(Tool('new_module', '{"path":"Unit3.pas","form_name":"Form3"}') and FileExists(FDir + 'Unit3.pas') and
@@ -856,17 +873,27 @@ begin
   Check(Tool('new_project', '{"path":' + JPath(NewDir + 'Hello.dpr') + '}') and FileExists(NewDir + 'Hello.dpr') and
     FileExists(NewDir + 'Unit1.pas') and FileExists(NewDir + 'Unit1.dfm'), 'new_project');
   CheckD(FileExists(NewDir + 'Hello.res'), 'new_project with its .res', '');
-  CheckD((ActiveProject <> nil) and SameText(ActiveProject.FileName, NewDir + 'Hello.dpr'), 'new_project active', '');
+  CheckD((ActiveProject <> nil) and SameText(KitProjectFile(ActiveProject), NewDir + 'Hello.dpr'), 'new_project active', '');
+  { RAD Studio's project group is an IOTAProject too: never the active project, nor a project of the modules }
+  CheckD((ProjectGroup = nil) or not KitAsProject(ProjectGroup, P), 'a project group is no project', '');
   CheckD(Contains(ReadFileBytes(NewDir + 'Hello.dpr'), 'CreateForm'), 'new_project with its main form',
     ReadFileBytes(NewDir + 'Hello.dpr'));
   Check(Tool('compile_project', '{}') and Has('successfully'), 'compile_project of the new project');
+  { the program where the build puts it: RAD Studio's .\$(Platform)\$(Config) for a new project - run_program runs it }
+  CheckD(Tool('build_project', '{}') and FileExists(ProjectOutputFile(ActiveProject)),
+    'the new project''s program built where it is looked for', ProjectOutputFile(ActiveProject));
+  {$IFDEF UNICODE}
+  { RAD Studio's defaults for the platform built (Win32 in the 32-bit IDE): the program has its manifest, visual styles }
+  CheckD(FileExists(ProjectOutputFile(ActiveProject)) and Contains(ReadFileBytes(ProjectOutputFile(ActiveProject)),
+    'Microsoft.Windows.Common-Controls'), 'the new project''s program has its manifest', ProjectOutputFile(ActiveProject));
+  {$ENDIF}
   Check(not Tool('new_project', '{"path":' + JPath(NewDir + 'Hello.dpr') + '}') and Has('exists already'),
     'new_project existing');
   Check(Tool('close_project', '{}') and (ActiveProject = nil), 'close_project');
   Check(Tool('compile_project', '{"project":' + JPath(NewDir + 'Hello.dpr') + '}') and Has('successfully'),
     'compile_project of a project not open');
   Check(Tool('open_project', '{"path":' + JPath(Dpr) + '}') and (ActiveProject <> nil) and
-    SameText(ActiveProject.FileName, Dpr), 'open_project');
+    SameText(KitProjectFile(ActiveProject), Dpr), 'open_project');
   Check(Tool('open_project', '{"path":' + JPath(Dpr) + '}') and Has('open already'), 'open_project again');
 end;
 { a backend's request (Body): every tool, with unique names, each of the type ToolType (''
@@ -1075,6 +1102,30 @@ begin
     L.Free;
     P2.Free;
     P.Free;
+  end;
+end;
+
+{ the approval dialog's buttons as the user clicks them: Allow, Allow all and Deny give their answers (a ModalResult of
+  the .dfm is a number, and RAD Studio numbers mrAll otherwise than Delphi 7) }
+procedure TSelfTest.TestApproveButtons;
+var
+  D: TAiApproveDialog;
+
+  function Clicked(B: TButton): TAiApproval;
+  begin
+    D.ModalResult := mrNone;
+    B.Click;
+    Result := ApprovalOf(D.ModalResult);
+  end;
+
+begin
+  D := TAiApproveDialog.Create(nil);
+  try
+    CheckD((Clicked(D.AllowButton) = aaAllow) and (Clicked(D.AllowAllButton) = aaAllowAll) and
+      (Clicked(D.DenyButton) = aaDeny), 'the approval dialog: Allow, Allow all, Deny',
+      Format('Allow all gives %d', [D.AllowAllButton.ModalResult]));
+  finally
+    D.Free;
   end;
 end;
 
@@ -1335,6 +1386,7 @@ end;
 
 procedure TSelfTest.TestFormChanges;
 var
+  ShownBefore: IOTAEditor;
   UT, UI, Unit1: string;
   E: IOTASourceEditor;
   T: TAiTool;
@@ -1343,7 +1395,6 @@ var
   Ctx: TDirectContext;
   Png, Problem: string;
   Comp: TComponent;
-  Pic: TFileStream;
   Image: TAiImage;
 begin
   if FTools = nil then FTools := NewTools;
@@ -1410,15 +1461,18 @@ begin
     '"FocusControl"}') and Has('Panel7'), 'the panel made again: the handler and the reference set again');
   Check(Tool('form_delete_component', '{"path":"Unit1.pas","component":"Label8"}') and
     Tool('form_delete_component', '{"path":"Unit1.pas","component":"Panel7"}'), 'the test''s components deleted');
-  { the form's picture: a PNG }
+  { the form's picture: a PNG; the unit shows the editor it showed before (RAD Studio shows the designer for it) }
   T := FTools.Find('form_screenshot');
   Input := TJson.Parse('{"path":"Unit1.pas"}');
   Res := TAiToolResult.Create;
   Ctx := TDirectContext.Create;
   try
+    ShownBefore := FindModuleOf(Unit1).CurrentEditor;
     T.Execute(Ctx, Input, Res);
     Png := Base64Decode(Res.ImageData);
-    CheckD(not Res.IsError and (Res.ImageMime = 'image/png') and (Copy(Png, 1, 4) = #137'PNG') and
+    CheckD((ShownBefore = nil) or ((FindModuleOf(Unit1).CurrentEditor as IUnknown) = (ShownBefore as IUnknown)),
+      'the form''s picture: the unit shows its editor of before', '');
+    CheckD(not Res.IsError and (Res.ImageMime = 'image/png') and (Copy(Png, 1, 4) = #$0089'PNG') and
       Contains(Res.Text, 'Form1'), 'the form''s picture', Res.Text);
   finally
     Ctx.Free;
@@ -1426,12 +1480,7 @@ begin
     Input.Free;
   end;
   { a PNG named .jpg goes as what its bytes are }
-  Pic := TFileStream.Create(FDir + 'shot.jpg', fmCreate);
-  try
-    if Png <> '' then Pic.WriteBuffer(Png[1], Length(Png));
-  finally
-    Pic.Free;
-  end;
+  WriteFileBytes(FDir + 'shot.jpg', Png);
   CheckD(FileImage(FDir + 'shot.jpg', Image, Problem) and (Image.Mime = 'image/png'), 'a picture''s type from its bytes',
     Image.Mime + ' ' + Problem);
 end;

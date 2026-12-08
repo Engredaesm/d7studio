@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -19,6 +20,8 @@ unit AiCodeTools;
   boundary (AiText). }
 
 interface
+
+{$I ..\kit\KitCompiler.inc}
 
 uses
   AiCore;
@@ -213,7 +216,7 @@ begin
       begin
         P := G.Projects[I];
         if P = Active then Mark := ' (active)' else Mark := '';
-        B.Add('  ' + P.FileName + Mark);
+        B.Add('  ' + KitProjectFile(P) + Mark);
       end;
     end;
     if Active <> nil then B.Add('Active project: ' + Active.FileName)
@@ -283,7 +286,7 @@ begin
   if not ProjectArgOrFail(Input, Res, P) then Exit;
   B := TStringList.Create;
   try
-    B.Add('Project: ' + P.FileName);
+    B.Add('Project: ' + KitProjectFile(P));
     for I := 0 to P.GetModuleCount - 1 do
     begin
       MI := P.GetModule(I);
@@ -1176,7 +1179,7 @@ begin
       Res.Fail('No project is open to add the file to.');
       Exit;
     end;
-    Change.Notes := 'The file is added to ' + ExtractFileName(ActiveProject.FileName) + '.';
+    Change.Notes := 'The file is added to ' + ExtractFileName(KitProjectFile(ActiveProject)) + '.';
   end;
   Result := True;
 end;
@@ -1217,8 +1220,8 @@ begin
       Added := False;
       for I := 0 to P.GetModuleCount - 1 do
         if SameText(P.GetModule(I).FileName, F) then Added := True;
-      if Added then Note := Note + ' Added to ' + IdeToUtf8(ExtractFileName(P.FileName)) + '.'
-      else Note := Note + ' It was not added to ' + IdeToUtf8(ExtractFileName(P.FileName)) +
+      if Added then Note := Note + ' Added to ' + IdeToUtf8(ExtractFileName(KitProjectFile(P))) + '.'
+      else Note := Note + ' It was not added to ' + IdeToUtf8(ExtractFileName(KitProjectFile(P))) +
         ': a project takes units (.pas) and resource scripts (.rc); include files are found through the paths.';
     end;
   end;

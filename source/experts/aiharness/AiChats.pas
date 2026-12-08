@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -26,7 +27,7 @@ unit AiChats;
 interface
 
 uses
-  Windows, SysUtils, Classes, Contnrs, AiText, AiJson, AiCore;
+  Windows, SysUtils, Classes, Types, Contnrs, AiText, AiJson, AiCore;
 
 type
   TAiCheckpoint = class
@@ -609,7 +610,10 @@ function ReadIndex: TJson;
 var
   J: TJson;
 begin
+  { Delphi 7 sees no result on every path (W1035); RAD Studio sees it is never read so (H2077) }
+  {$IFNDEF UNICODE}
   Result := nil;
+  {$ENDIF}
   J := ReadJsonFile(ChatFolder + IndexName);
   try
     if (J <> nil) and J.IsObject and (J.Arr('chats') <> nil) then

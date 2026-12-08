@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -16,6 +17,8 @@ unit AiJson;
   it is written as it is, so a part that never changes is serialized once. }
 
 interface
+
+{$I ..\kit\KitCompiler.inc}
 
 uses
   SysUtils, Classes, AiText;

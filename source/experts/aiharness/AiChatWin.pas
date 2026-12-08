@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -598,7 +599,7 @@ begin
   begin
     Item := TMenuItem.Create(ProviderMenu);
     Item.Caption := StringReplace(ProviderText(AiProvider(I)), '&', '&&', [rfReplaceAll]);
-    Item.Tag := Integer(AiProvider(I));
+    Item.Tag := KitNativeInt(AiProvider(I));
     Item.RadioItem := True;
     Item.GroupIndex := 1;
     Item.OnClick := ProviderItemClick;
@@ -1184,15 +1185,15 @@ var
 begin
   C := ContextMeter.Canvas;
   R := ContextMeter.ClientRect;
-  C.Brush.Color := clBtnShadow;
+  C.Brush.Color := KitColor(clBtnShadow);
   C.FrameRect(R);
   InflateRect(R, -1, -1);
   W := (R.Right - R.Left) * FContextPercent div 100;
   if W > R.Right - R.Left then W := R.Right - R.Left;
   if W < 0 then W := 0;
-  if FContextPercent >= 80 then C.Brush.Color := $0000A5FF else C.Brush.Color := clHighlight;
+  if FContextPercent >= 80 then C.Brush.Color := $0000A5FF else C.Brush.Color := KitColor(clHighlight);
   C.FillRect(Rect(R.Left, R.Top, R.Left + W, R.Bottom));
-  C.Brush.Color := clWindow;
+  C.Brush.Color := KitColor(clWindow);
   C.FillRect(Rect(R.Left + W, R.Top, R.Right, R.Bottom));
 end;
 
@@ -1761,7 +1762,7 @@ begin
   if FChatHeader.Title = '' then
   begin
     FChatHeader.Title := TruncateUtf8(Trim(IdeToUtf8(Text)), 200);
-    if ActiveProject <> nil then FChatHeader.Project := ActiveProject.FileName;
+    if ActiveProject <> nil then FChatHeader.Project := KitProjectFile(ActiveProject);
     FChatHeader.Created := Now;
   end;
   PutLine('You', ckYou);
@@ -1868,7 +1869,7 @@ var
   F: string;
 begin
   P := ActiveProject;
-  if P <> nil then F := P.FileName else F := '';
+  if P <> nil then F := KitProjectFile(P) else F := '';
   ListCommands(F, FCommands);
 end;
 

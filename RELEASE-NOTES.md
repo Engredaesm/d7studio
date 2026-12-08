@@ -11,6 +11,43 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.9.1.0]
+
+### Added
+
+- **Experts**
+  - The AI harness and Git: their sources also build for RAD Studio's IDE, the 32-bit and the 64-bit one (RAD Studio 13
+    tested); their READMEs tell how. There their views and dialogs take RAD Studio's light or dark theme and follow it
+    when it changes, the tool bars' icons in dark colours on a dark theme; a view opens at its own size, centred on the
+    IDE, the first time; they compile without warnings.
+- **Components**
+  - Windows 11 components: both packages also build for RAD Studio's IDE, the 32-bit and the 64-bit one (RAD Studio 13
+    tested), and every component works in its form designer; their README tells how.
+  - W11Demo: `build.ps1 -RadStudio [-Platform Win32|Win64]` builds it with RAD Studio, with a manifest of its own;
+    it finds the components' units on the IDE's library path, or in a folder `-Units` names. Its window's caption and
+    title bar name the build: Delphi 7, Win32 or RAD Studio, Win32 / Win64.
+- **Setup**
+  - DXTools: a setup of its own, on each release beside D7 Studio's, that installs the AI assistant, Git and the
+    Windows 11 components into the IDEs you choose - Delphi 7 with the modernized RTL/VCL, RAD Studio's 32-bit and
+    64-bit IDE -, their packages registered, the components' units on each IDE's library path and the W11Demo
+    gallery; uninstalling takes them out again.
+
+### Changed
+
+- **Components**
+  - Windows 11 components: their sources and demo moved into the repository's `source\components\W11`.
+
+### Fixed
+
+- **Components**
+  - Windows 11 components:
+    - `TW11AdaptiveTrigger`: deleting it in the form designer, or freeing it in code, no longer reads freed memory
+      (an access violation in RAD Studio's 64-bit IDE);
+    - Win64 programs: a `TW11Viewbox` scales its content's corner radii, paddings and spacings as in Win32 programs,
+      which came out too large or too small;
+    - Win64 programs: `TW11MaskedTextBox` takes typed characters beyond Latin-1 (Greek, Cyrillic, CJK ...) in its free
+      positions.
+
 ## [1.9.0.1]
 
 ### Fixed
@@ -1576,7 +1613,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.0.1...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.1.0...HEAD
+[1.9.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.0.1...v1.9.1.0
 [1.9.0.1]: https://github.com/iznoguuud/d7studio/compare/v1.9.0.0...v1.9.0.1
 [1.9.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.2...v1.9.0.0
 [1.8.1.2]: https://github.com/iznoguuud/d7studio/compare/v1.8.1.1...v1.8.1.2

@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -21,6 +22,8 @@ unit AiCompletion;
   its rows' widths). }
 
 interface
+
+{$I ..\kit\KitCompiler.inc}
 
 uses
   Windows, Messages, SysUtils, Classes, Controls, StdCtrls, Forms;

@@ -1232,7 +1232,7 @@ The components are on four pages of the Components view (and of Delphi 7's palet
 
 To start a Windows 11 form, drop a **TW11Window** (W11 Layout) on the form: at run time the form gets the backdrop and a title bar in the theme's mode. The W11Demo shows how its pages are built.
 
-Note: The components need Delphi 7 patched by D7 Studio's Setup ([[modern_rtl]]) and look complete on Windows 11; earlier Windows, down to Windows XP, shows the controls and themes without the backdrop - before Windows 10 their icons drawn as shapes of the same design, and without Aero under Windows' own title bar. Their sources and documentation, with how to write controls of your own, are in the `components\W11` folder of D7 Studio's public repository on GitHub.
+Note: The components need Delphi 7 patched by D7 Studio's Setup ([[modern_rtl]]) and look complete on Windows 11; earlier Windows, down to Windows XP, shows the controls and themes without the backdrop - before Windows 10 their icons drawn as shapes of the same design, and without Aero under Windows' own title bar. Their sources and documentation, with how to write controls of your own, are in the `source\components\W11` folder of D7 Studio's public repository on GitHub; the same sources build for RAD Studio's 32-bit and 64-bit IDE, as their documentation tells.
 
 @topic configure_tools
 @title Tool Options dialog box

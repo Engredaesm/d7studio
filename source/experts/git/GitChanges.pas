@@ -4,6 +4,7 @@
 {                                                          }
 {     Copyright (c) 2026 iznoguuud                         }
 {     Licensed under the MIT License: see LICENSE.txt      }
+{     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
 
@@ -661,7 +662,7 @@ begin
   N := ChangesList.Perform(LB_GETSELCOUNT, 0, 0);
   if N <= 0 then Exit;
   SetLength(Result, N);
-  N := ChangesList.Perform(LB_GETSELITEMS, N, Integer(@Result[0]));
+  N := ChangesList.Perform(LB_GETSELITEMS, N, LPARAM(@Result[0]));
   if N < 0 then N := 0;
   SetLength(Result, N);
 end;

@@ -4,7 +4,8 @@ An AI assistant for the Delphi 7 IDE, built as an Open Tools API expert (a desig
 It works with the code open in the IDE: it reads and searches it, edits it in the editor, compiles
 it, and changes forms in the designer. It opens, makes, builds and runs projects, and debugs their
 programs with the IDE's debugger. It uses only Delphi 7's standard ToolsAPI, so it loads in
-D7 Studio and in Delphi 7's own IDE.
+D7 Studio and in Delphi 7's own IDE; the same sources also build for RAD Studio's IDE, 32-bit and 64-bit ("In RAD
+Studio's IDE" below).
 
 The model backend is abstract (`TAiBackend`). The backends:
 - **Claude**, through Anthropic's Messages API;
@@ -651,6 +652,37 @@ Builds from before 2026-11-24 do not work there: files open in the editor read a
 (`read_file`, `edit_file`, `search_code` and `compile_project` go wrong), and the tool bar shows only
 New Chat, Stop and Continue. If you use an older `AiHarness.bpl` in Delphi 7, build and install it
 again.
+
+## In RAD Studio's IDE
+
+The same sources build for RAD Studio's IDE, its 32-bit and its 64-bit one (RAD Studio 13 was tested), with the same
+tools but those of D7 Studio's own services, as in Delphi 7's IDE. DXTools' setup, on the
+[releases](https://github.com/iznoguuud/d7studio/releases/latest) page, installs it ready built into both IDEs of the
+RAD Studio version it names. To build it yourself, compile `AiHarness.dpk` with RAD Studio's compiler
+for the IDE that loads it - Windows 32-bit for `bin\bds.exe`, Windows 64-bit for `bin64\bds.exe` - and install the
+`.bpl` in that IDE (Component | Install Packages). The units use Delphi 7's unit names: the unit scope names must give
+them RAD Studio's (`Winapi`, `System.Win`, `System`, `Vcl`, `Vcl.Imaging`; the default of a new project of RAD
+Studio's). Delete an `AiHarness.cfg` that Delphi 7's IDE wrote beside the package: RAD Studio's compiler reads it and
+finds Delphi 7's units. Compile `AiIcons.rc` into `AiIcons.res` first. What differs there:
+- `compile_project` compiles the scratch copy with RAD Studio's dcc32 or dcc64 - the project's platform, Windows 32-bit
+  or 64-bit - and the options of the project's active build configuration: RAD Studio keeps no `.cfg`, and its Tools
+  API hands an expert no compiler messages. A project that is not open is compiled for Windows 32-bit.
+- A project is its `.dproj` there: the tools name its source (`.dpr`, `.dpk`), as in Delphi 7. A project of
+  Delphi 7's that RAD Studio opens gets a `.dproj`; RAD Studio asks whether to give it the VCL framework when one of
+  its units uses the VCL.
+- `new_project` makes a project of RAD Studio's own kind - Delphi, the VCL for an application, Win32 and Win64 - and
+  writes its `.res` with what RAD Studio's wizard gives an application, its manifest (visual styles, per-monitor DPI)
+  and its icon; RAD Studio replaces them with its own when it writes the project's resources. `close_project` closes a project group RAD Studio made for a new project, and never saved, without
+  asking to save it.
+- `form_screenshot` shows the form's designer for a moment and takes its picture from the screen, then shows again the
+  editor that was shown: a designed form that is not shown draws its buttons without their captions there.
+- `run_program` and the tools that name the built program find it where the active configuration puts it (its output
+  folder, `.\$(Platform)\$(Config)` for a new project of RAD Studio's).
+- `set_project_option` sets the option in the active build configuration; what that configuration inherits (`Defines`
+  from the base configuration) comes after the values set when the option is read back.
+- The assistant's window and the dialogs take RAD Studio's theme, light or dark, and take it again when it changes,
+  the transcript's colours too; the tool bar's icons are drawn in IntelliJ's dark colours on a dark theme. The first time
+  the window opens (RAD Studio has no place saved for it) it comes at its own size, centred on the IDE.
 
 ## Limits
 
