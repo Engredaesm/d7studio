@@ -815,7 +815,7 @@ procedure UIPassKeyboard(Hidden, Shown: TWinControl);
 { the first control in Parent's tab order that can take the keyboard (its children's too); nil: none }
 function UIFirstControl(Parent: TWinControl): TWinControl;
 { a name under the path above it - menus, a section -, joined by a right-pointing angle quotation
-  mark: "Edit › Folding"; Path '' gives Name }
+  mark (U+203A): "Edit", the mark, "Folding"; Path '' gives Name }
 function UIPathText(const Path, Name: string): string;
 
 { --- the clipboard ------------------------------------------------------------------------------
@@ -6526,6 +6526,40 @@ begin
     SendMessage(Bar.Handle, TB_SETDISABLEDIMAGELIST, 0, L);
 end;
 
+{ An item of a bar of captions that has no image (an expert's: the AI harness's composer) drawn here, its caption
+  centred in the button in the bar's font: the tool bar would put it at the left of a button made wider. False - the
+  tool bar's own drawing - for an item with an image or a drop-down arrow }
+function DrawCaptionItem(Bar: TToolBar; DC: HDC; const R: TRect; Command: Integer; State: UINT): Boolean;
+const
+  CDIS_SHOWKEYBOARDCUES = $0200;
+var
+  Info: TTBButtonInfoW;
+  Buf: array[0..255] of WideChar;
+  RR: TRect;
+  Flags: UINT;
+  Old: HGDIOBJ;
+  Ink: TColor;
+begin
+  Result := False;
+  if not Bar.ShowCaptions then Exit;
+  FillChar(Info, SizeOf(Info), 0);
+  FillChar(Buf, SizeOf(Buf), 0);
+  Info.cbSize := SizeOf(Info);
+  Info.dwMask := TBIF_IMAGE or TBIF_STYLE or TBIF_TEXT;
+  Info.pszText := @Buf[0];
+  Info.cchText := Length(Buf) - 1;
+  if Bar.Perform(TB_GETBUTTONINFOW, Command, LPARAM(@Info)) < 0 then Exit;
+  if ((Bar.Images <> nil) and (Info.iImage >= 0)) or (Info.fsStyle and TBSTYLE_DROPDOWN <> 0) or (Buf[0] = #0) then Exit;
+  if State and CDIS_DISABLED <> 0 then Ink := clGrayText else Ink := clBtnText;
+  Flags := DT_CENTER or DT_VCENTER or DT_SINGLELINE;
+  if State and CDIS_SHOWKEYBOARDCUES = 0 then Flags := Flags or DT_HIDEPREFIX;
+  RR := R;
+  Old := SelectObject(DC, Bar.Font.Handle);
+  UITextW(DC, WideString(PWideChar(@Buf[0])), RR, Flags, Ink);
+  SelectObject(DC, Old);
+  Result := True;
+end;
+
 { The bar paints double-buffered (comctl32 6: TBSTYLE_EX_DOUBLEBUFFER - its ground, the parent's,
   comes into the buffer too) and erases nothing on the screen: the VCL's erase painted the ground
   there first and the buttons came after it - a docked view's bar flickered at every step of a
@@ -6608,6 +6642,8 @@ begin
             is greyed afterwards as its image is (DrawDisabledDropArrow) }
           Message.Result := CDRF_DODEFAULT or TBCDRF_NOBACKGROUND or TBCDRF_NOEDGES or TBCDRF_NOOFFSET;
           if S and CDIS_DISABLED <> 0 then Message.Result := Message.Result or CDRF_NOTIFYPOSTPAINT;
+          if DrawCaptionItem(TToolBar(FControl), CD^.nmcd.hdc, CD^.nmcd.rc, Integer(CD^.nmcd.dwItemSpec), S) then
+            Message.Result := CDRF_SKIPDEFAULT;
         end;
       CDDS_ITEMPOSTPAINT:
         begin

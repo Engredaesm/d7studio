@@ -124,11 +124,13 @@ type
   private
     FTimer: TTimer;
     FPictures: Boolean;
+    FViews: Boolean;
     FWatchdog: TTimer;
     FBoxes: TStringList;
     procedure Tick(Sender: TObject);
     procedure ShowForPictures;
     procedure WatchdogTick(Sender: TObject);
+    function WaitPicture(const Name: string): Boolean;
   protected
     FLog: string;
     FDir: string;
@@ -137,6 +139,12 @@ type
     procedure Run; virtual; abstract;
     { what the pictures show, made ready: data in the views (the base: nothing) }
     procedure PrepareForPictures; virtual;
+    { with <Prefix>_VIEWS set, after the first pictures: the views in other states, each named for its picture by
+      ViewPicture (the base: none) }
+    procedure ShowViews; virtual;
+    { VIEW Name said, the views shown as they are now, and waited for until their picture is taken (the taker writes
+      the file of the log's name with .Name after it); False: none came within 20 s }
+    function ViewPicture(const Name: string): Boolean;
     { every dialog of the expert, one after the other, each with sample values: an expert's self-test
       names them all, a new dialog too }
     procedure ShowDialogs; virtual; abstract;
@@ -816,6 +824,7 @@ begin
   FLog := GetEnvironmentVariable(Prefix + '_LOG');
   FDir := IncludeTrailingPathDelimiter(GetEnvironmentVariable(Prefix + '_DIR'));
   FPictures := GetEnvironmentVariable(Prefix + '_DIALOGS') <> '';
+  FViews := FPictures and (GetEnvironmentVariable(Prefix + '_VIEWS') <> '');
   FBoxes := TStringList.Create;
   if GetEnvironmentVariable(Prefix + '_START') <> '' then
   begin
@@ -899,6 +908,7 @@ begin
   try
     PrepareForPictures;
     Say('PICTURES');
+    if FViews and WaitPicture('pictures') then ShowViews;
     ShowDialogs;
     Say('DIALOGS');
   except
@@ -908,6 +918,36 @@ end;
 
 procedure TKitSelfTest.PrepareForPictures;
 begin
+end;
+
+procedure TKitSelfTest.ShowViews;
+begin
+end;
+
+{ the taker's word that the picture Name is taken: the file FLog + '.' + Name, deleted then; False after 20 s }
+function TKitSelfTest.WaitPicture(const Name: string): Boolean;
+var
+  Ack: string;
+  Till: Cardinal;
+begin
+  Ack := FLog + '.' + Name;
+  Till := GetTickCount + 20000;
+  repeat
+    Application.ProcessMessages;
+    Result := FileExists(Ack);
+    if Result then
+    begin
+      DeleteFile(Ack);
+      Exit;
+    end;
+    Sleep(50);
+  until GetTickCount > Till;
+end;
+
+function TKitSelfTest.ViewPicture(const Name: string): Boolean;
+begin
+  Say('VIEW ' + Name);
+  Result := WaitPicture(Name);
 end;
 
 procedure TKitSelfTest.Finished;

@@ -63,6 +63,11 @@ unchanged, travels with it.
   7's original sources: Borland's Delphi 7 source tree has no file of the same name. The build enforces this: a file whose path Delphi 7
   already has can never go into `New\`. It either becomes a delta of Borland's file, or the build
   stops (step 6).
+- **Ideas from others, without their code.** Synopse's Enhanced Run-Time Library for Delphi 7
+  (Arnaud Bouchez) and VCLFixPack (Andreas Hausladen) showed which Delphi 7 bugs to fix and which
+  RTL routines to speed up. None of their code is in the patch: each of those fixes and speed-ups is
+  written anew against Delphi 7 Update 1's sources. They are credited with thanks in
+  `MODERNIZATION.md`.
 
 The same holds for the compiled files. Every modernized package, compiled unit and `.dcp` that
 replaces one of Borland's is a delta from the user's own copy. The patch carries none of Borland's

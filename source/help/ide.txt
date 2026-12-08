@@ -260,7 +260,7 @@ Setup patches the installed Delphi 7's RTL and VCL in place, so every program yo
 - **Several monitors.** Hints, drop-down lists and `poDesktopCenter` respect each monitor's work area.
 - **Windows API.** Delphi 7's broken bindings fixed, the Vista to 11 additions in the existing API units, and new units such as `ShellScaling`, `DwmApi`, `WindowsEx`, `WinSock2` and `BCrypt`.
 - **FastMM4** is the memory manager, with leak reports. See [[memory_leaks]].
-- **Faster routines.** `Move`, `FillChar`, `Pos` and the string routines of `SysUtils` are the Fastcode project's, chosen for the processor when the program starts; message dispatch and the finalization of records are faster. Long-known Delphi 7 bugs are fixed: `Abort` called from code that keeps data in `EBP`, the context menu of an edit hidden by a parent's `PopupMenu`, grids that flicker, `TDateTimePicker.Checked`, and others.
+- **Faster routines.** `Move`, `FillChar`, `Pos` and the string routines of `SysUtils` are the Fastcode project's, chosen for the processor when the program starts; message dispatch and the finalization of records are faster. Long-known Delphi 7 bugs are fixed: `Abort` called from code that keeps data in `EBP`, the context menu of an edit hidden by a parent's `PopupMenu`, grids that flicker, `TDateTimePicker.Checked`, and others. Synopse's Enhanced Run-Time Library for Delphi 7 (Arnaud Bouchez) and VCLFixPack (Andreas Hausladen) showed which bugs to fix and which routines to speed up; the fixes are written anew, none of their code is included.
 
 # In Delphi 7's IDE
 Delphi 7's IDE writes no manifest. A program built there gets the current one only from `ModernMan` or `ModernManUtf8`; without one it has the classic look, is stretched by Windows on a monitor above 100 % and runs in the system code page. Delphi 7's IDE keeps sources in the system code page, so in a `ModernManUtf8` program a string literal with characters beyond ASCII comes out wrong there.
@@ -899,6 +899,6 @@ bugreport [<error.log>] [-Out <file>] [-Last N] [-Source <folder>] [-Context N] 
 Choose Help|About to display the About D7 Studio dialog box. It shows:
 - D7 Studio's version, its copyright and its license, the MIT License;
 - the address of its GitHub repository - click it to open the page in your browser;
-- in a box under them, D7 Studio's license and those of the parts made by others: Scintilla and Lexilla, FastMM4, the Fastcode project's routines (FastMove and the Fastcode Libraries), the icons made from JetBrains' IntelliJ Platform icons, and Microsoft's WinHelp viewer.
+- in a box under them, D7 Studio's license and those of the parts made by others: Scintilla and Lexilla, FastMM4, the Fastcode project's routines (FastMove and the Fastcode Libraries), the icons made from JetBrains' IntelliJ Platform icons, and Microsoft's WinHelp viewer; and thanks to Synopse's Enhanced Run-Time Library for Delphi 7 (Arnaud Bouchez) and VCLFixPack (Andreas Hausladen), which showed which Delphi 7 bugs the modernized RTL/VCL fixes - none of their code is included.
 
 Choose Personal Note to read a note from the author. Choose Close to close the dialog box.

@@ -414,7 +414,7 @@ Turn the navigation bar on or off with **Navigation bar** on the Display page of
 @keywords minimap; scroll bar, minimap; code, overview
 @see code_editor; ed_display; sticky_scroll
 
-The minimap lies between the code and the vertical scroll bar: the file in miniature, in its colours. A box shows the lines in view; the minimap also shows the caret's line, the selection, search matches and errors.
+The minimap lies between the code and the vertical scroll bar: the file in miniature, in its colours. A box shows the lines in view; the minimap also shows the caret's line, the selection and search matches. A line with an error or a warning has a band in its colour, its error or warning drawn in the full colour; when the entire file is squeezed into the minimap, a row is marked when any of the lines it stands for has one.
 
 - The box moves like a scroll bar's thumb: at the top of the minimap at the start of the file, at its bottom at the end. Drag it to scroll; dragging it from the top of the minimap to its bottom goes through the whole file.
 - Click beside the box to bring that line into the middle of the view, then drag on from there.

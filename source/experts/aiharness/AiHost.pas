@@ -43,6 +43,8 @@ function SelectedProvider: TAiProvider;
 function NewBackend: TAiBackend;
 { the tools of the harness }
 function NewTools: TAiToolList;
+{ the tools of a sub-agent (AiAgents): the harness's but run_agents and ask_user }
+function NewAgentTools: TAiToolList;
 { the system prompt for the active project: with its instruction files (Files, may be nil: their
   names) }
 function ProjectSystemPrompt(Files: TStrings): string;
@@ -63,7 +65,7 @@ implementation
 
 uses
   ToolsAPI, AiText, AiClaude, AiOpenAI, AiCompat, AiIde, AiPrompt, AiCodeTools, AiCompile, AiFormTools, AiOptionTools,
-  AiProjectTools, AiDebugTools, AiGitTools, AiStudioTools;
+  AiProjectTools, AiDebugTools, AiGitTools, AiStudioTools, AiAgents;
 
 type
   { a file's text as the IDE has it: its editor buffer, else the disk }
@@ -133,6 +135,13 @@ begin
 end;
 
 function NewTools: TAiToolList;
+begin
+  Result := NewAgentTools;
+  AddAgentTools(Result);
+  AddChatTools(Result);
+end;
+
+function NewAgentTools: TAiToolList;
 begin
   Result := TAiToolList.Create;
   AddCodeTools(Result);

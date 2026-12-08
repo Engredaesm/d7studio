@@ -349,3 +349,15 @@ Delphi 7 assumed that the desktop starts at 0,0 and that the primary monitor is 
   message (`ControlOfs...`) gets no answer; the window property `FindControl` reads is unchanged.
 - The Fastcode string routines read the 4 bytes that hold a string's terminator, as Delphi 2006's
   do; `StrLen` reads within the 16-byte block of the terminator. None reads into the next page.
+
+## Credits
+
+- **FastMM4** (Copyright Pierre le Riche / Professional Software Development; Mozilla Public
+  License 1.1 or GNU LGPL 2.1) is the memory manager.
+- **The Fastcode project** gives the faster string and memory routines: FastMove (Copyright John
+  O'Harrow; zlib license) and the Fastcode Libraries (the Fastcode project and its contributors;
+  Mozilla Public License 1.1). Their sources come with the patch, each with its license notice.
+- **Synopse's Enhanced Run-Time Library for Delphi 7** (Arnaud Bouchez) and **VCLFixPack**
+  (Andreas Hausladen) showed which Delphi 7 bugs to fix and which RTL routines to speed up. Their
+  code is not included: each of those fixes and speed-ups is written anew against Delphi 7
+  Update 1's sources. With thanks to both.

@@ -8989,7 +8989,8 @@ end;
   colours (under the pointer, dragged: theirs too), the line at its left the bars' line, the tip on
   the plain text's ground; the caret's
   line in the colour of its scroll bar marker; the selection's ground and text, as the editor draws
-  it; the find matches and Error Insight's errors in the colours of their scroll bar markers }
+  it; the find matches and Error Insight's warnings and errors in the colours of their scroll bar markers, the
+  rows of the warnings and errors in a band of it too (the errors' over the warnings') }
 function MapColors(const C: TEditorColors; Bg: TColor; const SC: TSciScrollColors): TSciMapColors;
 begin
   Result.Ground := SC.Track;
@@ -9001,11 +9002,16 @@ begin
   Result.Caret := SC.ArrowHot;
   Result.Selection := ElementBack(C, eeSelection);
   Result.SelectionText := ElementFore(C, eeSelection);
-  SetLength(Result.Tints, 2);
+  SetLength(Result.Tints, 3);
   Result.Tints[0].Indicator := IND_FIND;
   Result.Tints[0].Color := FindMarkColor(C);
-  Result.Tints[1].Indicator := IND_ERROR;
-  Result.Tints[1].Color := ErrorMarkColor(C);
+  Result.Tints[0].Lines := False;
+  Result.Tints[1].Indicator := IND_WARNING;
+  Result.Tints[1].Color := ElementFore(C, eeWarning);
+  Result.Tints[1].Lines := True;
+  Result.Tints[2].Indicator := IND_ERROR;
+  Result.Tints[2].Color := ErrorMarkColor(C);
+  Result.Tints[2].Lines := True;
 end;
 
 { the window's part of the options for this editor - its language's styles, the encoding's

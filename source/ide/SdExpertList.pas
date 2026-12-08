@@ -15,7 +15,8 @@ unit SdExpertList;
   others are kept in Disabled Experts -, their file and their state; Add (a DLL of the file dialog or
   dropped on the list; refused when it cannot be an expert: SdOtaServices.ExpertDllProblem), Remove
   (the entry, never the file), Move Up / Move Down (the order they load in). Save writes the list
-  when it changed (WriteExpertList). A change counts from the next start: a loaded DLL stays loaded. }
+  when it changed (WriteExpertList). A change counts from the next start: a loaded DLL stays loaded
+  (TAppBuilder.ShowOptions offers a restart when the list changed). }
 
 interface
 

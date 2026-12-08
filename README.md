@@ -5,25 +5,32 @@ memory of the Delphi 7 IDE, with the look of the running Windows. Its setup also
 installed Delphi 7's RTL and VCL in place: native Unicode, per-monitor DPI awareness and the
 current Windows API.
 
-<p>
-<a href="screenshots/00-default-layout-v5.png"><img src="screenshots/00-default-layout-v5.png" width="49%" alt="D7 Studio in its default layout designing a small form: its components in the Object TreeView, the selected button's properties in the Object Inspector, the palette bar above the form"></a>
-<a href="screenshots/02-code-editor-v3.png"><img src="screenshots/02-code-editor-v3.png" width="49%" alt="D7 Studio: code completion between folded routines, with the Code Explorer, the Object Inspector, the Project Manager and the Components view"></a>
-</p>
-
+<div align="center">
 <table>
-<tr>
+<tbody><tr>
+<td align="center" colspan="2"><a href="screenshots/00-default-layout-v5.png"><img src="screenshots/00-default-layout-v5.png" width="420" alt="D7 Studio in its default layout designing a small form: its components in the Object TreeView, the selected button's properties in the Object Inspector, the palette bar above the form"></a><br><sub>Default layout</sub></td>
+<td align="center" colspan="2"><a href="screenshots/02-code-editor-v3.png"><img src="screenshots/02-code-editor-v3.png" width="420" alt="D7 Studio: code completion between folded routines, with the Code Explorer, the Object Inspector, the Project Manager and the Components view"></a><br><sub>Code editor</sub></td>
+</tr></tbody>
+<tbody><tr>
 <td align="center"><a href="screenshots/01-form-designer-v3.png"><img src="screenshots/01-form-designer-v3.png" width="200" alt="The form designer at 1:1 with the form positioner open, its snap lines on the monitor the form opens on"></a><br><sub>Form designer</sub></td>
 <td align="center"><a href="screenshots/03-refactorings-v3.png"><img src="screenshots/03-refactorings-v3.png" width="200" alt="A Rename refactoring previewed in the Refactorings view, with its diff, before it is applied"></a><br><sub>Refactorings</sub></td>
 <td align="center"><a href="screenshots/04-file-history-v3.png"><img src="screenshots/04-file-history-v3.png" width="200" alt="The History tab: a file's versions and a side-by-side diff"></a><br><sub>File history</sub></td>
 <td align="center"><a href="screenshots/05-code-metrics-v3.png"><img src="screenshots/05-code-metrics-v3.png" width="200" alt="Code metrics of the whole project, the values outside their limits in red"></a><br><sub>Code metrics</sub></td>
-</tr>
-<tr>
+</tr></tbody>
+<tbody><tr>
 <td align="center"><a href="screenshots/06-class-diagram-v3.png"><img src="screenshots/06-class-diagram-v3.png" width="200" alt="The Diagram tab: a unit's classes with their inheritance"></a><br><sub>Class diagram</sub></td>
 <td align="center"><a href="screenshots/07-dock-guides-v3.png"><img src="screenshots/07-dock-guides-v3.png" width="200" alt="Dock guides while a view is dragged, the drop marker on the editor area's left side"></a><br><sub>Docking</sub></td>
 <td align="center"><a href="screenshots/08-designer-zoom-out-v3.png"><img src="screenshots/08-designer-zoom-out-v3.png" width="200" alt="The form designer zoomed out to fit a large form: the IDE's own main window with its non-visual components"></a><br><sub>Designer zoom</sub></td>
 <td align="center"><a href="screenshots/09-git-v3.png"><img src="screenshots/09-git-v3.png" width="200" alt="The Git expert: the changes and the commit message, the history of the commits and a diff"></a><br><sub>Git</sub></td>
-</tr>
+</tr></tbody>
+<tbody><tr>
+<td align="center"><a href="screenshots/10-ai-new-chat.png"><img src="screenshots/10-ai-new-chat.png" width="200" alt="A new chat of the AI assistant: commands to begin with, sub-agents among them, and under the message box the mode, the model and the effort"></a><br><sub>AI: a new chat</sub></td>
+<td align="center"><a href="screenshots/11-ai-approve.png"><img src="screenshots/11-ai-approve.png" width="200" alt="The AI assistant asks before a change: the lines it adds to the unit, with Allow, Allow All, Deny and Edit Text in the conversation"></a><br><sub>AI: changes approved first</sub></td>
+<td align="center"><a href="screenshots/12-ai-code-block.png"><img src="screenshots/12-ai-code-block.png" width="200" alt="The AI assistant's answer with a code block (Copy, Insert at Cursor) and its task list above the message box"></a><br><sub>AI: code and task list</sub></td>
+<td align="center"><a href="screenshots/13-ai-tools.png"><img src="screenshots/13-ai-tools.png" width="200" alt="The AI assistant's reasoning and the tool calls that read the project, opened from their folded lines"></a><br><sub>AI: reasoning and tools</sub></td>
+</tr></tbody>
 </table>
+</div>
 
 ## Download
 
@@ -102,19 +109,24 @@ Uninstalling takes the packages and library paths out again.
   view; Delphi 7's own help stays for the language.
 - **An AI assistant** (*View | AI Assistant*): a chat that works with your projects inside the IDE. It
   reads and searches the code, edits it in the editor, compiles it, changes forms, and builds, runs and
-  debugs the program - and shows you every change before it makes it, so nothing happens behind your back;
+  debugs the program - and shows you every change in the conversation before it makes it, so nothing happens behind your back;
   its changes to code, forms and options can be put back afterwards. It sets event handlers, looks at the
-  designed form and at pictures you paste, and reads the project's Git history.
+  designed form and at pictures you paste, and reads the project's Git history. For larger work it hands
+  independent tasks to up to four sub-agents that work at the same time, their changes shown to you as its own, and when
+  it needs your choice it asks you with answers to click.
   It talks to Claude, OpenAI, OpenRouter or a model on your own computer (Ollama, LM Studio); it has slash
   commands, `@` to hand it a file, an Ask mode that only explains and plans, and its commands in the code
-  editor's menu; the files the conversation names open in the editor with a click. It follows the project's `AGENTS.md` / `CLAUDE.md` and works in Delphi 7's own IDE too.
+  editor's menu; the files the conversation names open in the editor with a click, each change shows its lines in the
+  conversation, and a code block goes into the editor with one click. It follows the project's `AGENTS.md` / `CLAUDE.md` and works in Delphi 7's own IDE too.
 - **Git**: the changes, history, diffs and blame of the project's repository, as docked views of the IDE.
   The sources of both experts also build for RAD Studio's IDE, 32-bit and 64-bit, and follow its light or dark theme there.
 - **The modernized RTL/VCL**: programs built with it can run with UTF-8 as their code page, scale
   per monitor (per-monitor DPI awareness V2), use the current file and folder dialogs, task
   dialogs and Windows' current look, and call the Windows API up to Windows 11. Its string and
   memory routines are the Fastcode project's, as in later Delphi versions, its message dispatch
-  is faster, and long-known Delphi 7 bugs are fixed. It stays binary
+  is faster, and long-known Delphi 7 bugs are fixed - with thanks to Synopse's Enhanced Run-Time
+  Library for Delphi 7 (Arnaud Bouchez) and VCLFixPack (Andreas Hausladen), which showed which ones
+  (written anew; none of their code is included). It stays binary
   compatible with Delphi 7: existing DCUs, packages and Borland's design packages still link and
   load, and programs start on Windows XP unless they opt into the newer features.
 - **Windows 11 components**: VCL controls for programs with the look of a native Windows 11

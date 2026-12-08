@@ -158,7 +158,8 @@ begin
     L.Add('- Before your first tool call, say in one sentence what you are going to do. When you are done, say in a ' +
       'few lines what you changed, naming the files. Do with your tools what they can do - save, build, run - and ' +
       'leave to the developer only what they cannot, saying what it is.');
-    L.Add('- When a request is unclear, or would mean a larger change than the developer may expect, ask first.');
+    L.Add('- When a request is unclear, or would mean a larger change than the developer may expect, ask first - ' +
+      'with ask_user when a few answers cover the choice.');
     L.Add('- Answer in the developer''s language. The chat shows plain text: write short paragraphs and lists, and ' +
       'put code in fenced blocks.');
     if Instructions <> '' then

@@ -391,7 +391,7 @@ IDE, area by area: what is new and what works better.
   Options ▸ Experts* turns DLL experts on and off, adds, removes and orders them - Delphi 7's own list.
 - **AI assistant** (View ▸ AI Assistant): a chat in a dockable window that reads, searches, edits
   and compiles the code and changes forms through the IDE. It also opens, makes, builds and runs projects and
-  debugs their programs with the IDE's debugger. It asks you before every change, build and run. Its
+  debugs their programs with the IDE's debugger. It asks you before every change, build and run, in its conversation. Its
   backends: Claude (Anthropic's API), OpenAI, OpenRouter, Ollama, LM Studio and any
   OpenAI-compatible endpoint, with your API key where the service needs one (Settings in its
   window); with Ollama or LM Studio the model runs on your own computer, and your code stays there. Its list of providers and models - with their context windows and prices - is a file
@@ -399,7 +399,8 @@ IDE, area by area: what is new and what works better.
   commands - built in, or Markdown files of your own in the project's `.d7ai\commands` -, `@` to send a file
   with the message; its Ask mode only reads and plans; the code editor's menu has an *AI Assistant* submenu
   and the Messages view's *Fix with AI Assistant*. The files its conversation names - a tool's file, search
-  hits and errors, the files of its answers - open in the code editor at their line with a click.
+  hits and errors, the files of its answers - open in the code editor at their line with a click. Each change
+  shows its lines in the conversation, and a code block goes into the code editor with *Insert at Cursor*.
 - **Git** (View ▸ Git, View ▸ Git History): the changes of the active project's repository in a
   dockable view - stage, commit, discard, branches, fetch, pull, push, stashes -, the history,
   diffs and blame, and Git in the code editor's local menu (the editor's unsaved text included). It

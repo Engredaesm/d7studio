@@ -6556,12 +6556,33 @@ end;
   Options, Configure Palette, the views' Properties; the editors, designers and views take what
   changed }
 procedure TAppBuilder.ShowOptions(Section: TOptionsSection; Page: Integer);
+
+  { the DLL experts as Environment Options | Experts writes them: each entry's name, file and flags,
+    in their order - what the next start loads }
+  function ExpertListText: string;
+  var
+    L: TStringList;
+    I: Integer;
+  begin
+    Result := '';
+    L := TStringList.Create;
+    try
+      ReadExpertList(L);
+      for I := 0 to L.Count - 1 do
+        Result := Result + L[I] + '|' + IntToStr(Integer(L.Objects[I])) + #13#10;
+    finally
+      L.Free;
+    end;
+  end;
+
 var
-  OldName, NewName: string;
+  OldName, NewName, OldExperts, Changed: string;
   OldSize, NewSize: Integer;
+  FontChanged, ExpertsChanged: Boolean;
 begin
   OldName := Settings.ReadString('UI', 'FontName', '');
   OldSize := Settings.ReadInteger('UI', 'FontSize', 0);
+  OldExperts := ExpertListText;
   if OptionsDialog(Self, Section, Page) then
   begin
     { Designer | Show palette bar, Categories: the page shown's second bar, at once }
@@ -6573,14 +6594,25 @@ begin
     EventLogList.Invalidate;
     ShowInlineValues;
     SaveState;
-    { the UI font is set as D7 Studio starts (D7Studio.dpr): one changed here, other than the font
-      it runs with, is offered a restart. Closing asks what closing always asks (a debug session,
-      modified files); a Cancel there cancels the restart (CloseQuery) }
+    { the UI font is set as D7 Studio starts (D7Studio.dpr), and the DLL experts are loaded then (a
+      loaded DLL stays loaded): a font changed here, other than the font it runs with, or a changed
+      expert list is offered a restart, one question for both. Closing asks what closing always asks
+      (a debug session, modified files); a Cancel there cancels the restart (CloseQuery) }
     NewName := Settings.ReadString('UI', 'FontName', '');
     NewSize := Settings.ReadInteger('UI', 'FontSize', 0);
-    if (not SameText(NewName, OldName) or (NewSize <> OldSize)) and
-      (not SameText(NewName, UIFontOverride) or (NewSize <> UIFontSizeOverride)) then
-      OfferRestart('The user interface font takes effect when D7 Studio starts again. Restart now?');
+    FontChanged := (not SameText(NewName, OldName) or (NewSize <> OldSize)) and
+      (not SameText(NewName, UIFontOverride) or (NewSize <> UIFontSizeOverride));
+    ExpertsChanged := ExpertListText <> OldExperts;
+    if FontChanged and ExpertsChanged then
+      Changed := 'The user interface font and the changes to the experts take'
+    else if FontChanged then
+      Changed := 'The user interface font takes'
+    else if ExpertsChanged then
+      Changed := 'The changes to the experts take'
+    else
+      Changed := '';
+    if Changed <> '' then
+      OfferRestart(Changed + ' effect when D7 Studio starts again. Restart now?');
   end;
 end;
 

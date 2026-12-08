@@ -150,7 +150,7 @@ implementation
 {$R *.dfm}
 
 uses
-  ToolsAPI, DeskUtil, Clipbrd, GitText, GitUI, GitIde, GitViews;
+  ToolsAPI, DeskUtil, GitText, GitUI, GitIde, GitViews;
 
 const
   { the commands' images (GitIcons.bmp's cells), in the order of the actions' ImageIndex in the .dfm }
@@ -724,7 +724,7 @@ var
   I: Integer;
 begin
   I := DiffList.ItemIndex;
-  if (I >= 0) and (I < Length(FTexts)) then Clipboard.AsText := WideToCodePage(FTexts[I], CP_ACP);
+  if (I >= 0) and (I < Length(FTexts)) then KitSetClipboardText(Handle, FTexts[I]);
 end;
 
 procedure TGitDiffView.DiffListDblClick(Sender: TObject);

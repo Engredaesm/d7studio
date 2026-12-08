@@ -143,6 +143,16 @@ const
   them); Removed and Added count them }
 procedure DiffTexts(const Before, After: string; Context: Integer; Lines: TStrings; out Removed, Added: Integer);
 
+const
+  { the lines of a change the transcript keeps at most (ChangeDiffText) }
+  MaxChangeDiffLines = 400;
+
+{ A change the transcript shows (TAiBlock.Diff), UTF-8, its lines ended by #10: the file (FileName, an IDE string) and
+  the change's title (an IDE string) separated by #9, then the lines of Before against After (IDE strings) with
+  Context lines around the changes, each after its mark - ' ' kept, '-' removed, '+' added, '@' a gap between the parts
+  shown (its text the number of lines left out after the last, else empty). '' when nothing differs }
+function ChangeDiffText(const FileName, Title, Before, After: string; Context: Integer): string;
+
 implementation
 
 
@@ -481,6 +491,7 @@ begin
         BO.PutStr('nativeOwner', B.NativeOwner);
       end;
       if B.Summary <> '' then BO.PutStr('summary', B.Summary);
+      if B.Diff <> '' then BO.PutStr('diff', B.Diff);
       if B.IsContext then BO.PutBool('context', True);
     end;
   end;
@@ -540,6 +551,7 @@ begin
         B.NativeOwner := BO.Str('nativeOwner');
       end;
       B.Summary := BO.Str('summary');
+      B.Diff := BO.Str('diff');
       B.IsContext := BO.Bool('context', False);
     end;
     { what a backend serialized before is not kept: a message read back is serialized anew }
@@ -896,6 +908,36 @@ begin
     Kinds.Free;
     A.Free;
     B.Free;
+  end;
+end;
+
+function ChangeDiffText(const FileName, Title, Before, After: string; Context: Integer): string;
+const
+  Marks: array[DiffSame..DiffAdded] of Char = (' ', '-', '+');
+var
+  L: TStringList;
+  Removed, Added, I, Kind: Integer;
+begin
+  Result := '';
+  L := TStringList.Create;
+  try
+    DiffTexts(Before, After, Context, L, Removed, Added);
+    if Removed + Added = 0 then Exit;
+    Result := IdeToUtf8(FileName) + #9 + IdeToUtf8(Title) + #10;
+    for I := 0 to L.Count - 1 do
+    begin
+      if I = MaxChangeDiffLines then
+      begin
+        Result := Result + '@' + IntToStr(L.Count - I) + #10;
+        Break;
+      end;
+      Kind := Integer(L.Objects[I]);
+      { DiffTexts' gap between the parts it shows }
+      if (Kind = DiffSame) and (L[I] = '...') and (Context >= 0) then Result := Result + '@'#10
+      else Result := Result + Marks[Kind] + IdeToUtf8(L[I]) + #10;
+    end;
+  finally
+    L.Free;
   end;
 end;
 

@@ -62,6 +62,7 @@ type
     FStartPhase: TDbgPhase;
     FStartSig: string;
     FState: string;
+    FAgain: Boolean;         // a step's command given a second time: the IDE had not taken the first
     procedure Poll;
     procedure Report;
     { main thread: the command; FProblem when it cannot be given }
@@ -168,12 +169,37 @@ begin
   Result := (T <> nil) and (T.State = tsStopped);
 end;
 
+{ where the stopped thread T stands: its file and line (none: no source there). RAD Studio's 64-bit IDE gives
+  CurrentFile and CurrentLine of the stop before (none after the first): the call stack's innermost frame there }
+procedure StopPlace(T: IOTAThread; out F: string; out Line: Integer);
+{$IFDEF UNICODE}
+var
+  FrameFile: string;
+  FrameLine: Integer;
+{$ENDIF}
+begin
+  F := T.CurrentFile;
+  Line := T.CurrentLine;
+  {$IFDEF UNICODE}
+  if T.GetCallCount > 0 then
+  begin
+    T.GetCallPos(1, FrameFile, FrameLine);
+    if FrameFile <> '' then
+    begin
+      F := FrameFile;
+      Line := FrameLine;
+    end;
+  end;
+  {$ENDIF}
+end;
 { the debugger's phase, and where the thread stopped (thread, file, line, address) }
 function DebugPhase(out Sig: string): TDbgPhase;
 var
   P: IOTAProcess;
   T: IOTAThread;
   Eip: Cardinal;
+  F: string;
+  Line: Integer;
   {$IFDEF UNICODE}
   Ctx: TOTAThreadContextEx;
   I: Integer;
@@ -206,32 +232,12 @@ begin
   except
     Eip := 0;
   end;
-  Sig := Format('%d|%s|%d|%x', [T.GetOSThreadID, T.CurrentFile, T.CurrentLine, Eip]);
+  { the place as the state's report gives it (StopPlace), not CurrentFile / CurrentLine, which RAD Studio's 64-bit
+    IDE leaves at the stop before }
+  StopPlace(T, F, Line);
+  Sig := Format('%d|%s|%d|%x', [T.GetOSThreadID, F, Line, Eip]);
 end;
 
-{ where the stopped thread T stands: its file and line (none: no source there). RAD Studio's 64-bit IDE gives
-  CurrentFile and CurrentLine of the stop before (none after the first): the call stack's innermost frame there }
-procedure StopPlace(T: IOTAThread; out F: string; out Line: Integer);
-{$IFDEF UNICODE}
-var
-  FrameFile: string;
-  FrameLine: Integer;
-{$ENDIF}
-begin
-  F := T.CurrentFile;
-  Line := T.CurrentLine;
-  {$IFDEF UNICODE}
-  if T.GetCallCount > 0 then
-  begin
-    T.GetCallPos(1, FrameFile, FrameLine);
-    if FrameFile <> '' then
-    begin
-      F := FrameFile;
-      Line := FrameLine;
-    end;
-  end;
-  {$ENDIF}
-end;
 
 { a file the debugger names, with its folder: as it is when it has one, else the active project's }
 function SourcePath(const F: string): string;
@@ -405,12 +411,48 @@ begin
   FState := DebugStateText(True);
 end;
 
-function TDebugRunTool.Wait(Context: TAiToolContext; Seconds: Integer): TDbgOutcome;
+{ the place a DebugPhase signature names: its file and line, without the thread and the registers }
+function SigPlace(const Sig: string): string;
 var
-  Start, Elapsed: Cardinal;
+  P: Integer;
+begin
+  Result := Sig;
+  P := Pos('|', Result);
+  Delete(Result, 1, P);
+  P := Length(Result);
+  while (P > 0) and (Result[P] <> '|') do Dec(P);
+  if P > 0 then SetLength(Result, P - 1);
+end;
+
+{ Sig stops at another line of source than StartSig: a step's own stop (the file's name in any case) }
+function MovedOn(const StartSig, Sig: string): Boolean;
+begin
+  Result := (Pos('|', SigPlace(Sig)) > 1) and not SameText(SigPlace(Sig), SigPlace(StartSig));
+end;
+
+{ a signature's place as the model reads places: Unit1.pas(12); '' without source }
+function PlaceText(const Sig: string): string;
+var
+  P: Integer;
+begin
+  Result := SigPlace(Sig);
+  P := Pos('|', Result);
+  if P <= 1 then Result := ''
+  else Result := ExtractFileName(Copy(Result, 1, P - 1)) + '(' + Copy(Result, P + 1, MaxInt) + ')';
+end;
+
+function TDebugRunTool.Wait(Context: TAiToolContext; Seconds: Integer): TDbgOutcome;
+const
+  { a step still stopped at its old place, never seen running, after this long: given again, once }
+  AgainAfter = 5000;
+var
+  Start, Elapsed, Settle: Cardinal;
   SeenProcess, SeenRun: Boolean;
+  Before: string;
 begin
   Start := GetTickCount;
+  { the place of the poll before: a step's new place counts once two polls agree on it }
+  Before := '';
   { the old place counts before the time is up }
   if FSettle + 200 > Cardinal(Seconds) * 1000 then FSettle := Cardinal(Seconds) * 1000 - 200;
   SeenProcess := FStartPhase <> dpNone;
@@ -439,14 +481,27 @@ begin
       dpStopped:
         begin
           SeenProcess := True;
-          { a stop of its own: seen running since (not at the old place when the command moves - RAD Studio's 64-bit IDE
-            gives the stop before for a while after a step), somewhere else, or still stopped after a while }
-          if (SeenRun and not FMoves) or (FSig <> FStartSig) or (Elapsed >= FSettle) then
+          { a stop of its own: seen running since, or another stop, or still stopped after a while. A step's only at
+            another line of source two polls agree on: RAD Studio's 64-bit IDE gives the stop before for a while after a
+            step - its line in every thread, another thread current at times, one without source too }
+          if (not FMoves and (SeenRun or (FSig <> FStartSig))) or
+            (FMoves and MovedOn(FStartSig, FSig) and SameText(SigPlace(FSig), Before)) or
+            (Elapsed >= FSettle) then
           begin
             Result := doStopped;
             Exit;
           end;
         end;
+    end;
+    if FPhase = dpStopped then Before := SigPlace(FSig) else Before := '';
+    { RAD Studio's 64-bit IDE now and then does not take a step's command (after an evaluation): no run, no new place }
+    if FMoves and not FAgain and not SeenRun and (Elapsed >= AgainAfter) and (FPhase = dpStopped) and
+      not MovedOn(FStartSig, FSig) then
+    begin
+      FAgain := True;
+      Settle := FSettle;
+      Context.RunInMainThread(Act);
+      FSettle := Settle;
     end;
   until Elapsed >= Cardinal(Seconds) * 1000;
   if SeenProcess then Result := doRunning else Result := doNotStarted;
@@ -473,6 +528,7 @@ begin
   FWaits := True;
   FSettle := 1500;
   FMoves := False;
+  FAgain := False;
   Seconds := 0;
   Context.RunInMainThread(Poll);
   FStartPhase := FPhase;
@@ -506,6 +562,11 @@ begin
       'ended at once, or the IDE shows why it did not start (a message box, the Messages view).', [Seconds]);
   end;
   if Outcome <> doEnded then Text := Text + #10 + FState;
+  if FMoves and (PlaceText(FStartSig) <> '') then Text := Text + #10'The step began at ' + PlaceText(FStartSig) + '.';
+  if FAgain then Text := Text + ' The IDE did not take the step''s command at first; it was given again.';
+  if (Outcome = doStopped) and FMoves and not MovedOn(FStartSig, FSig) then
+    Text := Text + #10'It is still where it was before the step: the step may not have ended yet (debug_state shows ' +
+      'where it is now), or the line runs again (a loop on one line).';
   if Outcome = doRunning then
     Text := Text + #10'It stops at a breakpoint or an exception; debug_state shows where, debug_control pauses or ends it.';
   Res.Ok(Text, Says[Outcome]);
@@ -810,11 +871,11 @@ begin
     Exit;
   end;
   Action := FInput.Str('action');
-  { a step always stops elsewhere: RAD Studio's 64-bit IDE goes on reporting the old stop for a while, so the old place
-    counts only after longer }
+  { a step mostly stops elsewhere: RAD Studio's 64-bit IDE goes on reporting the old stop for a while - more than 10
+    seconds once -, so the old place counts only at the end of the time given (Wait keeps it within it) }
   if (Action = 'step_over') or (Action = 'trace_into') then
   begin
-    FSettle := 10000;
+    FSettle := 600000;
     FMoves := True;
   end;
   Stopped := IsStopped(DebugThread(P));

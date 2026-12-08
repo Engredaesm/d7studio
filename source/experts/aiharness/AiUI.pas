@@ -11,8 +11,8 @@
 unit AiUI;
 
 { The look of the AI harness's windows, after D7 Studio's views: flat frames and tool bars, the
-  IDE's fonts, Visual Studio's images, the view's status line, the transcript's rich text -
-  ..\kit\KitUI.inc, shared with the other experts. }
+  IDE's fonts, IntelliJ's images, the view's status line - ..\kit\KitUI.inc, shared with the other experts (the
+  transcript is AiBlocks'). }
 
 interface
 
