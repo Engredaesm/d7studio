@@ -1,8 +1,10 @@
 /* The AI harness's resources: its images (IntelliJ's and D7 Studio's), AiIcons.bmp, a row of 16 x 16
    cells in the order of AiChatWin's constants ai..., and AiIconsDark.bmp, the same drawn from IntelliJ's dark
-   variants for a dark theme; and the provider catalog it was built with,
-   providers.json (AiCatalog). brcc32 compiles this script into AiIcons.res, which AiHarness.dpk
+   variants for a dark theme; the provider catalog it was built with,
+   providers.json (AiCatalog); and its guide, AiHelp.md, made from D7 Studio's help topics of the assistant
+   (AiCommands.HelpGuide, the command /help). brcc32 compiles this script into AiIcons.res, which AiHarness.dpk
    links. */
 AIICONS RCDATA "AiIcons.bmp"
 AIICONSDARK RCDATA "AiIconsDark.bmp"
 AIPROVIDERS RCDATA "providers.json"
+AIHELP RCDATA "AiHelp.md"
