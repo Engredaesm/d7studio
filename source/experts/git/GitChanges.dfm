@@ -136,6 +136,7 @@ object GitChangesView: TGitChangesView
         Left = 250
         Top = 0
         Action = aSettings
+        Caption = 'Se&ttings'
       end
     end
   end

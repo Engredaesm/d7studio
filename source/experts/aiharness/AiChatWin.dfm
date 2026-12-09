@@ -70,6 +70,7 @@ object AiChatWindow: TAiChatWindow
         Left = 54
         Top = 0
         Action = aChanges
+        Caption = 'C&hanges'
         AutoSize = True
       end
       object Sep2: TToolButton
@@ -82,6 +83,7 @@ object AiChatWindow: TAiChatWindow
         Left = 77
         Top = 0
         Action = aSettings
+        Caption = 'Se&ttings'
         AutoSize = True
       end
     end
@@ -199,7 +201,7 @@ object AiChatWindow: TAiChatWindow
         Left = 8
         Top = 8
         Width = 576
-        Height = 73
+        Height = 95
         Align = alClient
         BorderStyle = bsNone
         Font.Charset = DEFAULT_CHARSET
@@ -208,54 +210,46 @@ object AiChatWindow: TAiChatWindow
         Font.Name = 'Consolas'
         Font.Style = []
         ParentFont = False
+        PopupMenu = InputMenu
         TabOrder = 0
         OnChange = InputChange
         OnClick = InputClick
         OnKeyDown = InputKeyDown
         OnKeyPress = InputKeyPress
       end
-      object InputFoot: TPanel
-        Left = 8
+      object ActionBar: TToolBar
+        Left = 515
         Top = 81
-        Width = 576
+        Width = 69
         Height = 22
-        Align = alBottom
-        BevelOuter = bvNone
+        Align = alNone
+        Anchors = [akRight, akBottom]
+        AutoSize = True
         Color = clWindow
-        ParentBackground = False
+        DisabledImages = IconsDisabled
+        EdgeBorders = []
+        Flat = True
+        Images = Icons
+        ParentColor = False
+        ParentShowHint = False
+        ShowHint = True
         TabOrder = 1
-        object ActionBar: TToolBar
-          Left = 520
+        Wrapable = False
+        object AttachButton: TToolButton
+          Left = 0
           Top = 0
-          Width = 56
-          Height = 22
-          Align = alRight
-          AutoSize = True
-          Color = clWindow
-          DisabledImages = IconsDisabled
-          EdgeBorders = []
-          Flat = True
-          Images = Icons
-          ParentColor = False
-          ParentShowHint = False
-          ShowHint = True
-          TabOrder = 0
-          Wrapable = False
-          object AttachButton: TToolButton
-            Left = 0
-            Top = 0
-            Action = aAttach
-          end
-          object StopButton: TToolButton
-            Left = 23
-            Top = 0
-            Action = aStop
-          end
-          object SendButton: TToolButton
-            Left = 46
-            Top = 0
-            Action = aSend
-          end
+          Action = aAttach
+          Caption = 'Atta&ch File'
+        end
+        object StopButton: TToolButton
+          Left = 23
+          Top = 0
+          Action = aStop
+        end
+        object SendButton: TToolButton
+          Left = 46
+          Top = 0
+          Action = aSend
         end
       end
     end
@@ -416,6 +410,49 @@ object AiChatWindow: TAiChatWindow
       ImageIndex = 14
       OnExecute = aFindCloseExecute
     end
+    object aInputUndo: TAction
+      Caption = '&Undo'
+      Hint = 'Undo the last change of the message'
+      ShortCut = 16474
+      OnExecute = InputEditExecute
+      OnUpdate = InputEditUpdate
+    end
+    object aInputCut: TAction
+      Caption = 'Cu&t'
+      Hint = 'Cut the selected text of the message'
+      ShortCut = 16472
+      OnExecute = InputEditExecute
+      OnUpdate = InputEditUpdate
+    end
+    object aInputCopy: TAction
+      Caption = '&Copy'
+      Hint = 'Copy the selected text of the message'
+      ImageIndex = 5
+      ShortCut = 16451
+      OnExecute = InputEditExecute
+      OnUpdate = InputEditUpdate
+    end
+    object aInputPaste: TAction
+      Caption = '&Paste'
+      Hint = 'Paste text into the message, or attach the picture on the clipboard (Ctrl+V, Shift+Insert)'
+      ShortCut = 16470
+      OnExecute = InputEditExecute
+      OnUpdate = InputEditUpdate
+    end
+    object aInputDelete: TAction
+      Caption = '&Delete'
+      Hint = 'Delete the selected text of the message'
+      OnExecute = InputEditExecute
+      OnUpdate = InputEditUpdate
+    end
+    object aInputSelectAll: TAction
+      Caption = 'Select &All'
+      Hint = 'Select the whole message'
+      ImageIndex = 6
+      ShortCut = 16449
+      OnExecute = InputEditExecute
+      OnUpdate = InputEditUpdate
+    end
   end
   object Icons: TImageList
     Left = 64
@@ -515,5 +552,34 @@ object AiChatWindow: TAiChatWindow
   object ChatsMenu: TPopupMenu
     Left = 224
     Top = 64
+  end
+  object InputMenu: TPopupMenu
+    Images = Icons
+    Left = 464
+    Top = 64
+    object miInputUndo: TMenuItem
+      Action = aInputUndo
+    end
+    object miInputSep1: TMenuItem
+      Caption = '-'
+    end
+    object miInputCut: TMenuItem
+      Action = aInputCut
+    end
+    object miInputCopy: TMenuItem
+      Action = aInputCopy
+    end
+    object miInputPaste: TMenuItem
+      Action = aInputPaste
+    end
+    object miInputDelete: TMenuItem
+      Action = aInputDelete
+    end
+    object miInputSep2: TMenuItem
+      Caption = '-'
+    end
+    object miInputSelectAll: TMenuItem
+      Action = aInputSelectAll
+    end
   end
 end

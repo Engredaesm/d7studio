@@ -564,6 +564,9 @@ Delphi 7 has none of them.
   path, opens Explorer or a command prompt there and searches the folder with _Find in Files_. _Locate
   Active File_ and _Follow the Editor_ find the file being edited.
 - **Drop files on the Project Manager** to add units and resource scripts to the active project.
+- **The Project Manager's menu fits the node you right-click**: the group's commands on the group, a project's on a
+  project, a file's on a unit, with nothing that does not apply. On a package it also has _Install_ and _Uninstall_,
+  for any package of the group or opened beside it, active or not.
 - **Sources in UTF-8 or UTF-16 compile.** D7 Studio gives Delphi 7's compiler a copy in the system
   code page; Delphi 7 compiles code-page text only and stops at a byte order mark. A character the
   code page lacks in a string or in code is reported as a warning on its line in _Messages_, and so
@@ -846,8 +849,8 @@ among them, and Delphi 1-3's experts and version control managers. What is new:
   (Changes), its cost kept under a limit you set. The files its conversation names - a tool's file, search hits,
   errors, the files of its answers - are links that open the file in the editor at their line; each change shows its lines in the conversation, a code block has Copy and Insert at Cursor, a table is drawn as a table, the tools that only read fold into one line, while it works a line at its foot says what it does, and longer work keeps a task list above the message box, and the next message's pictures and `@` files show there as
   chips you can take away; Attach, Stop and Send lie at the box's bottom right, and the mode, the model and the effort
-  are links in the window's status line. Its window has the colours and marks of Claude Code in a terminal - dark or
-  light, a dot before each answer and tool in its state's colour -, its conversation in Courier New 9 or a font you choose. Ctrl+F finds text in
+  are links in the window's status line. Its window is light or dark, with a dot before each answer and tool in its
+  state's colour, its conversation in Courier New 9 or a font you choose. Ctrl+F finds text in
   the whole conversation, folded rows too; Up and Down in the box bring back your earlier messages; each turn ends
   with its time and tokens; and the taskbar button flashes when the assistant needs you while you work
   elsewhere. It follows the

@@ -11,6 +11,34 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.9.3.2]
+
+### Added
+
+- **IDE**
+  - Project Manager:
+    - *Install* and *Uninstall* on a package's node, for any package of the group or beside it.
+    - *Open*, *Remove From Project*, *Save* and *Save As...* on a unit's node, as in Delphi 7.
+
+### Changed
+
+- **IDE**
+  - Project Manager: the context menu shows only the commands of the node you right-click.
+- **Experts**
+  - AI Assistant: the light colour scheme is Windows' light colours again, with the earlier look of your messages and
+    of inline code.
+
+### Fixed
+
+- **Experts**
+  - AI Assistant:
+    - Ctrl+V and the message box's context menu paste a screenshot (only Shift+Insert did); the box has its own
+      menu - Undo, Cut, Copy, Paste, Delete, Select All.
+    - In RAD Studio it no longer takes the project for Delphi 7 code: it works with RAD Studio's language, its unit
+      scope names (`Winapi.Windows`, `System.SysUtils` ...) and the project's `.dproj`.
+  - In RAD Studio: the AI Assistant's and the Git expert's menu items show their own icons (they all showed the same
+    blank one).
+
 ## [1.9.3.1]
 
 ### Changed
@@ -19,7 +47,7 @@ installing in [README.md](source/README.md).
   - The default font is Courier New 9 (Editor Options' *Size* (Default), 10 before).
 - **Experts**
   - AI Assistant:
-    - The colours and marks of Claude Code in a terminal: dark by default, or light (Settings' *Colour scheme*); a dot
+    - The colours and marks of Claude Code in a terminal: light by default, or dark (Settings' *Colour scheme*); a dot
       before each answer and tool line in its state's colour, a corner before a result, `>` before your messages; the
       light colours' diffs in D7 Studio's colours; the scroll bar in the window's colours.
     - Settings' new *Window* group in one row: *Colour scheme*, *Conversation font* (Courier New 9 by default), the sound.
@@ -1750,7 +1778,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.1...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.2...HEAD
+[1.9.3.2]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.1...v1.9.3.2
 [1.9.3.1]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.0...v1.9.3.1
 [1.9.3.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.2.0...v1.9.3.0
 [1.9.2.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.1.0...v1.9.2.0

@@ -161,6 +161,7 @@ type
     function IsLibrary: Boolean;             // of the source last parsed (Load, ParseSource)
     function IsPackage: Boolean;             // a .dpk
     function IsRunOnly: Boolean;             // a package with {$RUNONLY}: cannot be installed
+    function IsDesignPackage: Boolean;       // a Win32 package: the IDE can install it (a Win64 build never is one)
     { the folders of a package's .bpl and .dcp: the options (Directories), else Delphi 7's
       (Tools | Environment Options | Library: Projects\Bpl) }
     function PackageOutputDir: string;
@@ -2625,6 +2626,11 @@ end;
 function TSdProject.IsRunOnly: Boolean;
 begin
   Result := IsPackage and FRunOnly;
+end;
+
+function TSdProject.IsDesignPackage: Boolean;
+begin
+  Result := IsPackage and (Platform = spWin32);
 end;
 
 { a package folder option as the compiler gets it: the project's - a Win64 build into its subfolder Win64 -, else

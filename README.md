@@ -24,10 +24,10 @@ current Windows API.
 <td align="center"><a href="screenshots/09-git-v3.png"><img src="screenshots/09-git-v3.png" width="200" alt="The Git expert: the changes and the commit message, the history of the commits and a diff"></a><br><sub>Git</sub></td>
 </tr></tbody>
 <tbody><tr>
-<td align="center"><a href="screenshots/10-ai-new-chat-v2.png"><img src="screenshots/10-ai-new-chat-v2.png" width="200" alt="A new chat of the AI assistant: commands to begin with, sub-agents among them, and under the message box the mode, the model and the effort"></a><br><sub>AI: a new chat</sub></td>
-<td align="center"><a href="screenshots/11-ai-approve-v2.png"><img src="screenshots/11-ai-approve-v2.png" width="200" alt="The AI assistant asks before a change: the lines it adds to the unit, with Allow, Allow All, Deny and Edit Text in the conversation"></a><br><sub>AI: changes approved first</sub></td>
-<td align="center"><a href="screenshots/12-ai-code-block-v2.png"><img src="screenshots/12-ai-code-block-v2.png" width="200" alt="The AI assistant's answer with a code block (Copy, Insert at Cursor) and its task list above the message box"></a><br><sub>AI: code and task list</sub></td>
-<td align="center"><a href="screenshots/13-ai-tools-v2.png"><img src="screenshots/13-ai-tools-v2.png" width="200" alt="The AI assistant's reasoning and the tool calls that read the project, opened from their folded lines"></a><br><sub>AI: reasoning and tools</sub></td>
+<td align="center"><a href="screenshots/10-ai-new-chat-v4.png"><img src="screenshots/10-ai-new-chat-v4.png" width="200" alt="A new chat of the AI assistant: commands to begin with, sub-agents among them, and under the message box the mode, the model and the effort"></a><br><sub>AI: a new chat</sub></td>
+<td align="center"><a href="screenshots/11-ai-approve-v4.png"><img src="screenshots/11-ai-approve-v4.png" width="200" alt="The AI assistant asks before a change: the lines it adds to the unit, with Allow, Allow All, Deny and Edit Text in the conversation"></a><br><sub>AI: changes approved first</sub></td>
+<td align="center"><a href="screenshots/12-ai-code-block-v3.png"><img src="screenshots/12-ai-code-block-v3.png" width="200" alt="The AI assistant's answer with a code block (Copy, Insert at Cursor) and its task list above the message box"></a><br><sub>AI: code and task list</sub></td>
+<td align="center"><a href="screenshots/13-ai-tools-v3.png"><img src="screenshots/13-ai-tools-v3.png" width="200" alt="The AI assistant's reasoning and the tool calls that read the project, opened from their folded lines"></a><br><sub>AI: reasoning and tools</sub></td>
 </tr></tbody>
 </table>
 </div>
@@ -118,8 +118,8 @@ Uninstalling takes the packages and library paths out again.
   searches the web and reads web pages. You can steer it with a message while it works. For larger work it hands
   independent tasks to up to four sub-agents that work at the same time - on a cheaper model if you like -, their
   changes shown to you as its own, and when
-  it needs your choice it asks you with answers to click. Its window has the colours and marks of Claude Code in a
-  terminal, dark or light.
+  it needs your choice it asks you with answers to click. Its window is light or dark, with a dot before each answer
+  and tool in its state's colour.
   It talks to Claude, OpenAI, OpenRouter or a model on your own computer (Ollama, LM Studio); it has slash
   commands, `@` to hand it a file (its attachments shown above the box), Ctrl+F to find in the conversation, your
   earlier messages on Up, an Ask mode that only explains and plans, and its commands in the code

@@ -427,8 +427,8 @@ object AiSettingsDialog: TAiSettingsDialog
       ItemHeight = 15
       TabOrder = 0
       Items.Strings = (
-        'Dark'
-        'Light')
+        'Light theme'
+        'Dark theme')
     end
     object FontNameCombo: TComboBox
       Left = 326
@@ -443,7 +443,7 @@ object AiSettingsDialog: TAiSettingsDialog
     object FontSizeCombo: TComboBox
       Left = 502
       Top = 20
-      Width = 64
+      Width = 84
       Height = 23
       Style = csDropDownList
       DropDownCount = 16
@@ -451,9 +451,9 @@ object AiSettingsDialog: TAiSettingsDialog
       TabOrder = 2
     end
     object SoundCheck: TCheckBox
-      Left = 584
+      Left = 604
       Top = 22
-      Width = 299
+      Width = 279
       Height = 19
       Caption = 'Play a sou&nd when the assistant needs you'
       TabOrder = 3

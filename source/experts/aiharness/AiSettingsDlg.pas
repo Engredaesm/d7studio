@@ -23,8 +23,8 @@ unit AiSettingsDlg;
   before reading one, the sites allowed; AiGitTools: git.exe, empty: found) - and which list of providers and models
   applies: the one the harness came with, or the user's own (AiCatalog.ProviderFile), which Edit the List opens after
   the values are saved; the model of sub-agents (AgentModel, empty: the chat's), a cheaper one for their side work; the
-  chat window's colours (Colours: Claude Code's dark or light ones, or those of the IDE's theme) and its conversation's
-  font (FontName, FontSize: (Default) the code editor's, as in D7 Studio's Options - the kit's KitFillFontChoice). In
+  chat window's colours (Colours: the dark or the light scheme) and its conversation's
+  font (FontName, FontSize: (Default) the code editor's, as in D7 Studio's Options - the kit's AiFillFontChoice). In
   six group boxes in
   two columns - Model, Connection, Providers | Limits, Tools, Sub-agents - and Window across both, on clWindow; the
   buttons in a footer below a flat line; the IDE's font (AiUI). }
@@ -131,11 +131,11 @@ begin
     D.CostEdit.Text := DollarText(CostLimitSetting);
     D.CheckBuildCheck.Checked := CheckAfterChangesSetting;
     D.SoundCheck.Checked := SoundWhenNeededSetting;
-    { the box: Dark, then Light }
-    D.ColoursCombo.ItemIndex := Ord(not ColoursDark(Settings.ReadString(ColoursName, '')));
-    KitFillFontChoice(D.FontNameCombo, D.FontSizeCombo, ConversationFontSizes);
+    { the box: Light theme, then Dark theme }
+    D.ColoursCombo.ItemIndex := Ord(ColoursDark(Settings.ReadString(ColoursName, '')));
+    AiFillFontChoice(D.FontNameCombo, D.FontSizeCombo, ConversationFontSizes);
     ReadConversationFont(Settings, FontName, FontSize);
-    KitShowFontChoice(D.FontNameCombo, D.FontSizeCombo, FontName, FontSize);
+    AiShowFontChoice(D.FontNameCombo, D.FontSizeCombo, FontName, FontSize);
     D.SearchCheck.Checked := Settings.ReadBool(WebSearchSetting, True);
     D.FetchCheck.Checked := Settings.ReadBool(WebFetchSetting, True);
     D.AskCheck.Checked := Settings.ReadBool(WebAskSetting, False);
@@ -341,9 +341,9 @@ begin
   FSettings.WriteString('CostLimit', DollarText(Cost));
   FSettings.WriteBool('CheckAfterChanges', CheckBuildCheck.Checked);
   FSettings.WriteBool(SoundWhenNeededName, SoundCheck.Checked);
-  FSettings.WriteString(ColoursName, ColoursValues[ColoursCombo.ItemIndex <> 1]);
-  FSettings.WriteString(FontNameSetting, KitFontChoiceName(FontNameCombo));
-  FSettings.WriteInteger(FontSizeSetting, KitFontChoiceSize(FontSizeCombo));
+  FSettings.WriteString(ColoursName, ColoursValues[ColoursCombo.ItemIndex = 1]);
+  FSettings.WriteString(FontNameSetting, AiFontChoiceName(FontNameCombo));
+  FSettings.WriteInteger(FontSizeSetting, AiFontChoiceSize(FontSizeCombo));
   FSettings.WriteBool(WebSearchSetting, SearchCheck.Checked);
   FSettings.WriteBool(WebFetchSetting, FetchCheck.Checked);
   FSettings.WriteBool(WebAskSetting, AskCheck.Checked);

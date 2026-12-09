@@ -22,7 +22,7 @@ uses
 const
   SettingsSubKey = 'AI Harness';
   SoundWhenNeededName = 'SoundWhenNeeded';
-  { the chat window's colours: Dark (the default) or Light (AiUI's ColoursValues) }
+  { the chat window's colours: Light (the default) or Dark (AiUI's ColoursValues) }
   ColoursName = 'Colours';
   { the conversation's and the input box's font: its name ('': the code editor's; no setting: Courier New) and size
     (0 or no setting: 9) - ReadConversationFont }
@@ -235,7 +235,7 @@ const
 procedure ReadTrustedSettings(L: TStrings);
 begin
   L.Clear;
-  KitSplitFields(HarnessSettings.ReadString(TrustedSetting, ''), '|', L);
+  AiSplitFields(HarnessSettings.ReadString(TrustedSetting, ''), '|', L);
   if (L.Count = 1) and (L[0] = '') then L.Clear;
 end;
 
