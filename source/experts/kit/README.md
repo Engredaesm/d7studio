@@ -120,6 +120,68 @@ list with their alpha straight: comctl32 6 multiplies by it itself as it draws. 
 it switches the theme as a user does (Tools | Options, the IDE Style page, Save - the dialog driven from a timer) and
 back, and checks the expert's views each time.
 
+**A scheme of its own.** A window may be painted in colours of its own instead of the IDE's, in every IDE alike:
+`KitSetScheme(Root, Scheme, Exclude)` gives the root (the AI harness's chat window) - but the controls
+`Exclude` leaves out, with what lies in them (its tool bar, its composer's row) - a `TKitScheme`: the system
+colours the kit paints with (`clWindow`, `clBtnFace`, `clHighlight`, `clBtnShadow` ...) mapped to its own, its dark
+flag, and the colours of its roles (`KitAccent`, `KitErrorColor`, `KitOkColor`, `KitAskColor`, a diff's grounds in
+`KitDiffColors`) -, which does not follow the IDE's theme. Two halves, nothing painted twice:
+- the controls' own colours (`Color`, `Font.Color`, a `TShape`'s pen and brush) that are system colours are set to the
+  scheme's - the ones they had at the first call kept and mapped again at the next (call it first, while the controls
+  have the `.dfm`'s colours, and again for the controls made since); a colour a control takes from its parent is left
+  to it - a control left out takes the IDE's of its own, so that what lies in it inherits those (every control's kept
+  first, before any changes); RAD Studio's style is kept off their ground and text (`StyleElements`); a change of RAD Studio's theme
+  applies it again (`ApplyKitTheme`);
+- the kit's own drawing goes through `KitColor` as ever, and while it paints a control in the root, `KitColor` maps
+  through the scheme: `KitSchemeMessage` enters the control's scheme (`KitEnterScheme`, `KitLeaveScheme`) for the
+  messages that paint it - `WM_PAINT`, `WM_NCPAINT`, `WM_ERASEBKGND`, `WM_PRINTCLIENT`, `WM_NCACTIVATE`,
+  `CM_COLORCHANGED`, a custom draw's `CN_NOTIFY` - and for no other: a click that opens a dialog runs outside it, so the
+  dialog keeps the IDE's colours. Every `TKitWindowHook` goes through it, and so do `TKitBlockView`, `TKitNewTextBox`
+  and `KitSplitGap`; a new control of the kit that paints itself does too, never a scheme of its own. The flat frame of
+  `KitFlatFrame` is the view's chrome and stays in the IDE's colours round a control in a scheme, as the frame of the
+  bar's row it continues.
+A scheme may also give its root a code font of its own (`CodeFontName`, `CodeFontSize`; '' the code editor's): the
+kit's controls in the code font take it through `KitViewCodeFont` - `TKitBlockView`, `TKitRichView`, the controls
+`KitUseIdeFont` gives the code font -, when they are made and at the notice they follow the editor's font by, which
+`KitSetScheme` sends the root's windows too.
+`KitBitmapIcons` takes a second pair of image lists for the bars that lie in a scheme, made in it (its dark icons),
+while the other bars, the menus and the actions keep the IDE's; `KitBitmapImages`' `Scope` does the same for one list, again when RAD
+Studio's theme changes. Popup menus stay the IDE's.
+
+**A scroll bar drawn by its control.** Windows draws the scroll bars of an ordinary window in its own theme, light, whatever
+the window's colours (a window theme such as `DarkMode_Explorer` does not reach them), so a control of the kit that
+scrolls itself draws one instead: `TKitScrollBar`, a slim thumb in a column at the control's right edge, in the colours
+the control is painted in (a scheme's too), wider under the pointer, dragged or paged with the mouse. The control gives it
+its column and range, paints it after its content and gives it the mouse first; `TKitBlockView` puts it in its right
+margin (no `WS_VSCROLL`).
+
+**A font chosen as in D7 Studio's Options.** `KitFillFontChoice`, `KitShowFontChoice`, `KitFontChoiceName` and
+`KitFontChoiceSize`: a name box and a size box, each beginning with *(Default)* ('' / 0) - D7 Studio's own routines are in its
+EXE, which the experts cannot use (they load in Delphi 7's and RAD Studio's IDEs too).
+
+**A view's own status line.** `TKitStatusLine`, made in code (`alBottom`), is drawn exactly as D7 Studio's view status line
+(its `UIDrawViewStatus`): the face colour, a flat line at its left, right and bottom (in D7 Studio only: a view has no
+frame in the other IDEs - `KitFrameView` leaves the body without a border and the bar row without lines there), as high
+as the font's text and 6 px,
+the text 4 px in from its sides, shortened in its middle - in the IDE's colours, in every IDE (in D7 Studio the dock's
+strip, which shows text alone, stays empty for the view: `KitViewStatus`). At its right, links (`AddLink`): each an
+action's caption in the line's text colour, grey while disabled, a grey dot (`KitDot`) between two, underlined with the hand under the
+pointer, no hint, a click running the action; `Show` updates the links' actions at once; the actions updated as the VCL updates a control's
+(`InitiateAction`); `DropMenu` drops a menu under a link. `Show` sets the text, `TextHint` its hint; `LowerCaseLinks` shows the links in lower case. The AI harness's
+window has it; the Git expert's views may take it the same way.
+
+**Buttons faded until pointed at.** `KitFadeBarImages`: a bar's images at an opacity (`KitBitmapImages`' `Opacity`, again
+on a theme change), the whole ones as its hot images.
+
+**A terminal's marks.** `TKitBlockView.Markers` draws Claude Code's marks instead of the glyphs: a row's state a dot -
+the text's colour blinking while it runs, `KitOkColor`, `KitErrorColor`, `KitAskColor` -, a grey corner before an open
+row's result, under its dot, and a block's `Marker` (`kmBullet` a dot, `kmPrompt` a `>`, `kmBlank` only its column): a
+plain block's column is the rows' glyph column, so its mark lies under their dots and its text in line with theirs; a
+card's lies inside its padding. Every line of `TKitLayout` has its largest font's capitals in its middle (`LayPara`
+puts the baseline there: the gap below a line and the descent shared out above and below the text, so a selection,
+which fills the line, has its text in the middle), and each mark lies on its first line's middle (`FirstLineMiddle`). The work
+strip's text is in the accent colour.
+
 ## Rules
 
 - The shared names begin with `Kit` (`KitFlatToolBar`, `TKitRichView`, `TKitStringBuilder` ...).

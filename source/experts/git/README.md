@@ -42,7 +42,8 @@ bar, a tool bar with flat buttons on the view's grey ground inside one flat 1 px
 parts inside it without frames of their own - Changes' message and list, History's commits, the commit's text and
 its files - divided by a grey strip between two lines (the one under the message and the one over the commit's text
 move them), and the
-status line at the foot of the view. In Delphi 7 each view has a status line of its own. Every button
+status line at the foot of the view - each view's own in every IDE (the kit's `TKitStatusLine`, drawn as D7 Studio's view
+status line; D7 Studio's dock strip stays empty for them). Every button
 shows the image of its command - Fetch, Pull, Push, Branch, Stash ... from JetBrains' IntelliJ
 icons, as D7 Studio's icons -, greyed as
 Visual Studio greys it when the command is not available. Each button's hint names it.
@@ -151,7 +152,7 @@ The code editor's local menu ends with **Git**:
 | `GitText`, `GitProcess`, `GitUI`, `GitIde` | The code shared with the AI harness: text, console programs, the views' look, the Open Tools API (`..\kit\*.inc`, `..\kit\README.md`) |
 | `GitCore` | Git without the IDE: finding and running `git.exe`, a repository's commands, git's output read (status, branches, log, a commit's files, diffs, blame, stashes) |
 | `GitHost` | The expert in the IDE: its settings, the repository of the active project, the commands run in a worker thread, the watching of the work tree, saving and reading again the editor's files, the questions and messages to the user |
-| `GitViews` | What the views share: the branch's text, a changed file drawn in a list, the views' registration and status line, the editor's text of a file as git compares it |
+| `GitViews` | What the views share: the branch's text, a changed file drawn in a list, the views' registration, the editor's text of a file as git compares it |
 | `GitChanges` | The Git view |
 | `GitHistory` | The Git History view |
 | `GitDiff` | The Git Diff view: diffs and blame |

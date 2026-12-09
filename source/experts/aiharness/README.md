@@ -169,20 +169,17 @@ The format (`"format": 1`; a list of another format is not read):
   ground and shows images of its own (IntelliJ's, as D7 Studio's; the IDE's icons are not used). One flat 1 px frame runs from the
   tool bar round the conversation and the composer below it; the two have no frames of their own and lie on either
   side of a grey strip between two lines, which moves them.
-- **The composer**: the input box, without a frame of its own, and under it, after a 1 px line along the whole width, a
-  row in the IDE's font - the mode of the next messages (**Agent** / **Ask**), the model they go to (the providers), the
-  effort they go with (**Effort: high** ...: the levels of the provider, as Settings' *Effort*; hidden for a provider
-  without levels), separated by lines, each a button that drops its menu under it; then **Attach** (a file dialog:
-  pictures go with the next message, other files are named with `@`, as dropped ones) and **Send**, which is **Stop**
-  - all of them as high, the row as high as them (`FitComposerRow`: a form laid out for a small UI font lowers it) -
-  while the assistant works (their visibility set where the work starts and ends: the VCL updates an action only for a
-  visible control). Its row's panels carry the kit's
-  `KitEditGround` tag, so RAD Studio's theme gives them the edit's colour, from the IDE's start on. Links, the working
-  spinner and other accent marks take Windows' link colour, else the text colour, where the theme's highlight is too
-  pale on the ground (RAD Studio's light theme). The dialogs' boxes keep Windows' themed frame, as D7 Studio's own dialogs do, so the focused one shows. The conversation and the
-  input box are in the code editor's font - one font name for all their text, headings larger, the small lines smaller
-  -, the rest in the IDE's font (its Editor Options; a change there shows at once, also in the text already in the
-  transcript - in Delphi 7 and RAD Studio within a second).
+- **The composer** (2026-12-09): the input box, without a frame of its own, and at its bottom right **Attach** (a file
+  dialog: pictures go with the next message, other files are named with `@`, as dropped ones), **Stop** (always there,
+  enabled while the assistant works) and **Send**, on its ground, their icons faded until the pointer is over them (the
+  kit's `KitFadeBarImages`: the faded images, the whole ones as the hot ones). **The status line** is the window's own in
+  every IDE, D7 Studio's too (the kit's `TKitStatusLine`, drawn as D7 Studio's view status line, in the IDE's colours): the chat's figures at its left, and at
+  its right as links (`TKitStatusLine.AddLink`: the actions `aMode`, `aModel`, `aEffort`; `DropMenu`) the mode of the next messages (**Agent** / **Ask**), the model they go to (the
+  providers) and the effort they go with (**high** ..., the level alone: the levels of the provider, as Settings' *Effort*; hidden
+  for a provider without levels), separated by grey dots, each dropping its menu under it; the input box's foot is as high as its buttons (`FitInputFoot`: a form laid out for a small UI font lowers it). The dialogs' boxes keep Windows' themed frame, as D7 Studio's own dialogs do, so the focused one shows. The conversation and the
+  input box are in Courier New 9 by default (Settings' *Conversation font*) - one font name for all their text, headings larger, the small lines smaller
+  -, the rest in the IDE's font; with *(Default)* the code editor's (its Editor Options; a change there shows at once,
+  also in the text already in the transcript - in Delphi 7 and RAD Studio within a second).
 - **The transcript is a view of blocks** (the experts' kit's `TKitBlockView`, `..\kit\KitBlocks.inc`, painted by
   itself with GDI, so it is the same in Delphi 7's IDE, D7 Studio and RAD Studio's): your messages in shaded cards; the
   answer's Markdown - headings, **bold**, `inline code`, lists whose lines hang after their mark -; a code block in a box
@@ -198,9 +195,25 @@ The format (`"format": 1`; a list of another format is not read):
   read_file*, *Waiting for your approval*), the seconds and *Esc to stop*. After a turn that stopped short a
   **Continue** button follows it; after an answer in Ask mode **Go Ahead**. A new chat shows D7 Studio's repository as a link after its title (a click opens it in the browser), the provider and
   model of its first message, what to do - sub-agents mentioned - and seven commands to begin with (`/explain`, `/fix`, `/review`,
-  `/document`, `/tests`, `/fix-errors`, `/agents` as *Review the project with sub-agents*). The colours are the theme's when painted (RAD Studio's dark theme too).
-- **The model button** of the composer shows the model of the next message, its hint the provider and model
-  (`Claude (Anthropic API) · claude-opus-5-5`); its menu lists the providers, each with the model of its settings, the
+  `/document`, `/tests`, `/fix-errors`, `/agents` as *Review the project with sub-agents*).
+- **Claude Code's colours and marks** (2026-12-09): the window - the transcript, the task list, the attachments, the
+  input box, the find bar; not the tool bar at the top nor the status line, which keep the IDE's colours (`KitSetScheme`'s `Exclude`) - is painted in the colours of Claude Code in a terminal
+  (`AiUI.ClaudeScheme`, through the kit's `KitSetScheme`): its dark theme on Windows Terminal's ground (`#0C0C0C`, text
+  `#CCCCCC`) or its light one, Claude's orange (`#D77757`) for the accent, the selection, the find's marks and the
+  buttons you answer with, its green, red and blue-violet for a success, an error and a question, its diff grounds.
+  Settings' *Colour scheme* (the setting `Colours`: `Dark`, the default, or `Light`; it does not follow the IDE's
+  theme) chooses it; a change applies at once. The bars' icons are drawn for it (dark ones on the dark
+  ground), the menus' stay the IDE's, and so do the menus and the dialogs. The transcript, the task list and the
+  attachments show the terminal's marks (`TKitBlockView.Markers`): a dot begins each answer - only its first part, an
+  answer's later text and tables keep its column (`AnswerMarker`) - and each tool's line, in its state's colour,
+  blinking while it runs; a grey corner begins an open line's result; `>` your messages. In D7 Studio the dock's caption
+  stays the IDE's. The transcript's scroll bar is the kit's `TKitScrollBar`, drawn in its colours. Settings'
+  *Conversation font* - a name and a size, each *(Default)* or a font of its own, as D7 Studio's Options (the kit's
+  `KitFillFontChoice`; the settings `FontName`, `FontSize`: '' the code editor's name, 0 size 9, none Courier New 9 -
+  `AiHost.ReadConversationFont`) - gives the transcript, the task
+  list, the attachments and the input box their font (the scheme's `CodeFontName` / `CodeFontSize`, the kit's
+  `KitViewCodeFont`); Windows Terminal's is Cascadia Mono 12.
+- **The model link** of the status line shows the model of the next message (the links show no hint); its menu lists the providers, each with the model of its settings, the
   one in use checked, then *Settings...*. The next message goes to the one you choose, with the whole conversation; the
   transcript says which provider and model answer from there on, and what is missing (an API key). The choice is saved,
   as Settings' Provider. It cannot be used while the assistant works; a provider chosen in Settings meanwhile is taken
@@ -908,8 +921,8 @@ finds Delphi 7's units. Compile `AiIcons.rc` into `AiIcons.res` first. What diff
   folder, `.\$(Platform)\$(Config)` for a new project of RAD Studio's).
 - `set_project_option` sets the option in the active build configuration; what that configuration inherits (`Defines`
   from the base configuration) comes after the values set when the option is read back.
-- The assistant's window and the dialogs take RAD Studio's theme, light or dark, and take it again when it changes,
-  the transcript's colours too; the tool bar's icons are drawn in IntelliJ's dark colours on a dark theme. The first time
+- The dialogs and the menus take RAD Studio's theme, light or dark, and take it again when it changes; the assistant's
+  window keeps its own dark or light colours over it, and its bars' icons with them; the other icons are drawn in IntelliJ's dark colours on a dark ground. The first time
   the window opens (RAD Studio has no place saved for it) it comes at its own size, centred on the IDE.
 
 ## Limits

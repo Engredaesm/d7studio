@@ -123,6 +123,12 @@ object AiChatWindow: TAiChatWindow
         Top = 10
         Width = 3
         Height = 15
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clGrayText
+        Font.Height = -12
+        Font.Name = 'Segoe UI'
+        Font.Style = []
+        ParentFont = False
       end
       object FindEdit: TEdit
         Left = 6
@@ -176,88 +182,51 @@ object AiChatWindow: TAiChatWindow
       Align = alBottom
       MinSize = 40
     end
-    object ComposerBar: TPanel
-      Tag = 4932935
+    object InputPanel: TPanel
       Left = 0
-      Top = 454
+      Top = 370
       Width = 592
-      Height = 27
+      Height = 111
       Align = alBottom
       BevelOuter = bvNone
+      BorderWidth = 8
       Color = clWindow
+      Ctl3D = False
       ParentBackground = False
-      TabOrder = 2
-      object ComposerLine: TShape
-        Left = 0
-        Top = 0
-        Width = 592
-        Height = 1
-        Align = alTop
-        Pen.Color = clBtnShadow
-      end
-      object ComposerRow: TPanel
-        Tag = 4932935
-        Left = 0
-        Top = 1
-        Width = 592
-        Height = 26
+      ParentCtl3D = False
+      TabOrder = 1
+      object Input: TMemo
+        Left = 8
+        Top = 8
+        Width = 576
+        Height = 73
         Align = alClient
+        BorderStyle = bsNone
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWindowText
+        Font.Height = -13
+        Font.Name = 'Consolas'
+        Font.Style = []
+        ParentFont = False
+        TabOrder = 0
+        OnChange = InputChange
+        OnClick = InputClick
+        OnKeyDown = InputKeyDown
+        OnKeyPress = InputKeyPress
+      end
+      object InputFoot: TPanel
+        Left = 8
+        Top = 81
+        Width = 576
+        Height = 22
+        Align = alBottom
         BevelOuter = bvNone
-        BorderWidth = 2
         Color = clWindow
         ParentBackground = False
-        TabOrder = 0
-        object ModeBar: TToolBar
-          Left = 2
-          Top = 2
-          Width = 160
-          Height = 22
-          Align = alLeft
-          AutoSize = True
-          Color = clWindow
-          EdgeBorders = []
-          Flat = True
-          List = True
-          ParentColor = False
-          ParentShowHint = False
-          ShowCaptions = True
-          ShowHint = True
-          TabOrder = 0
-          Wrapable = False
-          object ModeButton: TToolButton
-            Left = 0
-            Top = 0
-            Action = aMode
-            AutoSize = True
-          end
-          object ModeSep: TToolButton
-            Left = 64
-            Top = 0
-            Width = 8
-            Style = tbsSeparator
-          end
-          object ModelButton: TToolButton
-            Left = 72
-            Top = 0
-            Action = aModel
-            AutoSize = True
-          end
-          object EffortSep: TToolButton
-            Left = 136
-            Top = 0
-            Width = 8
-            Style = tbsSeparator
-          end
-          object EffortButton: TToolButton
-            Left = 144
-            Top = 0
-            Action = aEffort
-            AutoSize = True
-          end
-        end
+        TabOrder = 1
         object ActionBar: TToolBar
-          Left = 516
-          Top = 2
+          Left = 520
+          Top = 0
           Width = 56
           Height = 22
           Align = alRight
@@ -270,7 +239,7 @@ object AiChatWindow: TAiChatWindow
           ParentColor = False
           ParentShowHint = False
           ShowHint = True
-          TabOrder = 1
+          TabOrder = 0
           Wrapable = False
           object AttachButton: TToolButton
             Left = 0
@@ -289,62 +258,6 @@ object AiChatWindow: TAiChatWindow
           end
         end
       end
-    end
-    object InputPanel: TPanel
-      Left = 0
-      Top = 370
-      Width = 592
-      Height = 82
-      Align = alBottom
-      BevelOuter = bvNone
-      BorderWidth = 8
-      Color = clWindow
-      Ctl3D = False
-      ParentBackground = False
-      ParentCtl3D = False
-      TabOrder = 1
-      object Input: TMemo
-        Left = 8
-        Top = 8
-        Width = 576
-        Height = 66
-        Align = alClient
-        BorderStyle = bsNone
-        Font.Charset = DEFAULT_CHARSET
-        Font.Color = clWindowText
-        Font.Height = -13
-        Font.Name = 'Consolas'
-        Font.Style = []
-        ParentFont = False
-        TabOrder = 0
-        OnChange = InputChange
-        OnClick = InputClick
-        OnKeyDown = InputKeyDown
-        OnKeyPress = InputKeyPress
-      end
-    end
-  end
-  object StatusPanel: TPanel
-    Left = 0
-    Top = 505
-    Width = 592
-    Height = 21
-    Align = alBottom
-    BevelOuter = bvNone
-    Color = clBtnFace
-    ParentBackground = False
-    TabOrder = 2
-    DesignSize = (
-      592
-      21)
-    object StatusLabel: TLabel
-      Left = 4
-      Top = 3
-      Width = 580
-      Height = 15
-      Anchors = [akLeft, akTop, akRight]
-      AutoSize = False
-      Caption = 'Ready'
     end
   end
   object Actions: TActionList
@@ -510,6 +423,18 @@ object AiChatWindow: TAiChatWindow
   end
   object IconsDisabled: TImageList
     Left = 104
+    Top = 64
+  end
+  object BarIcons: TImageList
+    Left = 344
+    Top = 64
+  end
+  object BarIconsDisabled: TImageList
+    Left = 384
+    Top = 64
+  end
+  object FadedIcons: TImageList
+    Left = 424
     Top = 64
   end
   object ProviderMenu: TPopupMenu

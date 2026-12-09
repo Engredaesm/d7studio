@@ -21,8 +21,9 @@
     (Ctrl+C, Ctrl+A); links clicked; the view follows the end while it is there, and a TKitNewTextBox says so when
     text came below the reader's place; a strip at its foot while work goes on (a spinner, what goes on, the time).
   Every text is in the code editor's font (KitCodeFont, again at D7 Studio's notice KitEditorOptionsMessage), the view's own
-  giving only its DPI; the colours are the theme's when painted (KitColor, KitBlend, KitDiffColors), so a change
-  of RAD Studio's theme only paints it again. Sizes are design pixels of Segoe UI 9, scaled by the text's height.
+  giving only its DPI; the colours are the theme's when painted (KitColor, KitBlend, KitDiffColors) - or the scheme's of
+  the window it lies in (KitSetScheme) -, so a change of RAD Studio's theme only paints it again. With Markers, a
+  terminal's marks instead of the glyphs. Sizes are design pixels of Segoe UI 9, scaled by the text's height.
   The unit (interface: uses Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, ExtCtrls and the expert's
   UI unit of KitUI.inc; implementation: nothing more) includes this file in its interface with KIT_INTERFACE defined
   and again in its implementation. }
@@ -49,7 +50,8 @@ type
     Run, Start, Len, Pos, X, W: Integer;
   end;
 
-  { a line of a paragraph: its top from the paragraph's, height, ascent, its pieces First .. First + Count - 1 }
+  { a line of a paragraph: its top from the paragraph's, height, its baseline below its top (Ascent: the capitals of its
+    largest font in its middle), its pieces First .. First + Count - 1 }
   TKitLine = record
     Top, Height, Ascent, First, Count: Integer;
   end;
@@ -132,6 +134,8 @@ type
     procedure AddMark(From, Upto: Integer);
     procedure ClearMarks;
     function IsEmpty: Boolean;
+    { the middle of its first line, where its capitals lie, from its top (laid out); -1 without a line }
+    function FirstLineMiddle: Integer;
     property Paras[I: Integer]: TKitPara read GetPara;
     property ParaCount: Integer read GetParaCount;
     property Height: Integer read FHeight;
@@ -146,6 +150,11 @@ type
     -, the body and the children under it while it is open }
   TKitBlockStyle = (ksPlain, ksCard, ksCode, ksAlert, ksRow);
   TKitGlyph = (kyNone, kyRunning, kyOk, kyFailed, kyPending, kyAsk);
+  { a plain block's or a card's mark left of its text while the view shows marks (TKitBlockView.Markers): a dot in the
+    text's colour (an answer), a grey > (the user's message), or only the mark's column (the rest of an answer). A plain
+    block's column is the rows' glyph column - its mark under their dots, its text in line with theirs -, a card's lies
+    inside its padding }
+  TKitMarker = (kmNone, kmBullet, kmPrompt, kmBlank);
   { where the buttons lie: a row after the body, a column after it, the row when they fit on one line and else the column
     (kbAuto), or (ksCode) in the header band }
   TKitButtonPlace = (kbRow, kbColumn, kbAuto);
@@ -167,6 +176,7 @@ type
     FButtons: array of TKitButton;
     FActions: array of TKitButton;
     FGlyph: TKitGlyph;
+    FMarker: TKitMarker;
     FExpanded: Boolean;
     FBodyFramed: Boolean;
     FButtonPlace: TKitButtonPlace;
@@ -201,6 +211,10 @@ type
     function TableShown: Boolean;
     procedure Remeasure;
     function BodyLeft: Integer;
+    function MarkerShown: Boolean;
+    procedure SetMarker(Value: TKitMarker);
+    procedure PaintMarks(DC: HDC; OX, OY: Integer);
+    function MarkMiddle(L: TKitLayout; Y: Integer): Integer;
   public
     Tag: Integer;
     Data: string;
@@ -241,6 +255,8 @@ type
     property Parent: TKitBlock read FParent;
     property Style: TKitBlockStyle read FStyle;
     property Glyph: TKitGlyph read FGlyph write SetGlyph;
+    { its mark (ksPlain, ksCard) while the view shows marks }
+    property Marker: TKitMarker read FMarker write SetMarker;
     property Expanded: Boolean read FExpanded write SetExpanded;
     property BodyFramed: Boolean read FBodyFramed write FBodyFramed;
     property ButtonPlace: TKitButtonPlace read FButtonPlace write FButtonPlace;
@@ -285,6 +301,7 @@ type
     FParts: TList;
     FTopLine: Boolean;
     FEvenMargins: Boolean;
+    FMarkers: Boolean;
     FPartsStale: Boolean;
     FFonts: array[TKitFont] of HFONT;
     FHeights: array[TKitFont] of Integer;
@@ -319,16 +336,18 @@ type
     FWorkStart: Cardinal;
     FSpin: Integer;
     FTimer: TTimer;
+    FBar: TKitScrollBar;
     FOnButton: TKitBlockEvent;
     FOnAction: TKitBlockEvent;
     FOnLinkClick: TKitLinkClickEvent;
     FOnContentResize: TNotifyEvent;
     procedure MakeFonts;
     procedure FontsChanged;
+    procedure LayOutAgain;
     function IsHot(Area: TKitHitArea; Block: TKitBlock; Index: Integer; out Down: Boolean): Boolean;
     procedure FreeFonts;
     procedure WMEraseBkgnd(var Message: TWMEraseBkgnd); message WM_ERASEBKGND;
-    procedure WMVScroll(var Message: TWMVScroll); message WM_VSCROLL;
+    procedure BarScroll(Sender: TObject; Pos: Integer);
     procedure WMMouseWheel(var Message: TMessage); message WM_MOUSEWHEEL;
     procedure WMSize(var Message: TWMSize); message WM_SIZE;
     procedure WMSetCursor(var Message: TWMSetCursor); message WM_SETCURSOR;
@@ -365,6 +384,9 @@ type
     function ScrollBy(Code, Line: Integer): Boolean;
     procedure ForgetMatches;
     procedure ShowMatch(I: Integer);
+    procedure BaseWndProc(var Message: TMessage);
+    procedure SetMarkers(Value: Boolean);
+    procedure PaintBuffer(DC: HDC; const R: TRect);
   protected
     procedure CreateParams(var Params: TCreateParams); override;
     procedure CreateWnd; override;
@@ -384,7 +406,6 @@ type
     function ChipHeight: Integer;
     function CapsBoxHeight(F: TKitFont; Pad: Integer): Integer;
     function CapsTextTop(const R: TRect; F: TKitFont): Integer;
-    function TextShift: Integer;
     { the font F selected into DC (the view's measuring DC when DC is 0); the DC used }
     function UseFont(DC: HDC; F: TKitFont): HDC;
     { a block at the end; Remove frees one }
@@ -447,6 +468,10 @@ type
     property TopLine: Boolean read FTopLine write FTopLine;
     { as much room under what it shows as above it (a view as high as what it shows), not the room to read on }
     property EvenMargins: Boolean read FEvenMargins write FEvenMargins;
+    { a terminal's marks (Claude Code's): a row's state a dot - blinking while it runs, the colour of a success, an
+      error, a question -, a corner before an open row's result, the blocks' marks (TKitBlock.Marker), the work strip's
+      text in the accent colour; False: the glyphs (a spinner, a check, a cross) and no marks }
+    property Markers: Boolean read FMarkers write SetMarkers;
     property OnContentResize: TNotifyEvent read FOnContentResize write FOnContentResize;
   published
     property Align;
@@ -473,7 +498,8 @@ const
   CardPadX = 10;
   CardPadY = 7;
   TextLineGap = 3;            // below each line of a paragraph that wraps at words
-  ScrollLine = 16;            // a line of the scroll bar's steps, the wheel's and the keys' (three, two of them)
+  ScrollLine = 16;            // a line of the wheel's steps and the keys' (three, two of them)
+  ScrollBarW = 10;            // the scroll bar's column (TKitScrollBar), inside the right margin
   RowToggleW = 16;            // a row's chevron
   RowGlyphW = 18;             // a row's glyph
   ChildIndent = 16;
@@ -482,14 +508,26 @@ const
   ChipGap = 6;
   WorkStripH = 26;
 
-{ the colours of a tone and of a ground, the theme's now }
+var
+  { a card is being painted (TKitBlock.Paint): the text in its scheme's card text }
+  CardNow: Boolean;
+
+{ the colours of a tone and of a ground, the theme's now - a scheme's card ground and text where it gives them }
 function ToneColor(T: TKitTone): TColor;
+var
+  S: PKitScheme;
 begin
+  S := KitPaintScheme;
+  if CardNow and (T = ktText) and (S <> nil) and (S^.CardText <> clNone) then
+  begin
+    Result := S^.CardText;
+    Exit;
+  end;
   case T of
     ktGrey: Result := KitColor(clGrayText);
     ktAccent: Result := KitAccent;
-    ktError: Result := KitBlend(clRed, clWindowText, 75);
-    ktOk: Result := KitBlend(clGreen, clGrayText, 80);
+    ktError: Result := KitErrorColor;
+    ktOk: Result := KitOkColor;
     ktLight: Result := KitColor(clHighlightText);
   else
     Result := KitColor(clWindowText);
@@ -502,7 +540,9 @@ var
 begin
   case G of
     kgCode: Result := KitBlend(clWindowText, clWindow, 6);
-    kgCard: Result := KitBlend(clWindowText, clWindow, 4);
+    kgCard:
+      if (KitPaintScheme <> nil) and (KitPaintScheme^.Card <> clNone) then Result := KitPaintScheme^.Card
+      else Result := KitBlend(clWindowText, clWindow, 4);
     kgHeader: Result := KitBlend(clWindowText, clWindow, 9);
     kgRemoved: KitDiffColors(KitDiffRemoved, Result, Mark);
     kgAdded: KitDiffColors(KitDiffAdded, Result, Mark);
@@ -578,14 +618,27 @@ begin
   if Filled then DeleteObject(Brush);
 end;
 
-{ the glyph of a state in the square of side S at X, Y; Spin: the spinner's step }
-procedure DrawGlyph(DC: HDC; G: TKitGlyph; X, Y, S, Spin: Integer; W: Integer);
+{ the glyph of a state in the square of side S at X, Y; Spin: the spinner's step. Marks: a terminal's - a dot in the
+  state's colour, blinking with Spin while it runs; a pending one stays a ring }
+procedure DrawGlyph(DC: HDC; G: TKitGlyph; X, Y, S, Spin: Integer; W: Integer; Marks: Boolean = False);
 var
   C, R, I, D, Step: Integer;
   A: Double;
   Col, Head: TColor;
 begin
   C := S div 2;
+  if Marks and (G in [kyRunning, kyOk, kyFailed, kyAsk]) then
+  begin
+    case G of
+      kyRunning: if Spin and 4 = 0 then Col := ToneColor(ktText) else Col := ToneColor(ktGrey);
+      kyOk: Col := KitOkColor;
+      kyFailed: Col := KitErrorColor;
+    else
+      Col := KitAskColor;
+    end;
+    DrawDot(DC, X + C, Y + C, S div 5, Col, True, 1);
+    Exit;
+  end;
   case G of
     kyRunning:
       begin
@@ -689,6 +742,16 @@ end;
 function TKitLayout.IsEmpty: Boolean;
 begin
   Result := (FParas.Count = 0) or ((FParas.Count = 1) and (Paras[0].Len = 0));
+end;
+
+function TKitLayout.FirstLineMiddle: Integer;
+var
+  P: TKitPara;
+begin
+  Result := -1;
+  if FParas.Count = 0 then Exit;
+  P := Paras[0];
+  if P.LineCount > 0 then Result := P.Top + P.Lines[0].Top + P.Lines[0].Height div 2;
 end;
 
 function TKitLayout.NewPara(Indent: Integer; Ground: TKitGround; CharWrap: Boolean): TKitPara;
@@ -826,6 +889,20 @@ begin
   Result := I;
 end;
 
+{ the font that sets line I of P: of its pieces' fonts, the one with the largest ascent }
+function LineFont(View: TKitBlockView; P: TKitPara; I: Integer): TKitFont;
+var
+  K: Integer;
+  F: TKitFont;
+begin
+  Result := P.Runs[P.Frags[P.Lines[I].First].Run].Font;
+  for K := P.Lines[I].First + 1 to P.Lines[I].First + P.Lines[I].Count - 1 do
+  begin
+    F := P.Runs[P.Frags[K].Run].Font;
+    if View.FAscents[F] > View.FAscents[Result] then Result := F;
+  end;
+end;
+
 procedure TKitLayout.LayPara(P: TKitPara; Width: Integer);
 var
   DC: HDC;
@@ -956,6 +1033,11 @@ begin
     P.Lines[I].Top := P.Height;
     if P.CharWrap then Inc(P.Lines[I].Height, FView.Px(1))
     else Inc(P.Lines[I].Height, FView.Px(TextLineGap));
+    { the baseline where its largest font's capitals lie in the middle of the line - the gap below a line and the
+      font's descent shared out above and below them: the line's text in the middle of its selection, a mark beside
+      it on its middle (FirstLineMiddle) }
+    if P.Lines[I].Count > 0 then
+      P.Lines[I].Ascent := P.Lines[I].Height div 2 + (FView.FCapHeights[LineFont(FView, P, I)] + 1) div 2;
     Inc(P.Height, P.Lines[I].Height);
   end;
   P.Stale := False;
@@ -1054,11 +1136,13 @@ begin
         Run := P.Runs[F.Run];
         FView.UseFont(DC, Run.Font);
         FontTop := Base - FView.FAscents[Run.Font];
-        { inline code: its own ground round the text }
-        if (Run.Ground <> kgNone) and (Run.Ground <> P.Ground) then
+        { inline code: its own ground round the text - or, in a scheme that gives it, its colour alone }
+        Col := ToneColor(Run.Tone);
+        if (Run.Ground = kgCode) and (KitPaintScheme <> nil) and (KitPaintScheme^.InlineCode <> clNone) then
+          Col := KitPaintScheme^.InlineCode
+        else if (Run.Ground <> kgNone) and (Run.Ground <> P.Ground) then
           KitFillRect(DC, Rect(X + F.X - FView.Px(2), FontTop - FView.Px(1), X + F.X + F.W + FView.Px(2),
             FontTop + FView.FHeights[Run.Font] + FView.Px(1)), GroundColor(Run.Ground));
-        Col := ToneColor(Run.Tone);
         DrawTextAt(DC, X + F.X, FontTop, Run.Text, F.Start + 1, F.Len, Col);
         if Run.Link >= 0 then
         begin
@@ -1437,8 +1521,7 @@ begin
       Left := FColX[C] + 1 + PadX;
       CellH := Cell(I).Measure(FColX[C + 1] - Left - PadX);
       if CellH > H then H := CellH;
-      { the text moved down as a card's is (TextShift): a line's capitals in the middle of the padding }
-      FCellRects[I] := Rect(Left, FRowY[R] + 1 + PadY + FView.TextShift, FColX[C + 1] - PadX, 0);
+      FCellRects[I] := Rect(Left, FRowY[R] + 1 + PadY, FColX[C + 1] - PadX, 0);
     end;
     FRowY[R + 1] := FRowY[R] + H + PadY * 2 + 1;
     for C := 0 to FColumns - 1 do
@@ -1610,6 +1693,55 @@ begin
   if FView <> nil then FView.Invalidate;
 end;
 
+function TKitBlock.MarkerShown: Boolean;
+begin
+  Result := (FMarker <> kmNone) and (FStyle in [ksPlain, ksCard, ksCode]) and (FView <> nil) and FView.FMarkers;
+end;
+
+procedure TKitBlock.SetMarker(Value: TKitMarker);
+begin
+  if Value = FMarker then Exit;
+  FMarker := Value;
+  Changed;
+end;
+
+{ the view's marks (Markers) on the block at OX, OY: a row's corner before its result's first line - under its state's
+  dot -, a plain block's or a card's mark before its first line }
+{ where a mark beside L's first line has its middle, L laid out at Y: the line's middle; without a line, half a line
+  below Y }
+function TKitBlock.MarkMiddle(L: TKitLayout; Y: Integer): Integer;
+var
+  M: Integer;
+begin
+  M := -1;
+  if L <> nil then M := L.FirstLineMiddle;
+  if M >= 0 then Result := Y + M
+  else Result := Y + FView.FontHeight(kfText) div 2;
+end;
+
+procedure TKitBlock.PaintMarks(DC: HDC; OX, OY: Integer);
+var
+  S, X, Y, Top: Integer;
+begin
+  if not FView.FMarkers then Exit;
+  S := FView.FontHeight(kfText);
+  if (FStyle = ksRow) and BodyShown then
+  begin
+    if FBodyFramed then Top := OY + FBox.Top else Top := OY + FBodyY;
+    X := OX + FView.Px(RowToggleW) + S div 2;
+    Y := MarkMiddle(FBody, OY + FBodyY);
+    KitDrawLines(DC, [Point(X, Top), Point(X, Y), Point(X + FView.Px(8), Y)], ToneColor(ktGrey), FView.Px(1));
+  end
+  else if MarkerShown and (FMarker <> kmBlank) then
+  begin
+    { before the text; a code block's before its box }
+    if FStyle = ksCode then X := OX + FBox.Left - FView.Px(RowGlyphW) else X := OX + Inset.Left - FView.Px(RowGlyphW);
+    if HasHeader then Y := MarkMiddle(FHeader, OY + FHeadY) else Y := MarkMiddle(FBody, OY + FBodyY);
+    if FMarker = kmBullet then DrawDot(DC, X + S div 2, Y, S div 5, ToneColor(ktText), True, 1)
+    else KitDrawChevron(DC, X, Y - S div 2, S, False, ToneColor(ktGrey), FView.Px(1));
+  end;
+end;
+
 function TKitBlock.BodyShown: Boolean;
 begin
   Result := HasBody and ((FStyle <> ksRow) or FExpanded);
@@ -1620,8 +1752,8 @@ begin
   Result := (ChildCount > 0) and ((FStyle <> ksRow) or FExpanded);
 end;
 
-{ the space inside the block's chrome round what it holds; a card's and an alert's text moved down by TextShift, the
-  box as high }
+{ the space inside the block's chrome round what it holds (each line's capitals lie in its middle: equal padding
+  centres them) }
 function TKitBlock.Inset: TRect;
 begin
   case FStyle of
@@ -1631,11 +1763,10 @@ begin
   else
     Result := Rect(0, 0, 0, 0);
   end;
-  if FStyle in [ksCard, ksAlert] then
-  begin
-    Inc(Result.Top, FView.TextShift);
-    Dec(Result.Bottom, FView.TextShift);
-  end;
+  { the mark's column before the text (TKitMarker) - a code block's before its box (Measure: FBox) }
+  if MarkerShown then
+    if FStyle in [ksPlain, ksCode] then Inc(Result.Left, FView.Px(RowToggleW + RowGlyphW))
+    else Inc(Result.Left, FView.Px(RowGlyphW));
 end;
 
 { the buttons from X, Y on within MaxW, in a row (wrapped) or a column; the height they take }
@@ -1742,7 +1873,7 @@ begin
         { the frame's top line, then the band's ground }
         BandH := 1 + FView.CapsBoxHeight(kfSmall, FView.Px(10) - 1);
         Rx := LayRightToLeft(FView, FButtons, Width - FView.Px(6), 1 + FView.Px(3), BandH - FView.Px(3));
-        FHeadX := FView.Px(8);
+        FHeadX := X;
         FHeadY := FView.CapsTextTop(Rect(0, 1, 0, BandH), kfSmall);
         if HasHeader then Header.Measure(Rx - FHeadX);
         FRowH := BandH;
@@ -1804,7 +1935,8 @@ begin
       Inc(Y, C.Measure(Width - FChildX));
     end;
   Inc(Y, In_.Bottom);
-  if FStyle = ksCode then FBox := Rect(0, 0, Width, Y);
+  { a code block's box: after the mark's column (Inset), its text 8 px inside it }
+  if FStyle = ksCode then FBox := Rect(In_.Left - FView.Px(8), 0, Width, Y);
   FHeight := Y;
   FMeasured := True;
   Result := FHeight;
@@ -1864,7 +1996,9 @@ begin
     ksCard:
       begin
         KitFillRect(DC, R, GroundColor(kgCard));
-        KitFrameRect(DC, R, KitBlend(clBtnShadow, clWindow, 70));
+        { a scheme's card is a band of its ground, unframed }
+        if (KitPaintScheme = nil) or (KitPaintScheme^.Card = clNone) then
+          KitFrameRect(DC, R, KitBlend(clBtnShadow, clWindow, 70));
       end;
     ksAlert:
       begin
@@ -1873,6 +2007,7 @@ begin
       end;
     ksCode:
       begin
+        R.Left := OX + FBox.Left;
         KitFillRect(DC, R, GroundColor(kgCode));
         KitFillRect(DC, Rect(R.Left, R.Top, R.Right, R.Top + FRowH), GroundColor(kgHeader));
         KitFrameRect(DC, R, LineColor);
@@ -1880,11 +2015,14 @@ begin
     ksRow:
       begin
         S := FView.FontHeight(kfText);
-        GY := OY + FHeadY + FView.Px(3) div 2;
+        { the chevron and the glyph in the square of a line's height, on the header's first line's middle }
+        GY := MarkMiddle(FHeader, OY + FHeadY) - S div 2;
         if CanToggle then KitDrawChevron(DC, OX, GY, S, FExpanded, ToneColor(ktGrey), FView.Px(1));
-        DrawGlyph(DC, FGlyph, OX + FView.Px(RowToggleW), GY, S, FView.FSpin, FView.Px(2));
+        DrawGlyph(DC, FGlyph, OX + FView.Px(RowToggleW), GY, S, FView.FSpin, FView.Px(2), FView.FMarkers);
       end;
   end;
+  { a card's text in its scheme's card text (ToneColor) }
+  CardNow := FStyle = ksCard;
   if HasHeader then
   begin
     FView.SelRange(FHeader, From, Upto);
@@ -1904,6 +2042,8 @@ begin
       FBody.Paint(DC, OX + BodyLeft, OY + FBodyY, OX + FBodyX, OX + FWidth - Inset.Right, Clip, From, Upto);
   end;
   if TableShown then PaintTable(DC, OX, OY, Clip);
+  CardNow := False;
+  PaintMarks(DC, OX, OY);
   for I := 0 to High(FButtons) do
   begin
     Hot := FView.IsHot(khButton, Self, I, Down);
@@ -1943,12 +2083,15 @@ begin
   FTimer.Enabled := False;
   FTimer.Interval := 90;
   FTimer.OnTimer := TimerTick;
+  FBar := TKitScrollBar.Create(Self);
+  FBar.OnScroll := BarScroll;
 end;
 
 destructor TKitBlockView.Destroy;
 var
   I: Integer;
 begin
+  FBar.Free;
   for I := 0 to FParts.Count - 1 do TObject(FParts[I]).Free;
   FParts.Free;
   ForgetMatches;
@@ -1963,7 +2106,6 @@ end;
 procedure TKitBlockView.CreateParams(var Params: TCreateParams);
 begin
   inherited;
-  Params.Style := Params.Style or WS_VSCROLL;
   Params.WindowClass.style := Params.WindowClass.style and not (CS_HREDRAW or CS_VREDRAW);
 end;
 
@@ -1975,7 +2117,7 @@ var
   Size: Integer;
 begin
   inherited;
-  KitCodeFont(Name, Size);
+  KitViewCodeFont(Self, Name, Size);
   SetCodeFont(Name, Size);
   UpdateScrollBar;
 end;
@@ -2107,14 +2249,6 @@ begin
   Result := R.Top + (R.Bottom - R.Top - FCapHeights[F]) div 2 - FCapTops[F];
 end;
 
-{ text in a box with equal padding: the lines' capitals one pixel or two below their cell's top, the descent and
-  TextLineGap below their baseline - this much lower, and the capitals of one line lie in the middle }
-function TKitBlockView.TextShift: Integer;
-begin
-  if not FFontsMade then MakeFonts;
-  Result := (FHeights[kfText] - FAscents[kfText] + Px(TextLineGap) - FCapTops[kfText] + 1) div 2;
-  if Result < 0 then Result := 0;
-end;
 
 function TKitBlockView.UseFont(DC: HDC; F: TKitFont): HDC;
 begin
@@ -2147,16 +2281,28 @@ end;
 
 { the fonts made again and every block, child and text laid out in them, once }
 procedure TKitBlockView.FontsChanged;
+begin
+  MakeFonts;
+  LayOutAgain;
+end;
+
+{ every block, child and text laid out again, once }
+procedure TKitBlockView.LayOutAgain;
 var
   I: Integer;
 begin
-  MakeFonts;
   FLaidWidth := -1;
   for I := 0 to FBlocks.Count - 1 do Blocks[I].Remeasure;
   Relayout;
 end;
 
+{ painted in its root's scheme (KitSetScheme) }
 procedure TKitBlockView.WndProc(var Message: TMessage);
+begin
+  KitSchemeMessage(Self, Message, BaseWndProc);
+end;
+
+procedure TKitBlockView.BaseWndProc(var Message: TMessage);
 var
   Name: string;
   Size: Integer;
@@ -2164,7 +2310,7 @@ begin
   { D7 Studio applied its options: the code in the editor's font as it is now }
   if KitIsEditorOptionsMessage(Message.Msg) then
   begin
-    KitCodeFont(Name, Size);
+    KitViewCodeFont(Self, Name, Size);
     SetCodeFont(Name, Size);
   end;
   inherited WndProc(Message);
@@ -2499,19 +2645,16 @@ begin
   if W <> FLaidWidth then Relayout;
 end;
 
+{ the scroll bar in the right margin, beside the blocks shown (not the work strip) }
 procedure TKitBlockView.UpdateScrollBar;
-var
-  SI: TScrollInfo;
 begin
-  if not HandleAllocated then Exit;
-  FillChar(SI, SizeOf(SI), 0);
-  SI.cbSize := SizeOf(SI);
-  SI.fMask := SIF_RANGE or SIF_PAGE or SIF_POS;
-  SI.nMin := 0;
-  SI.nMax := FContentH - 1;
-  SI.nPage := ViewHeight;
-  SI.nPos := FScrollY;
-  SetScrollInfo(Handle, SB_VERT, SI, True);
+  FBar.SetBounds(0, ViewHeight, Px(ScrollBarW));
+  FBar.SetRange(FContentH, ViewHeight, FScrollY);
+end;
+
+procedure TKitBlockView.BarScroll(Sender: TObject; Pos: Integer);
+begin
+  SetScroll(Pos);
 end;
 
 procedure TKitBlockView.SetScroll(Y: Integer);
@@ -2557,23 +2700,6 @@ begin
   end;
 end;
 
-procedure TKitBlockView.WMVScroll(var Message: TWMVScroll);
-var
-  SI: TScrollInfo;
-begin
-  case Message.ScrollCode of
-    SB_LINEUP .. SB_PAGEDOWN, SB_TOP, SB_BOTTOM: ScrollBy(Message.ScrollCode, Px(ScrollLine) * 3);
-    SB_THUMBTRACK, SB_THUMBPOSITION:
-      begin
-        FillChar(SI, SizeOf(SI), 0);
-        SI.cbSize := SizeOf(SI);
-        SI.fMask := SIF_TRACKPOS;
-        GetScrollInfo(Handle, SB_VERT, SI);
-        SetScroll(SI.nTrackPos);
-      end;
-  end;
-end;
-
 procedure TKitBlockView.WMMouseWheel(var Message: TMessage);
 var
   Delta: Integer;
@@ -2607,48 +2733,37 @@ begin
   Message.Result := DLGC_WANTARROWS;
 end;
 
-{ the blocks shown into a bitmap, then onto the window at once: no flicker }
+{ the blocks shown into a bitmap, then onto the window at once: no flicker (KitBufferedPaint) }
 procedure TKitBlockView.Paint;
+begin
+  if not FFontsMade then MakeFonts;
+  KitBufferedPaint(Canvas.Handle, ClientRect, PaintBuffer);
+end;
+
+procedure TKitBlockView.PaintBuffer(DC: HDC; const R: TRect);
 var
-  DC, MemDC: HDC;
-  Bmp: HBITMAP;
-  OldBmp: HGDIOBJ;
-  R, Clip: TRect;
+  Clip: TRect;
   I, OY, X: Integer;
   B: TKitBlock;
 begin
-  if not FFontsMade then MakeFonts;
-  DC := Canvas.Handle;
-  R := ClientRect;
-  if (R.Right <= 0) or (R.Bottom <= 0) then Exit;
-  MemDC := CreateCompatibleDC(DC);
-  Bmp := CreateCompatibleBitmap(DC, R.Right, R.Bottom);
-  OldBmp := SelectObject(MemDC, Bmp);
-  try
-    KitFillRect(MemDC, R, Color);
-    Clip := Rect(0, 0, R.Right, ViewHeight);
-    IntersectClipRect(MemDC, 0, 0, R.Right, ViewHeight);
-    X := Px(MarginX);
-    OY := -FScrollY;
-    for I := 0 to FBlocks.Count - 1 do
-    begin
-      B := Blocks[I];
-      if OY + B.FTop > Clip.Bottom then Break;
-      if OY + B.FTop + B.FHeight < Clip.Top then Continue;
-      B.Paint(MemDC, X, OY + B.FTop, Clip);
-    end;
-    PaintActions(MemDC);
-    SelectClipRgn(MemDC, 0);
-    if FTopLine then KitFillRect(MemDC, Rect(0, 0, R.Right, 1), LineColor);
-    PaintWork(MemDC);
-    BitBlt(DC, 0, 0, R.Right, R.Bottom, MemDC, 0, 0, SRCCOPY);
-  finally
-    SelectObject(MemDC, OldBmp);
-    DeleteObject(Bmp);
-    DeleteDC(MemDC);
+  KitFillRect(DC, R, Color);
+  Clip := Rect(0, 0, R.Right, ViewHeight);
+  IntersectClipRect(DC, 0, 0, R.Right, ViewHeight);
+  X := Px(MarginX);
+  OY := -FScrollY;
+  for I := 0 to FBlocks.Count - 1 do
+  begin
+    B := Blocks[I];
+    if OY + B.FTop > Clip.Bottom then Break;
+    if OY + B.FTop + B.FHeight < Clip.Top then Continue;
+    B.Paint(DC, X, OY + B.FTop, Clip);
   end;
+  PaintActions(DC);
+  FBar.Paint(DC);
+  SelectClipRgn(DC, 0);
+  if FTopLine then KitFillRect(DC, Rect(0, 0, R.Right, 1), LineColor);
+  PaintWork(DC);
 end;
-
 { the actions of the block under the pointer, at its top right, over it }
 procedure TKitBlockView.LayActions;
 var
@@ -2708,7 +2823,8 @@ begin
   UseFont(DC, kfText);
   SetBkMode(DC, TRANSPARENT);
   T := FWorkText;
-  DrawTextAt(DC, X, Y, T, 1, Length(T), ToneColor(ktText));
+  if FMarkers then DrawTextAt(DC, X, Y, T, 1, Length(T), ToneColor(ktAccent))
+  else DrawTextAt(DC, X, Y, T, 1, Length(T), ToneColor(ktText));
   Inc(X, TextSize(DC, T, 1, Length(T)));
   Secs := (GetTickCount - FWorkStart) div 1000;
   T := WideString(' ') + WideChar($00B7) + WideString(' ' + IntToStr(Secs) + ' s');
@@ -2742,6 +2858,14 @@ begin
   FWorking := False;
   FTimer.Enabled := False;
   Relayout;
+end;
+
+procedure TKitBlockView.SetMarkers(Value: Boolean);
+begin
+  if Value = FMarkers then Exit;
+  FMarkers := Value;
+  { a view without its window yet (no parent: its client width would need one) is laid out when it gets one }
+  if HandleAllocated then LayOutAgain;
 end;
 
 procedure TKitBlockView.TimerTick(Sender: TObject);
@@ -3106,6 +3230,7 @@ begin
   MP := GetMessagePos;
   P := ScreenToClient(Point(SmallInt(LoWord(MP)), SmallInt(HiWord(MP))));
   H := HitAt(P.X, P.Y);
+  if FBar.Contains(P.X, P.Y) or FBar.Dragging then H.Area := khNone;
   case H.Area of
     khLink, khButton, khToggle, khAction: C := IDC_HAND;
     khText: C := IDC_IBEAM;
@@ -3123,6 +3248,7 @@ begin
   inherited;
   if CanFocus and not Focused then SetFocus;
   if Button <> mbLeft then Exit;
+  if FBar.MouseDown(X, Y) then Exit;
   FDown := HitAt(X, Y);
   FDownPt := Point(X, Y);
   FMoved := False;
@@ -3164,6 +3290,8 @@ begin
     Exit;
   end;
   H := HitAt(X, Y);
+  { over the scroll bar, or dragging its thumb: nothing under the pointer besides it }
+  if FBar.MouseMove(X, Y) then H.Area := khNone;
   { the block of the view's own under the pointer shows its actions }
   B := nil;
   for I := 0 to FBlocks.Count - 1 do
@@ -3182,6 +3310,7 @@ end;
 procedure TKitBlockView.CMMouseLeave(var Message: TMessage);
 begin
   inherited;
+  FBar.MouseLeave;
   if (FHover <> nil) or (FHot.Area <> khNone) then
   begin
     FHover := nil;
@@ -3197,6 +3326,7 @@ var
 begin
   inherited;
   if Button <> mbLeft then Exit;
+  if FBar.MouseUp then Exit;
   D := FDown;
   FDown.Area := khNone;
   FSelecting := False;

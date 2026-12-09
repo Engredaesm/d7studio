@@ -11,6 +11,24 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.9.3.1]
+
+### Changed
+
+- **Code editor**
+  - The default font is Courier New 9 (Editor Options' *Size* (Default), 10 before).
+- **Experts**
+  - AI Assistant:
+    - The colours and marks of Claude Code in a terminal: dark by default, or light (Settings' *Colour scheme*); a dot
+      before each answer and tool line in its state's colour, a corner before a result, `>` before your messages; the
+      light colours' diffs in D7 Studio's colours; the scroll bar in the window's colours.
+    - Settings' new *Window* group in one row: *Colour scheme*, *Conversation font* (Courier New 9 by default), the sound.
+    - The mode, the model and the effort as links in the window's own status line; *Attach*, *Stop* and *Send* faded
+      at the message box's bottom right, *Stop* always there, enabled while the assistant works.
+    - A lower message box; code blocks in the answer's column.
+  - Git: the Git, Git History and Git Diff views have a status line of their own in every IDE, drawn as D7 Studio's.
+  - The experts' views have no frame in Delphi 7's and RAD Studio's IDEs.
+
 ## [1.9.3.0]
 
 **Highlight: the AI Assistant at work in your project.** It runs your build scripts and tools under rules you set,
@@ -1732,7 +1750,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.1...HEAD
+[1.9.3.1]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.0...v1.9.3.1
 [1.9.3.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.2.0...v1.9.3.0
 [1.9.2.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.1.0...v1.9.2.0
 [1.9.1.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.0.1...v1.9.1.0

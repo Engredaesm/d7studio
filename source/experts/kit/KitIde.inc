@@ -1191,8 +1191,9 @@ begin
   end;
 end;
 
-{ the images of Form's tool bars, as one number: their pixels drawn on black, summed; -1 when it has no images }
-function ToolBarIcons(Form: TCustomForm): Int64;
+{ the images of Form's tool bars in a scheme of its own (InScheme, KitSchemeOf) or in the IDE's colours, as one number:
+  their pixels drawn on black, summed; -1 when there are no such images }
+function ToolBarIcons(Form: TCustomForm; InScheme: Boolean): Int64;
 var
   Bits, P: PCardinal;
   Bmp: HBITMAP;
@@ -1206,7 +1207,8 @@ begin
   try
     SelectObject(DC, Bmp);
     for I := 0 to Form.ComponentCount - 1 do
-      if (Form.Components[I] is TToolBar) and (TToolBar(Form.Components[I]).Images <> nil) then
+      if (Form.Components[I] is TToolBar) and (TToolBar(Form.Components[I]).Images <> nil) and
+        ((KitSchemeOf(TToolBar(Form.Components[I])) <> nil) = InScheme) then
       begin
         L := TToolBar(Form.Components[I]).Images;
         if Result < 0 then Result := 0;
@@ -1297,9 +1299,10 @@ procedure TKitSelfTest.CheckThemeSwitch(const Forms: array of TCustomForm);
 var
   TS: IOTAIDEThemingServices;
   Old, New, Target, Detail: string;
-  IconsBefore, IconsNow: array of Int64;
+  IconsBefore, IconsNow: array of array[Boolean] of Int64;
   Shown: array of TCustomForm;
   I, Pass: Integer;
+  InScheme: Boolean;
 {$ENDIF}
 begin
   {$IFDEF UNICODE}
@@ -1315,7 +1318,8 @@ begin
     end;
   SetLength(IconsBefore, Length(Shown));
   SetLength(IconsNow, Length(Shown));
-  for I := 0 to High(Shown) do IconsBefore[I] := ToolBarIcons(Shown[I]);
+  for I := 0 to High(Shown) do
+    for InScheme := False to True do IconsBefore[I][InScheme] := ToolBarIcons(Shown[I], InScheme);
   for Pass := 1 to 2 do
   begin
     if Pass = 1 then Target := New else Target := Old;
@@ -1326,14 +1330,21 @@ begin
       Detail := KitThemeMisses(Shown[I]);
       Check(Detail = '', Shown[I].ClassName + ' takes the ' + Target + ' theme' + Copy(' again', 1, 6 * (Pass - 1)),
         Detail);
-      { IntelliJ's colours of the other theme: its greys lighter on dark, its fills darker }
-      IconsNow[I] := ToolBarIcons(Shown[I]);
-      Detail := Format('icons %d before, %d now', [IconsBefore[I], IconsNow[I]]);
-      if Pass = 1 then
-        Check((IconsBefore[I] < 0) or (IconsNow[I] <> IconsBefore[I]), Shown[I].ClassName + '''s icons are made for the ' +
-          Target + ' theme', Detail)
-      else
-        Check(IconsNow[I] = IconsBefore[I], Shown[I].ClassName + '''s icons are as before', Detail);
+      { IntelliJ's colours of the other theme: its greys lighter on dark, its fills darker - on the bars in the IDE's
+        colours; the bars in a scheme of the view's own, which does not follow the theme, keep their icons }
+      for InScheme := False to True do
+      begin
+        IconsNow[I][InScheme] := ToolBarIcons(Shown[I], InScheme);
+        Detail := Format('icons %d before, %d now', [IconsBefore[I][InScheme], IconsNow[I][InScheme]]);
+        if InScheme then
+          Check(IconsNow[I][InScheme] = IconsBefore[I][InScheme], Shown[I].ClassName + '''s icons in its colour ' +
+            'scheme keep it', Detail)
+        else if Pass = 1 then
+          Check((IconsBefore[I][InScheme] < 0) or (IconsNow[I][InScheme] <> IconsBefore[I][InScheme]),
+            Shown[I].ClassName + '''s icons are made for the ' + Target + ' theme', Detail)
+        else
+          Check(IconsNow[I][InScheme] = IconsBefore[I][InScheme], Shown[I].ClassName + '''s icons are as before', Detail);
+      end;
     end;
   end;
   {$ENDIF}

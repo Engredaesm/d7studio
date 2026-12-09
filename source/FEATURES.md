@@ -845,7 +845,9 @@ among them, and Delphi 1-3's experts and version control managers. What is new:
   sent again, or the chat forked, in a new one -, the files, forms and options it changed reviewed and put back
   (Changes), its cost kept under a limit you set. The files its conversation names - a tool's file, search hits,
   errors, the files of its answers - are links that open the file in the editor at their line; each change shows its lines in the conversation, a code block has Copy and Insert at Cursor, a table is drawn as a table, the tools that only read fold into one line, while it works a line at its foot says what it does, and longer work keeps a task list above the message box, and the next message's pictures and `@` files show there as
-  chips you can take away; under the box are the mode, the model, the effort, Attach and Send. Ctrl+F finds text in
+  chips you can take away; Attach, Stop and Send lie at the box's bottom right, and the mode, the model and the effort
+  are links in the window's status line. Its window has the colours and marks of Claude Code in a terminal - dark or
+  light, a dot before each answer and tool in its state's colour -, its conversation in Courier New 9 or a font you choose. Ctrl+F finds text in
   the whole conversation, folded rows too; Up and Down in the box bring back your earlier messages; each turn ends
   with its time and tokens; and the taskbar button flashes when the assistant needs you while you work
   elsewhere. It follows the

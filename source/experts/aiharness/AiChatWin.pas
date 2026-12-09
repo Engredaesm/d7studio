@@ -14,14 +14,12 @@ unit AiChatWin;
   with designide's desktop as the OTA demo's window is), laid out as a view of D7 Studio (AiUI):
   on the view's ground a tool bar - New Chat, Chats, Changes, Settings - in its own images (AiIcons.bmp:
   IntelliJ's), their captions beside them; the transcript and the input box, both in the code editor's font (Enter
-  sends, Ctrl+Enter or Shift+Enter starts a new line), with the composer's row under the input box after a line, in
-  the UI font: the mode (Agent / Ask),
-  the model (the providers: the next turn goes to the one chosen, with the whole conversation, and the transcript says
-  so; not while the assistant works) and the effort, each a button that drops its menu, then Attach and Send - Stop
-  while the assistant works. Continue, Go Ahead, Copy and the modes are on the transcript's menu too.
-  Esc in the window stops the assistant while it works, as Stop. The chat's tokens, how full the model's context
-  window is and its estimated cost go into the status line of D7 Studio's view (SdOtaViews' ExpertStatusMessage), or,
-  in an IDE without one, into the window's own status line; the effort of the next turn is the composer's; at 80% the
+  sends, Ctrl+Enter or Shift+Enter starts a new line), Attach, Stop and Send at the input box's bottom right, faded
+  until the pointer is over them. The window's own status line (the kit's TKitStatusLine, in every IDE) holds the
+  chat's tokens, how full the model's context window is and its estimated cost, and at its right as links the mode
+  (Agent / Ask), the model (the providers: the next turn goes to the one chosen, with the whole conversation, and the
+  transcript says so; not while the assistant works) and the effort, each dropping its menu. Continue, Go Ahead, Copy
+  and the modes are on the transcript's menu too. Esc in the window stops the assistant while it works, as Stop. At 80% the
   transcript says so once (again only after it was below 70%). The conversation's events go into the transcript, a view of blocks (the kit's
   TKitBlockView, AiBlocks) in the code editor's font, as they stream in: the user's messages in cards with their
   actions (Copy, Edit, Retry), the answer's Markdown (AiMarkdown) - its code blocks in boxes with Copy and Insert at
@@ -72,15 +70,7 @@ type
     SettingsButton: TToolButton;
     Splitter: TSplitter;
     InputPanel: TPanel;
-    ComposerBar: TPanel;
-    ComposerLine: TShape;
-    ComposerRow: TPanel;
-    ModeBar: TToolBar;
-    ModeButton: TToolButton;
-    ModeSep: TToolButton;
-    ModelButton: TToolButton;
-    EffortSep: TToolButton;
-    EffortButton: TToolButton;
+    InputFoot: TPanel;
     ActionBar: TToolBar;
     AttachButton: TToolButton;
     StopButton: TToolButton;
@@ -99,8 +89,6 @@ type
     aFindNext: TAction;
     aFindClose: TAction;
     miFind: TMenuItem;
-    StatusPanel: TPanel;
-    StatusLabel: TLabel;
     Actions: TActionList;
     aSend: TAction;
     aStop: TAction;
@@ -123,6 +111,9 @@ type
     aForkChat: TAction;
     Icons: TImageList;
     IconsDisabled: TImageList;
+    BarIcons: TImageList;
+    BarIconsDisabled: TImageList;
+    FadedIcons: TImageList;
     ProviderMenu: TPopupMenu;
     TranscriptMenu: TPopupMenu;
     miCopy: TMenuItem;
@@ -192,6 +183,7 @@ type
     procedure InputKeyPress(Sender: TObject; var Key: Char);
   private
     FView: TKitBlockView;         // the transcript
+    FStatus: TKitStatusLine;      // the status line: the text, and the mode, model and effort as links
     FMarkdown: TAiMarkdown;
     FSession: TAiSession;
     FApprover: TAiApprover;
@@ -225,6 +217,8 @@ type
     FCellBold: Boolean;           // a header's cell
     FCodeBreak: Boolean;
     FThinking: TKitBlock;         // the reasoning shown as it comes
+    FTurnEffort: string;          // the effort the turn runs with ('' a provider without levels)
+    FInputWant: Integer;          // the input panel's height as designed, then as the splitter left it (Resize)
     FTools: TKitBlock;            // the row of the tool calls that follow one another (nil: the next call begins one)
     FTool: TKitBlock;             // the running call's row
     FTurnEnd: TKitBlock;          // the buttons after a turn: Continue, Go Ahead
@@ -269,6 +263,8 @@ type
     procedure PutBackUnsent(Session: TObject);
     procedure TrustSettingsFile(Block: TKitBlock);
     procedure InitIcons;
+    function ThinkingText: WideString;
+    procedure ApplyColours;
     procedure FillProviders;
     function CurrentProvider: TAiProvider;
     function ProviderItem(P: TAiProvider): TMenuItem;
@@ -306,7 +302,7 @@ type
     procedure HideWelcome;
     procedure InsertCode(const Code: WideString);
     procedure ShowTodos(Input: TJson);
-    procedure FitComposerRow;
+    procedure FitInputFoot;
     procedure StripResized(Sender: TObject);
     function NewStrip: TKitBlockView;
     function StripsBottom: Integer;
@@ -327,6 +323,8 @@ type
     procedure RenderConversation;
     function UndoChange(C: TAiCheckpoint; out Problem: string): Boolean;
     function RevertChanges(FromTurn: Integer; const FileName: string; Change: TAiCheckpoint): Boolean;
+    procedure SplitterMoved(Sender: TObject);
+    procedure FitInputPanel;
   protected
     procedure CreateWnd; override;
     procedure Resize; override;
@@ -352,7 +350,12 @@ type
     { Files (IDE strings) with the next message, as Attach and a drop give them: pictures attached, any other file
       named with @ at the caret }
     procedure AttachFiles(Files: TStrings);
+    { the settings of the window's look taken again - the colour scheme, the conversation's font, the icons drawn for
+      them (after Settings' OK) }
+    procedure LookChanged;
     property Session: TAiSession read FSession;
+    { the status line: the chat's figures, and the mode, the model and the effort as links }
+    property Status: TKitStatusLine read FStatus;
     { the window's approver: it asks in the transcript (ApproveInline) }
     property Approver: TAiApprover read FApprover;
     { the assistant's task list above the input box }
@@ -628,10 +631,10 @@ begin
     Result := Format('%s in, %s out, %s cached', [Thousands(InTokens), Thousands(OutTokens), Thousands(Cached)]);
 end;
 
-{ a rough cost as the status line says it: 'about $0.06' }
+{ a rough cost as the status line says it: '$0.06' }
 function CostText(Cost: Double): string;
 begin
-  Result := 'about $' + DollarText(Cost);
+  Result := '$' + DollarText(Cost);
 end;
 
 { a turn's length: 42 s, 2 min 5 s }
@@ -729,12 +732,23 @@ begin
   inherited;
 end;
 
-{ the IDE's fonts (the form laid out for the UI font), the transcript and the task list (not standard controls: made
-  here, not in the .dfm), the icons, the tool bars' look, the composer's row, the providers, the input's hint }
+{ Claude Code's colours - first, while the controls have the colours of the .dfm, which the scheme keeps -, the IDE's
+  fonts (the form laid out for the UI font), the transcript and the task list (not standard controls: made here, not in
+  the .dfm) with a terminal's marks, the icons, the tool bars' look, the status line, the providers, the input's
+  hint; the colours again for the controls made here }
 procedure TAiChatWindow.InitLook;
 begin
+  { the status line at the foot - made first: the colours leave it out - with the mode, the model and the effort as
+    links }
+  FStatus := KitNewStatusLine(Self);
+  FStatus.LowerCaseLinks := True;
+  FStatus.AddLink(aMode);
+  FStatus.AddLink(aModel);
+  FStatus.AddLink(aEffort);
+  ApplyColours;
   KitUseIdeFont(Self);
   FView := TKitBlockView.Create(Self);
+  FView.Markers := True;
   FView.Align := alClient;
   FView.PopupMenu := TranscriptMenu;
   FView.NewTextCaption := 'New lines';
@@ -752,10 +766,13 @@ begin
   { the bar does not wrap (Wrapable False): laid out for a smaller UI font (Delphi 7's), the form
     makes it narrower than its buttons, which would wrap into rows the top bar hides }
   KitFrameView(TopBar, MainBar, Body, [Splitter]);
-  { the composer's row under the input box, after a line: its bars flat on the box's ground }
-  KitFlatToolBar(ModeBar);
+  { Attach, Stop and Send at the input box's bottom right, on its ground }
   KitFlatToolBar(ActionBar);
-  FitComposerRow;
+  FitInputFoot;
+  { the message box half as high as the .dfm lays it out (FitInputPanel: never under two lines) }
+  FInputWant := InputPanel.Height - Input.Height div 2;
+  Splitter.OnMoved := SplitterMoved;
+  FitInputPanel;
   FillProviders;
   KitCueText(Input, 'Ask the assistant about your code; / for a command, @ for a file');
   FCompletion := TAiCompletionList.Create(Input, Body);
@@ -765,7 +782,7 @@ begin
   TFindKeysHook.Create(FView).FWindow := Self;
   TFindKeysHook.Create(FindEdit).FWindow := Self;
   KitFlatToolBar(FindBar);
-  FindCountLabel.Font.Color := clGrayText;
+  ApplyColours;
   ShowWelcome;
 end;
 
@@ -1023,12 +1040,35 @@ begin
   if (Key = VK_ESCAPE) and (Shift = []) and EscapeStops then Key := 0;
 end;
 
-{ the commands in the window's own images (not the IDE's);
+{ the commands in the window's own images (not the IDE's): the bars' in the window's colours, the menus' in the IDE's;
   without the resource, captions }
 procedure TAiChatWindow.InitIcons;
 begin
-  KitBitmapIcons(Actions, [MainBar, ModeBar, ActionBar, FindBar], [TranscriptMenu, ProviderMenu, ChatsMenu, ModeMenu], AiIconsResource, IconCells, Icons,
-    IconsDisabled);
+  KitBitmapIcons(Actions, [MainBar, ActionBar, FindBar], [TranscriptMenu, ProviderMenu, ChatsMenu, ModeMenu], AiIconsResource, IconCells, Icons,
+    IconsDisabled, BarIcons, BarIconsDisabled);
+  { Attach, Stop and Send in the input box: faded until the pointer is over them }
+  KitFadeBarImages(ActionBar, FadedIcons, AiIconsResource, IconCells, 45);
+end;
+
+{ the window in the dark or the light colours as the setting Colours chooses (dark by default), the controls made since included (the bars'
+  icons follow a change: InitIcons), the conversation and the input box in the font of the settings FontName and
+  FontSize (Courier New 9 by default); the tool bar at the top and the status line keep the IDE's }
+procedure TAiChatWindow.ApplyColours;
+var
+  Name: string;
+  Size: Integer;
+begin
+  ReadConversationFont(HarnessSettings, Name, Size);
+  { the size box's (Default): 9, not the code editor's size }
+  if Size <= 0 then Size := ConversationFontSize;
+  KitSetScheme(Self, ClaudeScheme(ColoursDark(HarnessSettings.ReadString(ColoursName, '')), Name, Size),
+    [TopBar, FStatus]);
+end;
+
+procedure TAiChatWindow.LookChanged;
+begin
+  ApplyColours;
+  InitIcons;
 end;
 
 procedure TAiChatWindow.NeedSession;
@@ -1104,6 +1144,7 @@ function TAiChatWindow.PutUser(const Utf8: string; Index: Integer): TKitBlock;
 begin
   Result := NewBlock(ksCard, 'user');
   Result.Tag := Index;
+  Result.Marker := kmPrompt;
   Result.SpaceBefore := 16;
   Result.Body.Add(Wide(Utf8));
   Result.AddAction('Copy', actCopy);
@@ -1134,12 +1175,20 @@ begin
   Layout.Add(S, Font, Tone, Ground);
 end;
 
+{ 'Thinking', with the turn's effort where the provider has levels and one is chosen: 'Thinking with high effort' }
+function TAiChatWindow.ThinkingText: WideString;
+begin
+  Result := 'Thinking';
+  if (FTurnEffort <> '') and not SameText(FTurnEffort, 'default') then
+    Result := Result + WideString(' with ' + FTurnEffort + ' effort');
+end;
+
 { the reasoning as it comes: a row that opens on it, grey and italic }
 procedure TAiChatWindow.BeginReasoning;
 begin
   FThinking := NewBlock(ksRow, 'thinking');
   FThinking.Started := GetTickCount;
-  FThinking.Header.Add('Thinking', kfText, ktGrey);
+  FThinking.Header.Add(ThinkingText, kfText, ktGrey);
   FThinking.Changed;
 end;
 
@@ -1682,6 +1731,7 @@ begin
   Result.Height := 40;
   Result.TopLine := True;
   Result.EvenMargins := True;
+  Result.Markers := True;
   Result.OnContentResize := StripResized;
   Result.OnKeyDown := ChatKeyDown;
   Result.Parent := Body;
@@ -1795,17 +1845,11 @@ begin
   if Input.CanFocus then Input.SetFocus;
 end;
 
-{ The composer's row as high as its buttons and the line and padding round them: the form laid out for a smaller UI
-  font (Delphi 7's) makes the row lower, not the buttons. Its caption buttons are as high as its icon buttons: their
-  bar has the same images (KitBitmapIcons), the captions drawn by the kit }
-procedure TAiChatWindow.FitComposerRow;
-var
-  H: Integer;
+{ the input box's foot as high as its buttons: the form laid out for a smaller UI font (Delphi 7's) makes it lower,
+  not the buttons (the status line fits itself to its font) }
+procedure TAiChatWindow.FitInputFoot;
 begin
-  H := KitToolButtonsHeight(ActionBar);
-  if KitToolButtonsHeight(ModeBar) > H then H := KitToolButtonsHeight(ModeBar);
-  H := H + ComposerLine.Height + ComposerRow.BorderWidth * 2;
-  if ComposerBar.Height <> H then ComposerBar.Height := H;
+  if InputFoot.Height <> KitToolButtonsHeight(ActionBar) then InputFoot.Height := KitToolButtonsHeight(ActionBar);
 end;
 
 { a strip above the input box (the task list, the attachments) as high as it shows, at most a third of the window's
@@ -2092,6 +2136,20 @@ begin
   FTable := nil;
 end;
 
+{ the mark of B, an answer's text, code block or table just added at the transcript's end: the dot where the answer begins with it,
+  only the mark's column after the answer's text, code or table }
+function AnswerMarker(B: TKitBlock): TKitMarker;
+var
+  V: TKitBlockView;
+  P: TKitBlock;
+begin
+  Result := kmBullet;
+  V := B.View;
+  if (V.BlockCount < 2) or (V.LastBlock <> B) then Exit;
+  P := V.Blocks[V.BlockCount - 2];
+  if (P.Data = 'answer') or (P.Data = 'code') or (P.Data = 'table') then Result := kmBlank;
+end;
+
 { The answer's Markdown as it streams in: its text in a block of the answer's own, a code block in one with its
   language and Copy / Insert at Cursor }
 procedure TAiChatWindow.MarkdownRun(const Text: WideString; Style: TAiMdStyle);
@@ -2114,6 +2172,7 @@ begin
   if FAnswer = nil then
   begin
     FAnswer := NewBlock(ksPlain, 'answer', False);
+    FAnswer.Marker := AnswerMarker(FAnswer);
     FAnswer.AddAction('Copy', actCopy);
     FAnswerBreak := False;
     FLinked := 0;
@@ -2149,6 +2208,7 @@ begin
   begin
     EndAnswer;
     FTable := NewBlock(ksPlain, 'table');
+    FTable.Marker := AnswerMarker(FTable);
     FTable.MakeTable(Length(Cells));
     FTableRows := 0;
   end;
@@ -2195,6 +2255,8 @@ begin
     Exit;
   end;
   FCode := NewBlock(ksCode, 'code');
+  { in the answer's column, as its text and tables }
+  FCode.Marker := AnswerMarker(FCode);
   if Info <> '' then FCode.Header.Add(Info, kfSmall, ktGrey) else FCode.Header.Add('code', kfSmall, ktGrey);
   FCode.AddButton('Copy', btnCopyCode);
   FCode.AddButton('Insert at Cursor', btnInsertCode);
@@ -2220,18 +2282,16 @@ begin
     ModelHint := 'The next message goes to ' + ProviderText(CurrentProvider) + '. Click to choose another provider; ' +
       'Settings chooses the model and the API key.'
   else ModelHint := 'No AI provider is registered.';
-  { Stop shows while the assistant works, beside Send - a message then goes to it at its next step -, and the effort
-    shows for a provider with levels. Set here, where the work and the provider change: the VCL updates an action only
-    for a control that is visible, so a hidden one would never come back from its own OnUpdate }
-  aStop.Visible := FWorking;
+  { Stop is always there beside Send, enabled while the assistant works (aStopUpdate) - a message sent then goes to it
+    at its next step -; the effort shows for a provider with levels. Set here, where the provider changes: the VCL
+    updates an action only for a control that is visible, so a hidden one would never come back from its own OnUpdate }
   aEffort.Visible := ProviderEffort(CurrentProvider) <> '';
-  EffortSep.Visible := aEffort.Visible;
   { the composer's model button: the model (the provider where it names none), the whole in its hint }
   E := ModelText(CurrentProvider);
   aModel.Caption := KitMenuCaption(E);
   aModel.Hint := ModelHint;
+  { the mode is its link's, at the line's right, not the text's }
   if FWorking then S := 'Working ...' else S := 'Ready';
-  if FAskMode then S := S + KitDot + 'Ask mode';
   Cost := -1;
   if FSession <> nil then
   begin
@@ -2241,57 +2301,72 @@ begin
       S := S + KitDot + TokensText(U.InputTokens, U.OutputTokens, U.CacheReadTokens + U.CacheWriteTokens, False);
       Cost := FSession.Backend.EstimateCost(U);
     end;
-    StatusLabel.Hint := Format('Tokens of this chat: %s in, %s out, %s read from the cache, %s written to it',
+    FStatus.TextHint := Format('Tokens of this chat: %s in, %s out, %s read from the cache, %s written to it',
       [Thousands(U.InputTokens), Thousands(U.OutputTokens), Thousands(U.CacheReadTokens), Thousands(U.CacheWriteTokens)]);
     if U.SideTokens > 0 then
-      StatusLabel.Hint := StatusLabel.Hint + Format('; the sub-agents'' model: %s tokens, %s (in the cost)',
+      FStatus.TextHint := FStatus.TextHint + Format('; the sub-agents'' model: %s tokens, %s (in the cost)',
         [Thousands(U.SideTokens), CostText(U.SideCost)]);
     if FSession.ContextTokens > 0 then
     begin
       if FSession.ContextWindow > 0 then
       begin
-        S := S + KitDot + Format('context %d%%', [ContextPercent(FSession)]);
-        StatusLabel.Hint := StatusLabel.Hint + Format('; the model''s context window: %s of %s tokens',
+        { '12% ctx'; the hint names the context window }
+        S := S + KitDot + Format('%d%% ctx', [ContextPercent(FSession)]);
+        FStatus.TextHint := FStatus.TextHint + Format('; the model''s context window: %s of %s tokens',
           [Thousands(FSession.ContextTokens), Thousands(FSession.ContextWindow)]);
       end
       else
-        S := S + KitDot + 'context ' + Thousands(FSession.ContextTokens);
+        S := S + KitDot + Thousands(FSession.ContextTokens) + ' ctx';
     end;
     { the cost last }
     if Cost >= 0 then S := S + KitDot + CostText(Cost);
   end;
   { an empty chat shows the provider of its next message }
   if FWelcome <> nil then ShowWelcome;
-  StatusLabel.ShowHint := (FSession <> nil) and (FSession.TotalUsage.InputTokens > 0);
+  if (FSession = nil) or (FSession.TotalUsage.InputTokens = 0) then FStatus.TextHint := '';
 
   ShowStatus(S);
 end;
 
-{ S in the status line of D7 Studio's view, which the form fills; in another IDE in the window's
-  own }
+{ S in the window's own status line, in every IDE (the kit's TKitStatusLine) }
 procedure TAiChatWindow.ShowStatus(const S: string);
 begin
-  StatusLabel.Caption := S;
-  StatusPanel.Visible := not KitViewStatus(Self, S);
+  if FStatus <> nil then FStatus.Show(S);
 end;
 
 { the input box at most a third of the window (a view docked low), the splitter moves it within }
 procedure TAiChatWindow.Resize;
-var
-  Most: Integer;
 begin
   inherited;
-  if InputPanel = nil then Exit;
-  Most := ClientHeight div 3;
-  if Most < 48 then Most := 48;
-  if InputPanel.Height > Most then InputPanel.Height := Most;
+  FitInputPanel;
+end;
+
+{ the input panel as high as it should be (FInputWant), at most a third of the window - but never less than its foot and
+  two lines of text, nor more than it wants: a window that grows again gives the height back }
+procedure TAiChatWindow.FitInputPanel;
+var
+  H, Least: Integer;
+begin
+  if (InputPanel = nil) or (FInputWant <= 0) then Exit;
+  Least := InputFoot.Height + 2 * InputPanel.BorderWidth + 2 * KitTextHeight(Input.Font) + 8;
+  H := ClientHeight div 3;
+  if H < Least then H := Least;
+  if H > FInputWant then H := FInputWant;
+  if InputPanel.Height <> H then InputPanel.Height := H;
+end;
+
+{ the splitter moved by the user: the height the panel keeps from now on }
+procedure TAiChatWindow.SplitterMoved(Sender: TObject);
+begin
+  FInputWant := InputPanel.Height;
 end;
 
 { a new window: in a new parent, which may show the status line (ShowStatus) }
 procedure TAiChatWindow.CreateWnd;
 begin
   inherited;
-  if ComposerBar <> nil then FitComposerRow;
+  { after InitLook: not while the .dfm is read }
+  if FStatus <> nil then FitInputFoot;
   { not while the .dfm is read (its handle is made for the text height): InitLook comes after }
   if FView <> nil then UpdateInfo;
 end;
@@ -2435,6 +2510,7 @@ begin
         FTools := nil;
         FTurnTick := GetTickCount;
         if Sender is TAiSession then FTurnBase := TAiSession(Sender).TotalUsage;
+        FTurnEffort := ProviderEffort(CurrentProvider);
         BeginWork;
       end;
     aeBlockStarted:
@@ -2442,7 +2518,7 @@ begin
         abReasoning:
           begin
             BeginReasoning;
-            FView.SetWorkText('Thinking');
+            FView.SetWorkText(ThinkingText);
           end;
         abText:
           begin
@@ -3341,7 +3417,7 @@ end;
 { the composer's mode button: the mode of the next messages, its menu Agent and Ask }
 procedure TAiChatWindow.aModeExecute(Sender: TObject);
 begin
-  KitDropMenu(ModeMenu, ModeButton);
+  FStatus.DropMenu(ModeMenu, aMode);
 end;
 
 procedure TAiChatWindow.aModeUpdate(Sender: TObject);
@@ -3353,7 +3429,7 @@ end;
 { the composer's model button: the provider menu under it - not while the assistant works }
 procedure TAiChatWindow.aModelExecute(Sender: TObject);
 begin
-  if not FWorking then KitDropMenu(ProviderMenu, ModelButton);
+  if not FWorking then FStatus.DropMenu(ProviderMenu, aModel);
 end;
 
 procedure TAiChatWindow.aModelUpdate(Sender: TObject);
@@ -3392,7 +3468,7 @@ begin
   finally
     L.Free;
   end;
-  KitDropMenu(EffortMenu, EffortButton);
+  FStatus.DropMenu(EffortMenu, aEffort);
 end;
 
 procedure TAiChatWindow.aEffortUpdate(Sender: TObject);
@@ -3401,7 +3477,8 @@ var
 begin
   E := ProviderEffort(CurrentProvider);
   aEffort.Enabled := not FWorking;
-  if E <> '' then aEffort.Caption := KitMenuCaption('Effort: ' + E);
+  { the level alone; its hint says what it is }
+  if E <> '' then aEffort.Caption := KitMenuCaption(E);
 end;
 
 { an effort chosen: the provider's setting, as Settings' Effort, which the next request reads }
@@ -3722,6 +3799,7 @@ begin
   Was := '';
   if CurrentProvider <> nil then Was := CurrentProvider.Id;
   if not TAiSettingsDialog.Execute(HarnessSettings, EditList) then Exit;
+  LookChanged;
   FillProviders;
   Chosen := '';
   if SelectedProvider <> nil then Chosen := SelectedProvider.Id;
