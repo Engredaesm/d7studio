@@ -80,8 +80,8 @@ Setup changes Delphi 7's own folder:
 - **The Windows 11 components**: controls for programs with the look of Windows 11 - drawn as
   WinUI 3 draws them, with the Mica backdrop, the title bar and light and dark themes -, on four
   palette pages (W11 Input, W11 Collections, W11 Status, W11 Layout). Their packages go into
-  `Projects\Bpl` (`W11Components.bpl` with its `.dcp`, and `dclW11Components.bpl`, added to Delphi
-  7's installed packages like the experts), their units into `Components\W11`, which Setup adds to
+  `Projects\Bpl` (`W11Components70.bpl` with its `.dcp`, and `dclW11Components70.bpl`, added to Delphi
+  7's installed packages like the experts; RAD Studio's builds of them carry its own suffix, so the two never mix), their units into `Components\W11`, which Setup adds to
   Delphi 7's library path, and their gallery, `W11Demo`, into Delphi 7's `Demos`. For Win64 programs
   their run-time package goes into `Projects\Bpl\Win64` and its units into `Components\W11\Win64`,
   which D7 Studio's Win64 builds find (built with RAD Studio's dcc64, they suit that RAD Studio

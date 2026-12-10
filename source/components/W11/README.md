@@ -64,25 +64,32 @@ The source lies in this folder:
 
 | File | What it is |
 |---|---|
-| `W11Components.dpk` | the run-time package: every unit below except `W11Reg`; for Delphi 7 (Win32) and RAD Studio (Win32 and Win64) |
-| `dclW11Components.dpk` | the design-time package: `W11Reg` (palette pages, editors); requires `W11Components`; for Delphi 7's and D7 Studio's IDE and RAD Studio's 32-bit and 64-bit IDE |
+| `W11Components.dpk` | the run-time package: every unit below except `W11Reg`; for Delphi 7 (Win32) and RAD Studio (Win32 and Win64) - `W11Components70.bpl` for Delphi 7, `W11Components370.bpl` for RAD Studio 37 ... (below) |
+| `dclW11Components.dpk` | the design-time package: `W11Reg` (palette pages, editors); requires `W11Components`; for Delphi 7's and D7 Studio's IDE and RAD Studio's 32-bit and 64-bit IDE - `dclW11Components70.bpl`, `dclW11Components370.bpl` ... |
 | `W11Reg.dcr` | the palette bitmaps: a 24 x 24 bitmap per component, a small coloured picture of its control |
 | `demo\` | W11Demo, the gallery (section 3) |
 
 **D7 Studio's Setup installs them** (its Components page, *Windows 11 components*, on by default):
-`W11Components.bpl`, its `W11Components.dcp` and `dclW11Components.bpl` in Delphi 7's
+`W11Components70.bpl`, its `W11Components.dcp` and `dclW11Components70.bpl` in Delphi 7's
 `Projects\Bpl`, the design-time package added to Delphi 7's installed packages; the units' `.dcu`
 files in Delphi 7's `Components\W11`, which Setup adds to Delphi 7's library path; and the demo in
 Delphi 7's `Demos\W11Demo`. The four palette pages are there at the next start of D7 Studio or
 Delphi 7, and programs compile against the components with or without run-time packages. Leaving
 them out of a later update, or uninstalling D7 Studio, takes all of it out again.
 
-For Win64 programs Setup installs the run-time package built by RAD Studio's dcc64 as well: `W11Components.bpl`
+For Win64 programs Setup installs the run-time package built by RAD Studio's dcc64 as well: `W11Components70.bpl`
 and `W11Components.dcp` in Delphi 7's `Projects\Bpl\Win64` - D7 Studio's folder of Win64 packages - and the units
 in `Components\W11\Win64`, which every Win64 build of D7 Studio finds, as it finds the modernized RTL/VCL's units.
 A `.dcu` is bound to the compiler that made it: these suit the RAD Studio version Setup was built with. With another
 version, build the package yourself (below). For Delphi 7's and D7 Studio's IDE the design-time package stays Win32 only:
 that IDE is a 32-bit program.
+
+**Each IDE's packages have a file name of their own**: Delphi 7's end in `70` (`W11Components70.bpl`,
+`dclW11Components70.bpl`), RAD Studio's in its version (`W11Components370.bpl` for RAD Studio 37), set by
+`{$LIBSUFFIX}` in the `.dpk` files. Every IDE's package folder lies on the `PATH`, where a design package finds the
+run-time package it requires by name: with one name for all, Delphi 7's IDE could load RAD Studio's build and stop
+with *Entry Point Not Found*. The `.dcp` files keep the packages' names, so a package that `requires W11Components`
+needs no change. A program built with run-time packages ships `W11Components70.bpl`.
 
 To build them yourself, open the two `.dpk` files in D7 Studio or Delphi 7 and compile them (**Project |
 Compile**), the run-time package first: the design-time package needs its `W11Components.dcp`. By
@@ -91,9 +98,9 @@ beside the sources (**Project | Options | Directories/Conditionals** changes tha
 
 To install what you built (Setup does it for its own build):
 
-1. Copy `W11Components.bpl` into a folder on the `PATH` - Delphi 7's `Projects\Bpl` is the usual one -
+1. Copy `W11Components70.bpl` into a folder on the `PATH` - Delphi 7's `Projects\Bpl` is the usual one -
    so that the IDE and the programs built with run-time packages find it.
-2. **Component | Install Packages | Add...** and choose `dclW11Components.bpl`. The pages
+2. **Component | Install Packages | Add...** and choose `dclW11Components70.bpl`. The pages
    **W11 Input**, **W11 Collections**, **W11 Status** and **W11 Layout** appear in the Components view (D7 Studio) or
    the palette (Delphi 7).
 3. Add this folder (or the folder of the `.dcu` files) to **Tools | Environment Options | Library |
@@ -113,10 +120,12 @@ lacks, `DwmApi.pas` and `ShellScaling.pas`: copy them from the patched Delphi 7'
 their own and put that folder on the unit path - never the whole `Source\Rtl\Win`, whose `Windows`, `SysUtils` ...
 are Delphi 7's and would take the place of RAD Studio's.
 
-* **Win64 programs** (D7 Studio's Win64 builds, or RAD Studio's): compile `W11Components.dpk` with dcc64.
+* **Win64 programs** (D7 Studio's Win64 builds, or RAD Studio's): compile `W11Components.dpk` with dcc64 - for D7 Studio's
+  Win64 programs with the conditional define `W11_DELPHI7`, which gives `W11Components70.bpl`, the name D7 Studio's
+  Setup installs; without it RAD Studio's suffix.
 * **RAD Studio's IDE**: compile both packages, the run-time one first, for the IDE's platform - Win32 for the 32-bit
-  IDE, Win64 for the 64-bit one (its `bin64\bds.exe`) - and install `dclW11Components.bpl` there (**Component |
-  Install Packages**), with `W11Components.bpl` in a folder on the `PATH`. The four pages come up in its palette and
+  IDE, Win64 for the 64-bit one (its `bin64\bds.exe`) - and install `dclW11Components370.bpl` (its version's suffix)
+  there (**Component | Install Packages**), with `W11Components370.bpl` in a folder on the `PATH`. The four pages come up in its palette and
   every component works in its form designer.
 
 On the command line, give dcc32 or dcc64 the unit scopes `Winapi;System.Win;System;Vcl;Vcl.Imaging` and compile a copy

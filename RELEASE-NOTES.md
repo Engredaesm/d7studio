@@ -11,6 +11,29 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.9.4.2]
+
+### Changed
+
+- **Components**
+  - Windows 11 components: each IDE's packages have a file name of their own - `W11Components70.bpl` and
+    `dclW11Components70.bpl` for Delphi 7, `W11Components370.bpl` and `dclW11Components370.bpl` for RAD Studio 37. A
+    program built with run-time packages ships `W11Components70.bpl`; Setup and DXTools' setup replace the old files on
+    an update.
+
+### Fixed
+
+- **Form designer**
+  - Collection editors (a status bar's *Panels*, a list view's *Columns* ...) no longer raise an access violation at
+    every change to the form while they are open, and their selection follows the form's again.
+- **Components**
+  - Delphi 7's IDE no longer stops at start with "Entry Point Not Found" in `dclW11Components.bpl` when RAD Studio's
+    build of the components comes first on the `PATH`.
+  - `TW11Window`: a 64-bit program built with range checking (RAD Studio's Debug configuration) no longer raises
+    "Range check error" while it composes the standard VCL controls on a backdrop, which then stay opaque.
+  - `TW11TeachingTip`: the tip no longer shows in a grey-framed rectangle; Windows' rounded corners and border are off
+    for its window.
+
 ## [1.9.4.1]
 
 ### Changed
@@ -1817,7 +1840,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.4.1...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.4.2...HEAD
+[1.9.4.2]: https://github.com/iznoguuud/d7studio/compare/v1.9.4.1...v1.9.4.2
 [1.9.4.1]: https://github.com/iznoguuud/d7studio/compare/v1.9.4.0...v1.9.4.1
 [1.9.4.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.2...v1.9.4.0
 [1.9.3.2]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.1...v1.9.3.2

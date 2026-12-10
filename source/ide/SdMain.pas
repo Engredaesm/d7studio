@@ -18,7 +18,7 @@ unit SdMain;
 interface
 
 uses
-  Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, StdCtrls, ExtCtrls, ComCtrls,
+  DesignIntf, Windows, Messages, SysUtils, Classes, Graphics, Controls, Forms, StdCtrls, ExtCtrls, ComCtrls,
   Menus, ActnList, AppEvnts, ShellAPI, IniFiles, Clipbrd, SdDock, SdFileNames,
   SdUI, SdIcons, SdSettings, SdCrashLog, SdCompBar, SdTabStrip, SdSciEdit, SdEncoding, SdCodeInsight, SdFormSrc,
   SdCompletion, SdDesignHost, SdDelphiDir, SdDesignEnv, SdFormDesigner, SdDfmConvert, SdObjInsp, SdCodeExplorer, SdObjTreeView, SdExplorerEdit,
@@ -103,6 +103,7 @@ type
     function FindGlobalComponent(const Name: string): TComponent;
     procedure OpenRootByName(const RootName: string; Show: Boolean);
     procedure DesignDialog(Dialog: TDesignDialog);
+    function FormDesigner: IDesigner;
   end;
 
   TMainServices = class(TIDEServices)
@@ -12790,6 +12791,24 @@ end;
 
 procedure TDesignWindowHost.DesignDialog(Dialog: TDesignDialog);
 begin
+end;
+
+{ the form the design windows work on: the Object Inspector's, which stays while the form's code
+  is shown, else the design view shown }
+function TDesignWindowHost.FormDesigner: IDesigner;
+var
+  D: TFormDesigner;
+begin
+  Result := nil;
+  if FMain.FClosing then
+    Exit;
+  D := nil;
+  if FMain.FInspector <> nil then
+    D := FMain.FInspector.Designer;
+  if D = nil then
+    D := FMain.ActiveDesigner;
+  if D <> nil then
+    Result := D;
 end;
 
 function TAppBuilder.FindPage(const FileName: string): TEditorPage;
