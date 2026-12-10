@@ -844,13 +844,17 @@ among them, and Delphi 1-3's experts and version control managers. What is new:
   debugger (*Ask About the Exception*, in the editor's menu and the Run menu), searches the web and reads web pages,
   asks you questions with answers to click when it needs your choice, and hands independent tasks to up to four
   sub-agents that work at the same time - on a cheaper model of their own if you like -, their changes asked about as
-  its own. A message sent while it works reaches it at its next step, to steer it without stopping it. Its chats are saved and reopened - a message edited and
+  its own. A message sent while it works reaches it at its next step, to steer it without stopping it. Turned on in
+  its Settings, it also suggests code as you type, as VS Code's inline suggestions: the chat's model, a faster one you
+  choose or a local code model's fill-in-the-middle completes the line or the next few lines in grey at the cursor - Tab
+  puts the suggestion in, Ctrl+Right its next word, Alt+] shows another -, knowing the unit's declarations and similar
+  code of your open files. Its chats are saved and reopened - a message edited and
   sent again, or the chat forked, in a new one -, the files, forms and options it changed reviewed and put back
   (Changes), its cost kept under a limit you set. The files its conversation names - a tool's file, search hits,
   errors, the files of its answers - are links that open the file in the editor at their line; each change shows its lines in the conversation, a code block has Copy and Insert at Cursor, a table is drawn as a table, the tools that only read fold into one line, while it works a line at its foot says what it does, and longer work keeps a task list above the message box, and the next message's pictures and `@` files show there as
   chips you can take away; Attach, Stop and Send lie at the box's bottom right, and the mode, the model and the effort
   are links in the window's status line. Its window is light or dark, with a dot before each answer and tool in its
-  state's colour, its conversation in Courier New 9 or a font you choose. Ctrl+F finds text in
+  state's colour, its conversation in JetBrains Mono 9 or a font you choose. Ctrl+F finds text in
   the whole conversation, folded rows too; Up and Down in the box bring back your earlier messages; each turn ends
   with its time and tokens; and the taskbar button flashes when the assistant needs you while you work
   elsewhere. It follows the

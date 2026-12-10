@@ -11,6 +11,30 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.9.4.0]
+
+### Added
+
+- **Code editor**
+  - Inline suggestions, as in VS Code: code an expert suggests shown in grey at the cursor as you type; Tab puts it in,
+    Ctrl+Right its next word, Esc dismisses it, Alt+] / Alt+[ step through others; typing through it needs no new
+    request. *Search ▸ Trigger Inline Suggestion* (Alt+\) and *Search ▸ Inline Suggestions*; the status bar shows their
+    state.
+- **Experts**
+  - AI Assistant: inline suggestions in D7 Studio's code editor (Settings, *Inline completion*, off by default) - the
+    chat's provider and its model or one you choose, or a code model's fill-in-the-middle endpoint (Ollama, LM Studio,
+    Codestral); the unit's declarations and similar code of your open files sent with the code.
+
+### Changed
+
+- **Code editor**
+  - The default font is JetBrains Mono 9, which Setup installs; settings still at the earlier default, Courier New 9,
+    take it once.
+- **Experts**
+  - AI Assistant: the conversation's default font is JetBrains Mono 9, as the code editor's.
+- **Setup**
+  - Installs the JetBrains Mono font for all users; DXTools' setup too. Uninstalling leaves it installed.
+
 ## [1.9.3.2]
 
 ### Added
@@ -19,6 +43,7 @@ installing in [README.md](source/README.md).
   - Project Manager:
     - *Install* and *Uninstall* on a package's node, for any package of the group or beside it.
     - *Open*, *Remove From Project*, *Save* and *Save As...* on a unit's node, as in Delphi 7.
+
 
 ### Changed
 
@@ -1778,7 +1803,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.2...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.4.0...HEAD
+[1.9.4.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.2...v1.9.4.0
 [1.9.3.2]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.1...v1.9.3.2
 [1.9.3.1]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.0...v1.9.3.1
 [1.9.3.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.2.0...v1.9.3.0

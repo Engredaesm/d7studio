@@ -80,6 +80,7 @@ contains
   AiHtml in 'AiHtml.pas',
   AiWebTools in 'AiWebTools.pas',
   AiStudioTools in 'AiStudioTools.pas',
+  AiInline in 'AiInline.pas',
   AiPrompt in 'AiPrompt.pas',
   AiHost in 'AiHost.pas',
   AiCommands in 'AiCommands.pas',

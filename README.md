@@ -48,7 +48,8 @@ It needs:
 A newer setup updates an installed D7 Studio in place and keeps its settings; D7 Studio finds a
 newer release itself (*Help | Check for Updates*, and once a day at start-up), downloads its setup,
 checks its SHA-256 and starts it, and shows the release notes at the new version's first start (and
-from *Help | Release Notes*). Uninstalling D7 Studio gives Delphi 7 its own files back.
+from *Help | Release Notes*). Setup also installs the JetBrains Mono font, the code editor's default, for all users.
+Uninstalling D7 Studio gives Delphi 7 its own files back (the font stays).
 
 The same page has **DXTools**, `DXTools-<version>-setup.exe` (with its `.sha256`): the AI assistant, Git
 and the Windows 11 components without D7 Studio, for the IDEs you choose on its *Select IDEs* page -
@@ -118,8 +119,9 @@ Uninstalling takes the packages and library paths out again.
   searches the web and reads web pages. You can steer it with a message while it works. For larger work it hands
   independent tasks to up to four sub-agents that work at the same time - on a cheaper model if you like -, their
   changes shown to you as its own, and when
-  it needs your choice it asks you with answers to click. Its window is light or dark, with a dot before each answer
-  and tool in its state's colour.
+  it needs your choice it asks you with answers to click. If you like, it also suggests code as you type in D7
+  Studio's editor, as VS Code does - in grey at the cursor, Tab puts it in -, with a local code model too. Its window is
+  light or dark, with a dot before each answer and tool in its state's colour.
   It talks to Claude, OpenAI, OpenRouter or a model on your own computer (Ollama, LM Studio); it has slash
   commands, `@` to hand it a file (its attachments shown above the box), Ctrl+F to find in the conversation, your
   earlier messages on Up, an Ask mode that only explains and plans, and its commands in the code
