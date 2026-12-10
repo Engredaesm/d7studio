@@ -80,7 +80,9 @@ contains
   AiHtml in 'AiHtml.pas',
   AiWebTools in 'AiWebTools.pas',
   AiStudioTools in 'AiStudioTools.pas',
+  AiLibraryTools in 'AiLibraryTools.pas',
   AiInline in 'AiInline.pas',
+  AiTitle in 'AiTitle.pas',
   AiPrompt in 'AiPrompt.pas',
   AiHost in 'AiHost.pas',
   AiCommands in 'AiCommands.pas',
@@ -91,6 +93,8 @@ contains
   AiApproveDlg in 'AiApproveDlg.pas' {AiApproveDialog},
   AiSettingsDlg in 'AiSettingsDlg.pas' {AiSettingsDialog},
   AiChangesDlg in 'AiChangesDlg.pas' {AiChangesDialog},
+  AiTitleDlg in 'AiTitleDlg.pas' {AiTitleDialog},
+  AiCleanChatsDlg in 'AiCleanChatsDlg.pas' {AiCleanChatsDialog},
   AiChatWin in 'AiChatWin.pas' {AiChatWindow},
   AiSelfTest in 'AiSelfTest.pas',
   AiWizard in 'AiWizard.pas';
