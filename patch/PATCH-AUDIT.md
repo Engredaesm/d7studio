@@ -10,6 +10,10 @@ both on your disk, and an AI coding agent that runs commands on your machine can
 without any source code. This document gives the setup and a ready-made prompt for that check,
 followed by the report of an audit run the same way.
 
+Compiling the installed `Source` again and comparing the result byte for byte is no check: Delphi 7's
+compiler does not reproduce its output exactly (the patch's `README.md`, "Why a rebuild does not give
+the same bytes").
+
 ## The files to compare
 
 The patch comes in two variants, `Update1` and `Update1b`, one for each Delphi 7 Update 1 build it

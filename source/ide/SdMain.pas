@@ -21783,23 +21783,27 @@ begin
 end;
 
 { a project File | New made (New Application, a project of one file, a project template of the
-  repository), opened as FNewProjectMode says; with Environment Options | Preferences | New projects get
-  Debug and Release configurations it gets them }
+  repository), opened as FNewProjectMode says; its Target Windows written into its .dof
+  (TSdProject.InitNewProject); with Environment Options | Preferences | New projects get Debug and Release
+  configurations it gets them }
 procedure TAppBuilder.OpenNewProject(const FileName: string);
 var
   P: TSdProject;
 begin
   OpenProject(FileName, FNewProjectMode);
   P := FGroup.LoadedProjectOf(FileName);
-  if (P = nil) or not EnvOptions.NewProjectConfigs then
+  if P = nil then
     Exit;
   try
-    AddDebugAndRelease(P);
+    P.InitNewProject;
+    if EnvOptions.NewProjectConfigs then
+      AddDebugAndRelease(P);
   except
     on E: EInOutError do
       OptionsNotSaved(Self, E);
   end;
-  BuildConfigChanged;
+  if EnvOptions.NewProjectConfigs then
+    BuildConfigChanged;
 end;
 
 { Build All Configurations - of the Project menu (the active project) and of the Project Manager (the

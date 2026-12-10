@@ -228,7 +228,9 @@ Project options that D7 Studio applies when it builds a program (each per projec
   VirtualStore redirection of writes into Program Files and HKLM, and no elevation prompt for a
   program named like `setup` or `update`) and long paths.
 - **Target Windows** (*Application*, *Output settings*): the Windows the program is for.
-  - *Windows 10 1903 or later (UTF-8 code page)*, the default: the program's manifest asks for
+  - *Windows 10 1903 or later (UTF-8 code page)*, the default of a project D7 Studio makes. A
+    project made by Delphi 7, whose options do not say it, keeps the system code page (*Windows
+    Vista or later*) until you choose this entry. The program's manifest asks for
     UTF-8, and the sources go to the compiler in UTF-8. On older Windows, which ignore that code
     page, the program does not start: it says "This program requires Windows 10 version 1903 or
     later." (the modernized RTL; exit code 1150). Choose Vista or XP for a program that must run

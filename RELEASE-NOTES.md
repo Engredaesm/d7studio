@@ -11,6 +11,20 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [1.9.4.1]
+
+### Changed
+
+- **IDE**
+  - Target Windows: a project made by Delphi 7 keeps the system code page (*Windows Vista or later*) until you choose
+    otherwise; new projects are still *Windows 10 1903 or later (UTF-8 code page)*, now written into their options
+    ([forum discussion](https://synopse.info/forum/viewtopic.php?id=7629); thanks to Arnaud Bouchez for the
+    suggestions).
+- **RTL/VCL**
+  - The `FastMM4` unit uses FullDebugMode only while the program runs under the debugger of D7 Studio or Delphi 7;
+    run any other way, the program keeps the normal memory manager at full speed. Libraries that list `FastMM4` first
+    for speed, such as mORMot, are no longer slowed down.
+
 ## [1.9.4.0]
 
 ### Added
@@ -1803,7 +1817,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.4.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v1.9.4.1...HEAD
+[1.9.4.1]: https://github.com/iznoguuud/d7studio/compare/v1.9.4.0...v1.9.4.1
 [1.9.4.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.2...v1.9.4.0
 [1.9.3.2]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.1...v1.9.3.2
 [1.9.3.1]: https://github.com/iznoguuud/d7studio/compare/v1.9.3.0...v1.9.3.1

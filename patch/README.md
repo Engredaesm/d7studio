@@ -182,6 +182,23 @@ handled in one of four ways, into `out\Patch\<variant>\`:
 Last, each variant's `manifest.txt` is written, and `patch.ps1`, this `README.md`,
 `MODERNIZATION.md` and `PATCH-AUDIT.md` are copied beside the variants' folders.
 
+## Why a rebuild does not give the same bytes
+
+The `Source` the patch installs is the source its compiled files were made from (step 5): what they
+do can be read there. What cannot be done is compiling that source again and comparing the result
+with the patch's files byte for byte, because Delphi 7's compiler does not reproduce its output
+exactly:
+
+- A compiled unit records the date of the source file it was compiled from. The same source with
+  another date gives other bytes.
+- With the same source and the same dates, two compiles in one session give the same file, and no
+  compile time is stored. Compiles in separate sessions can still differ in a few bytes of a table
+  near the end of the unit (measured on `ActnList.dcu`: two or three bytes of about 26 KB).
+
+So the patch is checked in other ways: the SHA-256 of every file before and after it is applied
+(`manifest.txt`), the source installed with the compiled files, and the comparison of Borland's
+files with the patched ones that [PATCH-AUDIT.md](PATCH-AUDIT.md) describes.
+
 ## Applying it
 
 `patch.ps1` runs on the user's machine, and D7 Studio's installer runs the same script. Before it
