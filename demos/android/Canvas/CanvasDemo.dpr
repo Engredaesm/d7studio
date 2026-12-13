@@ -8,20 +8,20 @@
 {                                                          }
 {**********************************************************}
 
-program AndroidDemo;
+program CanvasDemo;
 
-{ An Android program made with D7 Studio: a showcase of its Android runtime's controls (README.md). Its target platform,
-  Android, is in AndroidDemo.dof. }
+{ An Android program made with D7 Studio: drawing on a canvas, touches as the mouse's events and keys as the keyboard's
+  (README.md). Its target platform, Android, is in CanvasDemo.dof. }
 
 uses
   Forms,
-  DemoMain in 'DemoMain.pas' {DemoForm};
+  CanvasMain in 'CanvasMain.pas' {CanvasForm};
 
 {$R *.res}
 
 begin
   Application.Initialize;
-  Application.Title := 'Android Demo';
-  Application.CreateForm(TDemoForm, DemoForm);
+  Application.Title := 'Canvas Demo';
+  Application.CreateForm(TCanvasForm, CanvasForm);
   Application.Run;
 end.

@@ -11,6 +11,130 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [2.1.0.0]
+
+> **Android programs grow up.** They draw on a canvas, take touches and keys, run threads, show several forms, dialogs
+> and message boxes that wait for their answer, and have ComCtrls' controls, speed and bitmap buttons, tree views, grids,
+> check list boxes, date pickers, splitters and scroll boxes - in the designer's places and Material 3's look. They talk
+> over the network with Delphi 7's socket components and Indy's TCP and UDP clients and servers, use the device - its
+> clipboard, notifications, sensors, location, camera and photos, the share sheet, Android's permission prompts -,
+> follow the device's light or dark theme, get the application's events, and build the App Bundle Google Play takes.
+>
+> **Android demos.** Nine programs, one feature each, in the project group `AndroidDemos.bpg`: Setup installs them into
+> Delphi 7's `Demos\AndroidDemos`, a folder each - `Controls`, `ComCtrls`, `Canvas`, `Threads`, `Forms`, `Scrolling`,
+> `MoreControls`, `Sockets` and `Device`. Open the group, make a program the active project and run it on a phone or an
+> emulator; the folder's `README.md` tells what to try in each.
+
+### Added
+
+- **IDE**
+  - Android programs:
+    - drawing - TPaintBox and a form's OnPaint on their Canvas, TImage.Canvas, TBitmap with its Canvas; Delphi 7's
+      TCanvas with its pen, brush and font (bold, italic, underline, strike-out), lines, shapes, arcs, text, bitmaps and
+      pixels, scaled with the form;
+    - touch and keys - OnMouseDown, OnMouseMove and OnMouseUp from touches, OnKeyDown, OnKeyPress and OnKeyUp from a
+      keyboard with Windows' virtual keys, the form's KeyPreview, TEdit's and TMemo's OnChange; any of them may show a
+      message box that waits for its answer;
+    - threads - TThread with Synchronize, OnTerminate, FreeOnTerminate and FatalException, threadvar, SyncObjs'
+      TCriticalSection, TEvent and TSimpleEvent, atomic Interlocked routines; the debugger stops in a thread's code and
+      shows its threadvars;
+    - SysUtils' Ansi string routines (AnsiCompareText, AnsiUpperCase, AnsiSameText, AnsiQuotedStr ...) by the device's
+      language;
+    - several forms - one over the other, dialog forms floating -, ShowModal with ModalResult, OnCloseQuery and
+      OnClose, MessageDlg, InputQuery, InputBox and Application.MessageBox that wait for their answer, Back closing the
+      top form, Application.OnException;
+    - ComCtrls: TPageControl with its tab sheets, TProgressBar, TTrackBar, TStatusBar with its panels and TListView in
+      its report view, in Material 3's look; collections and list view items read from the form;
+    - a form's own controls aligned to its top or bottom - a tool bar, a status bar - stay at the screen's edges while
+      the rest of the form scrolls between them;
+    - App Bundle: *Project ▸ Options ▸ Android* writes the `.aab` Google Play takes beside the package, signed by the
+      same key;
+    - dark theme - the program follows the device's light or dark theme, also while it runs, or keeps the one *Project ▸
+      Options ▸ Android ▸ Theme* asks for; Delphi's system colours and Material's are dark in it;
+    - the application's events - Application.OnActivate, OnDeactivate, OnMinimize, OnRestore and OnSettingChange when
+      the program comes to the front, goes to the background or the theme switches; TApplicationEvents;
+    - more controls - TShape, TSplitter, TScrollBox, TSpeedButton and TBitBtn, TUpDown, TDateTimePicker with Android's
+      date and time dialogs, TTreeView, TCheckListBox, TStringGrid and TDrawGrid, TImageList - in the designer's places
+      and Material 3's look; Delphi 7's colour constants clSkyBlue, clMoneyGreen, clCream, clMedGray and the 3D colours;
+    - sockets - ScktComp's TClientSocket and TServerSocket (non-blocking with their events, blocking with
+      TWinSocketStream, thread-blocking servers) and Indy's TIdTCPClient, TIdTCPServer, TIdUDPClient and TIdUDPServer; a
+      call that waits on the network leaves the screen going; a program that uses them is given the network permission;
+    - the device - Clipbrd's Clipboard and ShellAPI's ShellExecute as in Delphi 7; AndroidDevice's permission prompts that
+      wait for the user's answer, OpenURL, ShareText and Vibrate; AndroidNotify's notifications; AndroidLocation's
+      TLocationSensor; AndroidSensors' TMotionSensor, TOrientationSensor and TLightSensor; AndroidCamera's TakePhoto and
+      PickPhoto; each unit asks for the permissions it needs.
+- **Demos**
+  - Android demos, a project group of nine programs in place of AndroidDemo, one feature each:
+    - ControlsDemo: the standard controls, menus, a timer;
+    - ComCtrlsDemo: page control, list view, track bar, progress bar, status bar;
+    - CanvasDemo: a sketch pad drawn with the finger, the canvas' shapes, the keyboard's keys;
+    - ThreadsDemo: worker threads with Synchronize, a critical section and an event;
+    - FormsDemo: several forms, a dialog form shown modally, the message and input boxes, the application's events;
+    - ScrollingDemo: a tall form scrolling between its tool bar and status bar;
+    - MoreControlsDemo: speed and bitmap buttons, a to-do list, a tree with images, date and time pickers, an up-down
+      control, an editable grid, a splitter, shapes in a scroll box;
+    - SocketsDemo: a chat between devices with the socket components, a web page's headers read with Indy;
+    - DeviceDemo: the clipboard, a web page, sharing, vibration, a notification, the sensors, the location, a photo.
+
+### Changed
+
+- **IDE**
+  - Android programs:
+    - ShowMessage waits for its answer, as in Delphi 7;
+    - the debug key is one per Windows user, `%LOCALAPPDATA%\D7Studio\Android\debug.key`, for every copy of D7 Studio
+      and d7build, and kept when D7 Studio is installed again - Setup keeps an earlier version's key there -, so a build
+      updates the program installed on a device.
+  - Manifest: a hand-written manifest in the project's `.res` that declares only what Project | Options | Application
+    sets, and nothing the options would drop, is replaced by the options' at the next compile, so Target Windows
+    (UTF-8) applies to older projects.
+- **Form designer**
+  - Zoom: each form keeps its zoom and scroll position when it is closed and opened again, shown as text and back, or
+    reloaded; the project desktop keeps them for the next session.
+- **RTL/VCL**
+  - Packages and programs with run-time packages built on the patched Delphi 7 also load in Delphi 7 without the
+    patch, unless they call the modernized RTL/VCL's new routines.
+
+### Fixed
+
+- **IDE**
+  - DLL experts that choose what they load by the IDE's version read Delphi 7's: CnWizards 1.8 loads through its
+    `CnWizLoader.dll`.
+  - Android programs:
+    - the form stays on the screen after switching to another app and back, and when Android makes its window again;
+    - an exception an event lets out is shown and the program goes on, as in Delphi 7;
+    - a form with AutoScroll scrolls to every control, also those below its client area, as on Windows;
+    - a form saved scrolled in the designer keeps its controls' places;
+    - a check box's or radio button's text is centred on its mark, as in the designer;
+    - a tap in an edit after its text puts the cursor at the text's end;
+    - an & in a caption marks its shortcut and is not shown, as in Delphi 7;
+    - controls aligned in a panel or a group box stay inside its bevel or under its caption, in Delphi 7's order;
+    - a unit the program names with its file (`Unit2 in 'folder\Unit2.pas'`) is compiled from that file;
+    - a call that leaves out an argument of a routine declared in another unit takes the default value;
+    - a method declared overload leaves its ancestors' methods of the name callable;
+    - a call of a class's static method no longer runs a descendant's method of the same name, which only hides it;
+    - a property redeclared to change its visibility keeps its index;
+    - a string's character passed to an untyped parameter (`Stream.Read(S[1], N)`) reads into the string;
+    - Format, FloatToStr and FormatFloat show a NaN and the infinities as NAN, INF and -INF, as Delphi 7 does;
+    - a procedural variable named alone as a statement is called;
+    - a class method calls its class's class methods by their names;
+    - a procedure given for a procedural parameter of an overloaded routine is taken;
+    - a call's arguments are evaluated in Delphi 7's order;
+    - a property named Index compiles;
+    - comparing a set with a set of variables (`S = [X]`) runs;
+    - SetLength gives a dynamic array's new records and strings their empty values;
+    - an on clause of a class derived from a Java exception catches it;
+    - a string constant passed to a method of Android's own is no longer nil;
+    - UpperCase, LowerCase, CompareText and SameText change and compare ASCII's letters only, and TStringList sorts by
+      the language, as in Delphi 7;
+    - an error before the program's units start is reported;
+    - the debugger reports an exception raised in an event handler at its own line;
+    - the debugger shows a program's global variables in its classes' methods, and a global variable whose address is
+      taken with its value.
+- **Form designer**
+  - A form taller or wider than the screen keeps its designed size, the design area scrolling to show it, instead of
+    being cut to the screen's size when it opens - an Android form lost its bottom on the device.
+  - The scroll bars of a form shorter or narrower than its controls scroll it, as in Delphi 7.
+
 ## [2.0.0.0]
 
 > **Experimental: Android programs.** D7 Studio now builds Delphi 7 Pascal and its forms into Android programs with a
@@ -1992,7 +2116,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.0.0.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.1.0.0...HEAD
+[2.1.0.0]: https://github.com/iznoguuud/d7studio/compare/v2.0.0.0...v2.1.0.0
 [2.0.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.5.4...v2.0.0.0
 [1.9.5.4]: https://github.com/iznoguuud/d7studio/compare/v1.9.5.3...v1.9.5.4
 [1.9.5.3]: https://github.com/iznoguuud/d7studio/compare/v1.9.5.2...v1.9.5.3

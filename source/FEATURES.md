@@ -494,7 +494,8 @@ Delphi 7 has none of them.
   new bounds while you drag; Esc puts them back.
 - **Zoom the form** from 5 % to 400 % in steps of 5 %, or to fit the whole form in view, and work
   on it as at 100 %: select, move, size and drop components. The form's sizes and positions stay as
-  they are. Each form has its own zoom. Zoomed in, the form stays sharp; over the form the mouse
+  they are. Each form has its own zoom, kept with its scroll position when the form is closed and
+  opened again, and in the project desktop for the next session. Zoomed in, the form stays sharp; over the form the mouse
   pointer is zoomed with it, in and out.
 - **The designer's commands above the form**: _Undo_ and _Redo_ (on the code editor's bar too), _Scale..._, _Tab Order..._, _Creation Order..._, _Flip
   Children_, _Hide Non-Visual Components_ (the non-visual components' tiles off every form), _Lock Controls_, _Bring to Front_, _Send to Back_, _Align..._, _Size..._, _Align to Grid_ and
@@ -599,17 +600,19 @@ Delphi 7 has none of them.
 - **Android.** _Project ▸ Options ▸ Application ▸ Target platform_ Android builds the program with D7 Studio's own
   compiler, Delphi 7 Pascal to Android's bytecode, into a signed `.apk` - no RAD Studio, Free Pascal or Android SDK;
   _File ▸ New ▸ Other ▸ Android Application_ makes one. Its forms are designed with Delphi 7's components and run as
-  Android's own views - lists, combo boxes, radio groups, images, main and popup menus, timers, Align and Anchors
-  among them -, each text, mark and frame where the designer draws it, in Material 3's look and the phone's own
+  Android's own views - lists, combo boxes, radio groups, images, main and popup menus, timers, page controls, progress and
+  track bars, status bars, report list views, speed and bitmap buttons, up-downs, date and time pickers, tree views, check
+  list boxes, string and draw grids, splitters, shapes, scroll boxes, image lists, Align and Anchors among them -, each text, mark and frame where the designer draws it, in Material 3's look and the phone's own
   colours; the palette offers only what the Android runtime has; the runtime brings `SysUtils`, `Classes`,
   `Math`, `StrUtils`, `DateUtils`, `IniFiles` and `Contnrs`; pointers to records and objects, `goto`, addresses (`@`,
-  `PChar` and SysUtils' `Str*` routines, `absolute`, `@` of fields, memory read as another type - `PByte(@I)^`, `absolute` over another type -), `GetMem` / `FreeMem`, `FillChar`, `Move` and `CompareMem` through Delphi 7's bytes, untyped parameters, `Windows`' routines that need no Windows, `Variant`, `object` types with `TypeOf` and `New(P, Init)`, text and typed files and variant records work as in Delphi 7, records in Delphi 7's layout - a data file of a Windows program reads on
+  `PChar` and SysUtils' `Str*` routines, `absolute`, `@` of fields, memory read as another type - `PByte(@I)^`, `absolute` over another type -), `GetMem` / `FreeMem`, `FillChar`, `Move` and `CompareMem` through Delphi 7's bytes, untyped parameters, `Windows`' routines that need no Windows, `Variant`, `object` types with `TypeOf` and `New(P, Init)`, several forms - dialog forms floating - with `ShowModal`, `MessageDlg` and `InputQuery` that wait for their answer, a canvas to draw on, touches and keys as the mouse and key events, `TThread` with `Synchronize`, `threadvar` and `SyncObjs`, `ScktComp`'s sockets and Indy's TCP and UDP clients and servers, the clipboard, `ShellExecute`, notifications, sensors, the location, the camera and photos with Android's permission prompts, text and typed files and variant records work as in Delphi 7, records in Delphi 7's layout - a data file of a Windows program reads on
   the phone, a variant part's fields overlay one another at Delphi 7's offsets. Run installs the package on the device `adb` reaches and
   starts it under the debugger - breakpoints with conditions and pass counts, steps, Pause, the call stack, local
   variables, watches, Evaluate/Modify and changed values, stops at exceptions with Delphi's message, the program's
-  `Writeln` lines in the Event Log. _Project ▸ Options ▸ Android_
-  sets the package's name, label, versions, SDK levels, permissions and a release keystore; d7build builds it with
-  `-platform Android`. Code insight reads the Android runtime's units for it - the Java classes' members complete, and
+  `Writeln` lines in the Event Log, breakpoints in a thread's code with its `threadvar`s. _Project ▸ Options ▸ Android_
+  sets the package's name, label, versions, SDK levels, theme (the device's light or dark one, or either), permissions
+  and a release keystore, and writes an App Bundle (`.aab`) for Google Play beside the package when asked; d7build builds
+  it with `-platform Android`. Code insight reads the Android runtime's units for it - the Java classes' members complete, and
   Error Insight leaves the runtime's own units out of its unused-unit hints - and the code inspections' _Android_ tab
   warns of what its compiler refuses. _Help ▸ Android Programs with D7 Studio_ opens the whole guide, [ANDROID.md](ANDROID.md).
 - **Build events.** _Project ▸ Options ▸ Build Events_ runs commands of your own around a compile: pre-build

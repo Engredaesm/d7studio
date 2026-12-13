@@ -1,0 +1,10 @@
+[D7 Studio]
+Platform=Android
+
+[Android]
+Package=org.d7studio.demos.controls
+Label=Controls Demo
+
+[FileVersion]
+Version=7.0
+

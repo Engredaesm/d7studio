@@ -2,8 +2,8 @@
 Platform=Android
 
 [Android]
-Package=org.d7studio.androiddemo
-Label=Android Demo
+Package=org.d7studio.demos.comctrls
+Label=ComCtrls Demo
 
 [FileVersion]
 Version=7.0

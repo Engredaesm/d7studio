@@ -50,8 +50,9 @@ A newer setup updates an installed D7 Studio in place and keeps its settings; D7
 newer release itself (*Help | Check for Updates*, and once a day at start-up), downloads its setup,
 checks its SHA-256 and starts it, and shows the release notes at the new version's first start (and
 from *Help | Release Notes*). Setup also installs the JetBrains Mono font, the code editor's default, for all users.
-Uninstalling D7 Studio gives Delphi 7 its own files back (the font stays); packages built while it was
-installed, and programs built with run-time packages, need building again in Delphi 7.
+Uninstalling D7 Studio gives Delphi 7 its own files back (the font stays). Packages built while it was
+installed keep loading in Delphi 7 unless they call the modernized RTL/VCL's own routines; those built
+with 2.0.0.0 or earlier need building again in Delphi 7.
 
 The same page has **DXTools**, `DXTools-<version>-setup.exe` (with its `.sha256`): the AI assistant, Git
 and the Windows 11 components without D7 Studio, for the IDEs you choose on its *Select IDEs* page -
@@ -86,7 +87,7 @@ Uninstalling takes the packages and library paths out again.
     and components that come only as Delphi 7 DCUs do not carry over.
   - **Android**: Delphi 7 Pascal built into a signed Android package by D7 Studio's own compiler - no RAD
     Studio, Free Pascal or Android SDK -, its forms designed with Delphi 7's components and shown as Android's
-    own views - lists, combo boxes, images, menus, Align and Anchors -, with a runtime of `SysUtils`, `Classes`,
+    own views - lists, combo boxes, images, menus, trees, grids, pickers, Align and Anchors -, Delphi 7's sockets and Indy's TCP and UDP components, the device's sensors, location, camera and notifications, with a runtime of `SysUtils`, `Classes`,
     `Math`, `DateUtils`, `IniFiles` and more; installed on a device and debugged there from Run (Evaluate/Modify and
     conditional breakpoints too); `d7build` builds it too. The language without `asm` or Windows API
     ([source/ANDROID.md](source/ANDROID.md)).
@@ -193,10 +194,12 @@ Setup installs the first five, the notices and the license into Delphi 7's `Bin`
   patch replaces, the difference from it (`Delta\`); the new units whole (`New\`); `manifest.txt`
   with every file's SHA-256. Beside them `patch.ps1`, which applies the variant whose files an
   installed Delphi 7 has and takes the patch back.
-- `demos\` - three demo programs: `modern` (ModernDemo), a tour of the modernized RTL/VCL - per-monitor
-  DPI, Unicode, the current dialogs and look, the Windows API -, `ota`, which exercises the Open
-  Tools API in D7 Studio and in Delphi 7's IDE, and `android` (AndroidDemo), an Android program that shows every
-  control of the Android runtime in Material 3's look. Each has its README.
+- `demos\` - the demos: `modern` (ModernDemo), a tour of the modernized RTL/VCL - per-monitor DPI, Unicode,
+  the current dialogs and look, the Windows API -, `ota`, which exercises the Open Tools API in D7 Studio and in
+  Delphi 7's IDE, and `android`, a project group of nine Android programs, one feature of the Android runtime each -
+  the controls, the common controls, canvas, touch and keys, threads, forms and dialogs, a form that scrolls between
+  its bars, more controls (buttons, trees, grids, pickers), sockets, the device's sensors, location and camera - in
+  Material 3's look. Each has its README.
 - `source\components\W11\` - Windows 11 components for Delphi 7: VCL controls drawn as WinUI 3 draws them,
   with the window's Mica backdrop and title bar and light and dark themes that follow Windows, in a
   run-time and a design-time package, and `demo\`, their gallery. Setup installs them; to build them

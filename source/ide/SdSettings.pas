@@ -114,6 +114,10 @@ function MainWindowRect: TRect;
 procedure AddRecent(const Section, FileName: string; MaxCount: Integer = 10);
 procedure GetRecent(const Section: string; List: TStrings; MaxCount: Integer = 10);
 procedure SetRecent(const Section: string; List: TStrings);
+{ a list as Delphi keeps its history lists: Section with Count and Item0 ... (Ini nil: none); written,
+  the section holds the list alone }
+procedure LoadIniList(Ini: TCustomIniFile; const Section: string; Items: TStrings);
+procedure SaveIniList(Ini: TCustomIniFile; const Section: string; Items: TStrings);
 { Delphi's history lists of the option combo boxes: section "HistoryLists\<Name>" with Count and
   Item0.. (newest first) - in the project's .dof or in D7 Studio's settings }
 procedure LoadHistory(Ini: TCustomIniFile; const Name: string; Items: TStrings);
@@ -393,24 +397,34 @@ begin
   while Items.Count > MaxCount do Items.Delete(Items.Count - 1);
 end;
 
-procedure LoadHistory(Ini: TCustomIniFile; const Name: string; Items: TStrings);
+procedure LoadIniList(Ini: TCustomIniFile; const Section: string; Items: TStrings);
 var
   I, N: Integer;
 begin
   Items.Clear;
   if Ini = nil then Exit;
-  N := Ini.ReadInteger('HistoryLists\' + Name, 'Count', 0);
-  for I := 0 to N - 1 do Items.Add(Ini.ReadString('HistoryLists\' + Name, 'Item' + IntToStr(I), ''));
+  N := Ini.ReadInteger(Section, 'Count', 0);
+  for I := 0 to N - 1 do Items.Add(Ini.ReadString(Section, 'Item' + IntToStr(I), ''));
 end;
 
-procedure SaveHistory(Ini: TCustomIniFile; const Name: string; Items: TStrings);
+procedure SaveIniList(Ini: TCustomIniFile; const Section: string; Items: TStrings);
 var
   I: Integer;
 begin
   if Ini = nil then Exit;
-  Ini.EraseSection('HistoryLists\' + Name);
-  Ini.WriteInteger('HistoryLists\' + Name, 'Count', Items.Count);
-  for I := 0 to Items.Count - 1 do Ini.WriteString('HistoryLists\' + Name, 'Item' + IntToStr(I), Items[I]);
+  Ini.EraseSection(Section);
+  Ini.WriteInteger(Section, 'Count', Items.Count);
+  for I := 0 to Items.Count - 1 do Ini.WriteString(Section, 'Item' + IntToStr(I), Items[I]);
+end;
+
+procedure LoadHistory(Ini: TCustomIniFile; const Name: string; Items: TStrings);
+begin
+  LoadIniList(Ini, 'HistoryLists\' + Name, Items);
+end;
+
+procedure SaveHistory(Ini: TCustomIniFile; const Name: string; Items: TStrings);
+begin
+  SaveIniList(Ini, 'HistoryLists\' + Name, Items);
 end;
 
 procedure AddHistory(Ini: TCustomIniFile; const Name, Value: string);

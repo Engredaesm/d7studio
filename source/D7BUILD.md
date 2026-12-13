@@ -42,7 +42,7 @@ version.
 | `-make` | Compiles only what changed. Without it every unit is compiled again (a clean build). |
 | `-config <name>` | Builds the build configuration `<name>` of each project. A project without one of that name fails. |
 | `-all-configs` | Builds every build configuration of each project, one after another. |
-| `-platform <p>` | Builds for `Win32`, `Win64` (RAD Studio's dcc64 - not a Community Edition's or a trial's, which does not compile from the command line) or `Android` (D7 Studio's own compiler: the project's `.apk`, signed by its keystore - its password from the environment variable `D7BUILD_KEYSTORE_PASSWORD` - or by D7 Studio's debug key), whatever the projects' target platform; without it each project's own. The `.dof` is written back as it was. |
+| `-platform <p>` | Builds for `Win32`, `Win64` (RAD Studio's dcc64 - not a Community Edition's or a trial's, which does not compile from the command line) or `Android` (D7 Studio's own compiler: the project's `.apk`, signed by its keystore - its password from the environment variable `D7BUILD_KEYSTORE_PASSWORD` - or by D7 Studio's debug key - and its `.aab`, the App Bundle for Google Play, when the project's *Also write an App Bundle* is on), whatever the projects' target platform; without it each project's own. The `.dof` is written back as it was. |
 | `-tests` | Runs the DUnit tests of the group's test projects after their build. |
 | `-coverage` | Runs the tests and measures which lines of the projects' other units ran. |
 | `-junit <file>` | Writes the test results as JUnit XML (runs the tests). |

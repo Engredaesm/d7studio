@@ -11,7 +11,8 @@
 unit SdDroidBuild;
 
 { D7 Studio - an Android program built: its Pascal compiled into classes.dex (SdDroidComp), the manifest, the icon's
-  resource table, the package signed (SdApk). One routine for the IDE and the command line. }
+  resource table, the package signed (SdApk), and when asked the App Bundle for Google Play (SdAab). One routine for
+  the IDE and the command line. }
 
 interface
 
@@ -36,6 +37,8 @@ type
     DebugKey: string;              // the debug key's file (made when missing) when no keystore is given
     Keystore: string;              // a PKCS #12 release keystore
     KeystorePassword: WideString;
+    Bundle: Boolean;               // an App Bundle too, beside OutApk (.aab), signed by the same key
+    Theme: Integer;                // the program's theme: 0 the device's light or dark one, 1 light, 2 dark
     Sources: TDroidSourceFunc;     // the sources' texts a program holds (nil: the files)
     Progress: TDroidProgressFunc;  // the compile's position, and whether it goes on (nil: none)
   end;
@@ -44,11 +47,13 @@ type
     Ok: Boolean;
     ErrorText, ErrorFile: string;
     ErrorLine, ErrorCol: Integer;
-    DexSize, ApkSize: Integer;
+    DexSize, ApkSize, BundleSize: Integer;
   end;
 
 procedure DroidDefaults(var O: TDroidBuildOptions);
 function DroidBuild(const O: TDroidBuildOptions): TDroidBuildResult;
+{ the App Bundle a build writes beside its APK }
+function DroidBundleFile(const OutApk: string): string;
 { Android's adb.exe: on the PATH, else in the Android SDK's platform-tools of the user's local data ('' none) }
 function AdbExe: string;
 { the commands that install Apk on the device adb reaches, replacing the package, and start its activity - the running
@@ -60,7 +65,12 @@ procedure AdbRunCommands(const Adb, Apk, Package: string; WaitDebugger: Boolean;
 implementation
 
 uses
-  SdApk, SdDroidForms, SdFileNames;
+  SdApk, SdAab, SdDroidForms, SdFileNames;
+
+function DroidBundleFile(const OutApk: string): string;
+begin
+  Result := ChangeFileExt(OutApk, '.aab');
+end;
 
 function AdbExe: string;
 begin
@@ -86,6 +96,31 @@ begin
   Titles.Add('Starting ' + Package);
 end;
 
+{ the project's permissions, then those the program's units ask for that it does not name, one a line }
+function ProgramPermissions(C: TDroidCompiler; const Own: string): string;
+var
+  Perms, Units: TStringList;
+  I: Integer;
+begin
+  Perms := TStringList.Create;
+  Units := TStringList.Create;
+  try
+    Perms.Text := Own;
+    for I := Perms.Count - 1 downto 0 do
+    begin
+      Perms[I] := Trim(Perms[I]);
+      if Perms[I] = '' then Perms.Delete(I);
+    end;
+    C.UnitPermissions(Units);
+    for I := 0 to Units.Count - 1 do
+      if Perms.IndexOf(Units[I]) < 0 then Perms.Add(Units[I]);
+    Result := Perms.Text;
+  finally
+    Units.Free;
+    Perms.Free;
+  end;
+end;
+
 procedure DroidDefaults(var O: TDroidBuildOptions);
 begin
   O.Package := 'org.d7studio.app';
@@ -102,9 +137,9 @@ var
   Dex: string;
   M: TApkManifest;
   Root: TAxmlNode;
-  Entries: TApkEntries;
+  Files, Entries: TApkEntries;
   Signer: TApkSigner;
-  Apk, Icon: string;
+  Apk, Aab, Icon: string;
   Paths: TStringList;
   I: Integer;
 begin
@@ -113,6 +148,7 @@ begin
   Paths := TStringList.Create;
   try
     C.AppPackage := O.Package;
+    C.ThemeMode := O.Theme;
     C.SourceFunc := O.Sources;
     C.ProgressFunc := O.Progress;
     C.SearchPath.Add(ExtractFileDir(ExpandFileName(O.ProgramFile)));
@@ -139,33 +175,42 @@ begin
       M.TargetSdk := O.TargetSdk;
       M.Debuggable := O.Debuggable;
       M.Activity := O.Package + '.Main';
-      M.Permissions := O.Permissions;
+      M.Permissions := ProgramPermissions(C, O.Permissions);
       M.Icon := (O.IconFile <> '') or (O.IconData <> '');
+      { the program's files, the same in the APK and the bundle }
+      AddApkEntry(Files, 'classes.dex', Dex);
+      for I := 0 to C.Assets.Count - 1 do
+        AddApkEntry(Files, 'assets/' + C.Assets[I], TDroidAsset(C.Assets.Objects[I]).Data);
+      if M.Icon then
+      begin
+        if O.IconData <> '' then Icon := O.IconData else Icon := ReadFileU(O.IconFile);
+        AddApkEntry(Files, ApkIconPath, ApkIconPng(Icon, 192));
+      end;
+      Aab := '';
       Root := ApkManifest(M);
       try
         AddApkEntry(Entries, 'AndroidManifest.xml', AxmlDocument(Root));
+        for I := 0 to High(Files) do AddApkEntry(Entries, Files[I].Name, Files[I].Data);
+        if M.Icon then AddApkEntry(Entries, 'resources.arsc', ApkResourceTable(O.Package));
+        if O.Keystore <> '' then Signer := ApkKeystoreSigner(O.Keystore, O.KeystorePassword)
+        else Signer := ApkDebugSigner(O.DebugKey);
+        try
+          Apk := ApkBuild(Entries, Signer);
+          if O.Bundle then Aab := AabBuild(Root, O.Package, Files, M.Icon, Signer);
+        finally
+          Signer.Free;
+        end;
       finally
         Root.Free;
-      end;
-      AddApkEntry(Entries, 'classes.dex', Dex);
-      for I := 0 to C.Assets.Count - 1 do
-        AddApkEntry(Entries, 'assets/' + C.Assets[I], TDroidAsset(C.Assets.Objects[I]).Data);
-      if M.Icon then
-      begin
-        AddApkEntry(Entries, 'resources.arsc', ApkResourceTable(O.Package));
-        if O.IconData <> '' then Icon := O.IconData else Icon := ReadFileU(O.IconFile);
-        AddApkEntry(Entries, 'res/mipmap/ic_launcher.png', ApkIconPng(Icon, 192));
-      end;
-      if O.Keystore <> '' then Signer := ApkKeystoreSigner(O.Keystore, O.KeystorePassword)
-      else Signer := ApkDebugSigner(O.DebugKey);
-      try
-        Apk := ApkBuild(Entries, Signer);
-      finally
-        Signer.Free;
       end;
       ForceDirectories(ExtractFileDir(ExpandFileName(O.OutApk)));
       WriteFileU(O.OutApk, Apk);
       Result.ApkSize := Length(Apk);
+      if O.Bundle then
+      begin
+        WriteFileU(DroidBundleFile(O.OutApk), Aab);
+        Result.BundleSize := Length(Aab);
+      end;
       Result.Ok := True;
     except
       on E: Exception do Result.ErrorText := E.Message;

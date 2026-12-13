@@ -12,7 +12,12 @@ Uninstalling D7 Studio gives Delphi 7 its own files back.
 - **Binary compatible.** Existing declarations, class layouts and routine signatures are unchanged;
   new ones are appended. DCUs and packages compiled against Delphi 7's units still link, Borland's
   source-less DCUs link against these units, and Borland's design packages (`designide70.bpl`,
-  `dcl*70.bpl`) load with the new runtime packages, which keep every export of Borland's.
+  `dcl*70.bpl`) load with the new runtime packages, which keep every export of Borland's. The other
+  way round too: packages, and programs with runtime packages, built against these units load on
+  Delphi 7's own runtime packages as long as they call none of the new routines - no unit of the
+  runtime packages uses `Utf8Mode`, whose code lives in `SysUtils`. Builds made with an earlier
+  version of the patch import `Utf8Mode`'s initialization, which Delphi 7's `rtl70.bpl` lacks: once
+  Delphi 7's own files are back, build them again in Delphi 7.
 - **Opt-in where behaviour changes visibly.** Without `ModernMan` / `ModernManUtf8` a program
   looks and behaves as with Delphi 7, plus the bug fixes, the modern file and folder dialogs and
   the multi-monitor placement. Task dialogs need Common Controls 6, which comes with the manifest

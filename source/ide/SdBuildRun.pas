@@ -509,6 +509,9 @@ begin
   O.Debuggable := P.OptInt(AndroidSection, 'Debuggable', Ord(O.Debuggable)) <> 0;
   O.Permissions := StringReplace(P.OptStr(AndroidSection, 'Permissions', ''), ';', #13#10, [rfReplaceAll]);
   O.Keystore := P.OptStr(AndroidSection, 'Keystore', '');
+  O.Bundle := P.OptInt(AndroidSection, 'Bundle', 0) <> 0;
+  O.Theme := P.OptInt(AndroidSection, 'Theme', 0);
+  if (O.Theme < 0) or (O.Theme > 2) then O.Theme := 0;
 end;
 
 procedure WriteAndroidOptions(P: TSdProject; const O: TDroidBuildOptions);
@@ -539,6 +542,8 @@ begin
   end;
   P.SetOptStr(AndroidSection, 'Permissions', S);
   P.SetOptStr(AndroidSection, 'Keystore', O.Keystore);
+  P.SetOptInt(AndroidSection, 'Bundle', Ord(O.Bundle));
+  P.SetOptInt(AndroidSection, 'Theme', O.Theme);
 end;
 
 function TSdBuildHost.KeystorePassword(const Keystore: string; out Password: WideString): Boolean;
@@ -1269,6 +1274,25 @@ end;
   ReadAndroidOptions; signed by D7 Studio's debug key, made in its settings the first time; the build events around it. The
   compiler reads the
   sources as the IDE holds them - an editor's unsaved text, the designer's form (AndroidSource) }
+{ the debug key's file: one per user (%LOCALAPPDATA%\D7Studio\Android\debug.key; the test instance's under D7S_HOME),
+  shared by every copy of D7 Studio and d7build and kept over a new installation, as Android Studio's - a key of another
+  signature cannot update a program installed on a device. The first time, the key of this copy's settings folder, where
+  earlier versions kept it, goes there; without one the build makes the key }
+function AndroidDebugKey: string;
+var
+  Old: string;
+begin
+  Result := LocalDataDir('Android') + 'debug.key';
+  if FileExistsU(Result) then Exit;
+  Old := SettingsDir + 'android-debug.key';
+  if not ForceDirectoriesU(ExtractFilePath(Result)) then
+  begin
+    Result := Old;
+    Exit;
+  end;
+  if FileExistsU(Old) then WriteFileU(Result, ReadFileU(Old));
+end;
+
 function TSdBuildJob.AndroidOptions(out O: TDroidBuildOptions; Lines: TStrings; Check: Boolean): Boolean;
 var
   P: TSdProject;
@@ -1297,8 +1321,12 @@ begin
   finally
     Icon.Free;
   end;
-  O.DebugKey := SettingsDir + 'android-debug.key';
-  if Check then O.Keystore := '';
+  O.DebugKey := AndroidDebugKey;
+  if Check then
+  begin
+    O.Keystore := '';
+    O.Bundle := False;
+  end;
   if O.Keystore <> '' then
   begin
     O.Keystore := P.FullPath(O.Keystore);
@@ -1408,7 +1436,7 @@ end;
 function TSdBuildJob.AndroidWork: Boolean;
 var
   R: TDroidBuildResult;
-  Dir: string;
+  Dir, Summary: string;
 begin
   Dir := FolderArg(FProject.Dir);
   R := DroidBuild(FDroid);
@@ -1421,8 +1449,21 @@ begin
     Result := FBuilder.Compiler.Report(FDroidLines, Dir, False, '');
   end
   else
-    Result := FBuilder.Compiler.Report(FDroidLines, Dir, True, Format('%s: classes.dex %d bytes, %s %d bytes',
-      [ExtractFileName(FProject.FileName), R.DexSize, ExtractFileName(FDroid.OutApk), R.ApkSize]));
+  begin
+    Summary := Format('%s: classes.dex %d bytes, %s %d bytes', [ExtractFileName(FProject.FileName), R.DexSize,
+      ExtractFileName(FDroid.OutApk), R.ApkSize]);
+    if FDroid.Bundle then
+    begin
+      Summary := Summary + Format(', %s %d bytes', [ExtractFileName(DroidBundleFile(FDroid.OutApk)), R.BundleSize]);
+      if FDroid.Debuggable then
+        FDroidLines.Add('Warning: the App Bundle is debuggable, which Google Play refuses: turn Debuggable off ' +
+          '(Project | Options | Android) for a release');
+      if FDroid.Keystore = '' then
+        FDroidLines.Add('Warning: the App Bundle is signed with the debug key: give a keystore (Project | Options | ' +
+          'Android) to sign it with an upload key');
+    end;
+    Result := FBuilder.Compiler.Report(FDroidLines, Dir, True, Summary);
+  end;
 end;
 
 function TSdBuildJob.AndroidSource(const FileName: string; out Text: string): Boolean;
