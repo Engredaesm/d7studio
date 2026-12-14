@@ -19,7 +19,7 @@ unit MPlayer;
 interface
 
 uses
-  Types, SysUtils, Classes, Graphics, Controls, AndroidApi;
+  Types, SysUtils, Classes, Graphics, Controls, AndroidApi, MaterialRoles;
 
 type
   TMPBtnType = (btPlay, btPause, btStop, btNext, btPrev, btStep, btBack, btRecord, btEject);

@@ -36,6 +36,9 @@ function DfmLoaderText(const Dfm: string; Assets: TStrings; out FormClass, Err: 
 { Into (sorted): the components of the Android runtime in RtlDir - the classes its units declare that descend from
   TComponent -, which a form of an Android program can hold }
 procedure AndroidComponentClasses(const RtlDir: string; Into: TStrings);
+{ Into: the Android runtime's bases of components of one's own - their units on a project's search path, their design
+  package installed -, whose descendants the palette offers an Android program too }
+procedure AndroidComponentBases(Into: TStrings);
 
 implementation
 
@@ -590,8 +593,9 @@ begin
     if SameText(C.ClassName, 'TMenuItem') and not SameText(Obj.ClassName, 'TMenuItem') then Parent := Parent + '.Items';
     L.Shift := ParentName = 'Self';
     { a dataset's persistent fields lie inside it in the text: they belong to its Fields, as Delphi's reader gives
-      them their DataSet }
-    if (ParentName <> 'Self') and SameText(Copy(C.ClassName, Length(C.ClassName) - 4, 5), 'Field') then
+      them their DataSet. Such a field always has its FieldName there; a control named ...Field (a text field) does not }
+    if (ParentName <> 'Self') and SameText(Copy(C.ClassName, Length(C.ClassName) - 4, 5), 'Field') and
+      (C.FindProp('FieldName') <> nil) then
       Result := Result + C.Name + ' := ' + C.ClassName + '.Create(Self); ' + C.Name + '.Name := ''' + C.Name + '''; ' +
         C.Name + '.DataSet := ' + Parent + '; ' + Assignments(C, C.Name, False, L)
     { an action list's actions: its ActionList }
@@ -604,6 +608,12 @@ begin
     L.Shift := False;
     Result := Result + Components(C, C.Name, L);
   end;
+end;
+
+procedure AndroidComponentBases(Into: TStrings);
+begin
+  Into.Add('TMaterialControl');
+  Into.Add('TMaterialComponent');
 end;
 
 procedure AndroidComponentClasses(const RtlDir: string; Into: TStrings);

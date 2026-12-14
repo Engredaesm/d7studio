@@ -20,7 +20,7 @@ unit Grids;
 interface
 
 uses
-  Types, SysUtils, Classes, Graphics, Controls, StdCtrls, AndroidApi;
+  Types, SysUtils, Classes, Graphics, Controls, StdCtrls, AndroidApi, MaterialRoles;
 
 type
   TGridOption = (goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRangeSelect, goDrawFocusSelected,

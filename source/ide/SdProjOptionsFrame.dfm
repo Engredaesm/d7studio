@@ -1693,8 +1693,8 @@ object ProjOptionsFrame: TProjOptionsFrame
         Left = 9
         Top = 9
         Width = 620
-        Height = 52
-        Caption = ' Colours '
+        Height = 81
+        Caption = ' Look '
         TabOrder = 0
         object lblAndroidTheme: TLabel
           Left = 9
@@ -1717,10 +1717,30 @@ object ProjOptionsFrame: TProjOptionsFrame
             'Light'
             'Dark')
         end
+        object lblAndroidControls: TLabel
+          Left = 9
+          Top = 52
+          Width = 52
+          Height = 15
+          Caption = '&Controls:'
+          FocusControl = cbAndroidControls
+        end
+        object cbAndroidControls: TComboBox
+          Left = 138
+          Top = 49
+          Width = 204
+          Height = 23
+          Style = csDropDownList
+          ItemHeight = 15
+          TabOrder = 1
+          Items.Strings = (
+            'As designed'
+            'The device'#39's')
+        end
       end
       object abGroupAppBar: TGroupBox
         Left = 9
-        Top = 67
+        Top = 96
         Width = 620
         Height = 160
         Caption = ' Top app bar '

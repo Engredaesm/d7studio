@@ -20,7 +20,7 @@ unit ExtCtrls;
 interface
 
 uses
-  Types, Classes, Graphics, Controls, StdCtrls, AndroidApi;
+  Types, Classes, Graphics, Controls, StdCtrls, AndroidApi, MaterialRoles;
 
 type
   TBevelShape = (bsBox, bsFrame, bsTopLine, bsBottomLine, bsLeftLine, bsRightLine, bsSpacer);
@@ -438,10 +438,11 @@ begin
   SetItemIndex(FItemIndex);
 end;
 
-{ the buttons in Columns columns, the rows sharing the height under the caption }
+{ the buttons in Columns columns, the rows sharing the height under the caption, each button centred in its row - as
+  tall as its text, with the device's look as its widget needs }
 procedure TRadioGroup.ArrangeButtons;
 var
-  I, Rows, Top0, RowH, ColW: Integer;
+  I, Rows, Top0, RowH, ColW, H: Integer;
 begin
   if Length(FButtons) = 0 then Exit;
   Rows := (Length(FButtons) + FColumns - 1) div FColumns;
@@ -449,8 +450,11 @@ begin
   RowH := (Height - Top0 - 4) div Rows;
   ColW := (Width - 10) div FColumns;
   for I := 0 to High(FButtons) do
-    FButtons[I].SetBounds(8 + (I div Rows) * ColW, Top0 + (I mod Rows) * RowH + (RowH + Font.Height - 4) div 2,
-      ColW - 4, -Font.Height + 4);
+  begin
+    H := -Font.Height + 4;
+    if DeviceLook and (FButtons[I].DeviceHeight > H) then H := FButtons[I].DeviceHeight;
+    FButtons[I].SetBounds(8 + (I div Rows) * ColW, Top0 + (I mod Rows) * RowH + (RowH - H) div 2, ColW - 4, H);
+  end;
 end;
 
 procedure TRadioGroup.Refresh;

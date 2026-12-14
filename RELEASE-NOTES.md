@@ -11,6 +11,57 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [2.2.1.0]
+
+> **Material controls for Android forms.** A new palette page, *Android [Material]*, holds Android's own controls - switches,
+> sliders, text fields, cards, chips, a floating action button, progress circles, a bottom navigation bar, tabs, a
+> snackbar and a navigation drawer you can drag and swipe in from the edge -, drawn in Material 3 in the Form Designer just
+> as on the phone, in the phone's colours or your own. TAppBar gives each form's top app bar its own title, colours, menu
+> icon and actions. Write controls of your own on the same base and the palette offers them to Android forms. Setup
+> installs them with their units, so Windows programs can use them too, and MaterialDemo, a task list, shows them all.
+> Android forms can also take the phone's own look for their buttons, edits and check boxes (*Project ▸ Options ▸ Android
+> ▸ Appearance ▸ Controls*).
+
+### Added
+
+- **IDE**
+  - Android programs: *Project ▸ Options ▸ Android ▸ Appearance ▸ Controls* - *The device's* shows buttons, edits, check
+    boxes, radio buttons, combo boxes and date pickers in the device's own look, each grown to its height and the controls
+    below moved down; *As designed*, the default, keeps the Form Designer's.
+  - Material controls - the palette page *Android [Material]* for Android programs:
+    - TSwitch, TSlider, TTextField, TCard, TChip, TChipGroup, TFloatingActionButton, TCircularProgress, TBottomNavigation,
+      TTabBar, TSnackbar and TNavigationDrawer, drawn in Material 3 on the device and in the Form Designer alike;
+    - Colors on every one - Accent and Surface - and Font.Color over Material's colour roles;
+    - TAppBar: a form's top app bar with its own title and subtitle, menu or back icon and actions, on the bar or in its
+      overflow menu, its own colours, shadow and a centred title;
+    - the navigation drawer follows a drag, opens by a swipe from the form's left edge and closes with Back; OnOpen,
+      OnClose;
+    - controls of your own derived from TMaterialControl or TMaterialComponent: the palette offers them to Android forms.
+- **Setup**
+  - Components page: *Material controls* - their packages and palette page, their units on the library path.
+- **Demos**
+  - MaterialDemo, an Android demo: a task list made of the Material controls - an app bar with the count of the tasks
+    done and its actions, pages turned by a bottom navigation and a drawer, tasks added with a floating action button
+    and taken back from a snackbar, chips, switches and a slider, the drawer dragged shut or swiped in from the edge,
+    colours of its own on a switch.
+
+### Changed
+
+- **Form designer**
+  - An Android program's forms show no form positioner.
+
+### Fixed
+
+- **IDE**
+  - Object Inspector: its scroll bar was missing after a component was chosen, and the rows' expand boxes under it could
+    not be clicked.
+  - A package without project options of its own was compiled as an Android program ("PROGRAM expected") when the default
+    options' target platform was Android: a package always builds for Windows.
+  - Android programs:
+    - a page control whose sheets all hide their tabs shows no tab row, as on Windows;
+    - a control whose class name ends in *Field* (a text field) inside a panel or tab sheet was taken for a dataset's
+      field and left off the form.
+
 ## [2.2.0.0]
 
 > **More of Delphi 7 on Android.** Android programs fetch and post over http:// and https:// with Indy's TIdHTTP, keep
@@ -2248,7 +2299,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.0.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.1.0...HEAD
+[2.2.1.0]: https://github.com/iznoguuud/d7studio/compare/v2.2.0.0...v2.2.1.0
 [2.2.0.0]: https://github.com/iznoguuud/d7studio/compare/v2.1.0.0...v2.2.0.0
 [2.1.0.0]: https://github.com/iznoguuud/d7studio/compare/v2.0.0.0...v2.1.0.0
 [2.0.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.5.4...v2.0.0.0

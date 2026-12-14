@@ -15626,23 +15626,31 @@ begin
 end;
 
 { the palette of the forms of project P (the page shown's): an Android program's offers only the components its
-  runtime has }
+  runtime has, and its forms show no form positioner (a window's place on Windows' screen) }
 procedure TAppBuilder.UpdatePaletteFilter(P: TSdProject);
 var
   Android, Changed: Boolean;
-  L: TStringList;
+  L, B: TStringList;
+  I: Integer;
 begin
   Android := IsAndroid(P);
   if Android = FPaletteAndroid then
     Exit;
   FPaletteAndroid := Android;
+  DesignEnv.AndroidForms := Android;
+  for I := 0 to FPages.Count - 1 do
+    if Pages[I].Designer <> nil then
+      Pages[I].Designer.UpdateHelpers;
   if Android then
   begin
     L := TStringList.Create;
+    B := TStringList.Create;
     try
       AndroidComponentClasses(AndroidRtlDir, L);
-      Changed := SetPaletteOnly(L);
+      AndroidComponentBases(B);
+      Changed := SetPaletteOnly(L, B);
     finally
+      B.Free;
       L.Free;
     end;
   end

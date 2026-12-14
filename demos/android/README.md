@@ -1,6 +1,6 @@
 # Android demos
 
-Fifteen Android projects - fourteen programs and a library - made with D7 Studio, one feature each, in the project group `AndroidDemos.bpg`. Their forms are
+Sixteen Android projects - fifteen programs and a library - made with D7 Studio, one feature each, in the project group `AndroidDemos.bpg`. Their forms are
 designed in D7 Studio's form designer with Delphi 7's components and compiled by D7 Studio's own Android compiler - no
 RAD Studio, Free Pascal or Android SDK. On the device each control lies where the designer draws it, in Material 3's
 look and the phone's own colours, light or dark as the phone's theme is.
@@ -22,6 +22,7 @@ look and the phone's own colours, light or dark as the phone's theme is.
 | `Media` | MediaDemo | TMediaPlayer: a sound or a video chosen in the open dialog, or a tone the program writes, a track bar following it |
 | `Library` | LibraryDemo | An Android library (.aar) for the apps Android Studio makes: Roman numerals, a word count, temperatures, title case, leap years |
 | `Web` | WebDemo | A web browser - TWebBrowser with an address box, Back, Forward, Reload and Stop -, and a share target: what other apps share opens in it |
+| `Material` | MaterialDemo | The Material controls of the palette page Android [Material] as a task list: an app bar, a bottom navigation and a drawer, a tab bar, a text field, a floating action button, a snackbar, chips, switches, a slider and progress circles |
 
 ## Build and run
 
@@ -31,7 +32,7 @@ look and the phone's own colours, light or dark as the phone's theme is.
 - Open `AndroidDemos.bpg` in D7 Studio, make a program the active project (double-click it in the Project Manager) and
   choose *Run ▸ Run* (F9): D7 Studio builds its `.apk`, installs it on the device and starts it under the debugger - set
   a breakpoint in its form's unit first to stop there. *Run ▸ Run Without Debugging* (Shift+Ctrl+F9) just starts it.
-  *Project ▸ Build All Projects* builds all thirteen.
+  *Project ▸ Build All Projects* builds them all.
 - Or `.\build.ps1`: D7 Studio's command-line build, `d7build.exe`, builds the group; `.\build.ps1 -Run Canvas` then
   installs and starts one of them through `adb`.
 - Each program's `.dof` makes it an Android program (*Project ▸ Options ▸ Application ▸ Target platform*) and names its
@@ -130,6 +131,17 @@ status line tells the player's mode and, at the end, its notification.
 which OnCommandStateChange enables, *Reload* and *Stop*; a thin progress bar while a page loads, its title in the status
 line. The program is a share target (AndroidShare): in another app - the browser, a message - choose *Share* and *Web Demo*,
 and a link in what was shared opens in the browser, any other text is shown as a page.
+
+**MaterialDemo.** A task list made of the controls of the palette page *Android [Material]* (MaterialCtrls). The app bar (TAppBar) shows how
+many tasks are done under its title; its menu icon opens the navigation drawer, its actions clear the tasks done and show
+the settings. The bottom navigation turns the pages of a page control whose tabs are hidden, and so do the drawer's items. Type a
+task into the text field - its label moves onto its frame - and tap the floating action button: the snackbar says it was
+added, and its *Undo* takes it back. The tab bar shows all tasks, the open ones or those done; tick one in the list. On
+*Labels* the chip group sets the priority of the tasks added, the filter chip hides the tasks done, the input chips go
+with their x, and *Clear tasks done* asks first while *Ask before clearing* is on. *Settings* has switches, a slider and
+the progress circles - the share of tasks done, and one turning while *Sync with the cloud* is on -; *Your colours* gives
+the app bar and the floating action button colours of the program's own. The bar's title is centred by the app bar's own
+*Style*, `asCenterAligned`. Drag the drawer to close it, swipe from the middle of the left edge to pull it out, and Back closes it.
 
 
 **LibraryDemo.** An Android library, not a program: *Project ▸ Build* makes `LibraryDemo.aar`, which an app made with

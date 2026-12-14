@@ -31,6 +31,10 @@ type
   JDrawable = class;
   {$JAVA 'android/content/res/AssetManager'}
   JAssetManager = class;
+  {$JAVA 'android/content/res/TypedArray'}
+  JTypedArray = class;
+  {$JAVA 'android/app/ActionBar$LayoutParams'}
+  JActionBarLayoutParams = class;
   {$JAVA 'android/content/Context'}
   JContext = class;
   {$JAVA 'android/view/Menu'}
@@ -479,6 +483,9 @@ type
   JContext = class(JObject)
   public
     function getResources: JResources;
+    { the values of the theme's attributes Attrs (android.R.attr's ids); of the style ResId }
+    function obtainStyledAttributes(Attrs: TIntegerDynArray): JTypedArray; overload;
+    function obtainStyledAttributes(ResId: Integer; Attrs: TIntegerDynArray): JTypedArray; overload;
     { a colour resource's colour (Android 6 and later) }
     function getColor(Id: Integer): Integer;
     function getFilesDir: JFile;
@@ -529,6 +536,13 @@ type
     procedure setElevation(Elevation: Single);
     procedure setDisplayHomeAsUpEnabled(Show: Boolean);
     procedure setHomeAsUpIndicator(Indicator: JDrawable);
+    { a context in the bar's own theme: its title's colour }
+    function getThemedContext: JContext;
+    function getElevation: Single;
+    { a view of the program's in the bar - a centred title - in place of its own title (DisplayShowCustom, DisplayShowTitle) }
+    procedure setCustomView(V: JView; Params: JActionBarLayoutParams);
+    procedure setDisplayShowCustomEnabled(Show: Boolean);
+    procedure setDisplayShowTitleEnabled(Show: Boolean);
     procedure show;
     procedure hide;
   end;
@@ -868,6 +882,21 @@ type
     function open(Name: string): JInputStream;
   end;
 
+  {$JAVA 'android/content/res/TypedArray'}
+  JTypedArray = class(JObject)
+  public
+    function getColor(Index, DefValue: Integer): Integer;
+    function getResourceId(Index, DefValue: Integer): Integer;
+    function getDrawable(Index: Integer): JDrawable;
+    procedure recycle;
+  end;
+
+  {$JAVA 'android/app/ActionBar$LayoutParams'}
+  JActionBarLayoutParams = class(JObject)
+  public
+    constructor Create(Width, Height, Gravity: Integer);
+  end;
+
   {$JAVA 'android/view/MenuItem'}
   JMenuItem = interface
     function getItemId: Integer;
@@ -875,6 +904,8 @@ type
     function setChecked(Value: Boolean): JMenuItem;
     function setEnabled(Value: Boolean): JMenuItem;
     function setIcon(Icon: JDrawable): JMenuItem;
+    { on the app bar or in its overflow menu: SHOW_AS_ACTION_NEVER 0, IF_ROOM 1, ALWAYS 2 }
+    procedure setShowAsAction(ActionEnum: Integer);
   end;
 
   {$JAVA 'android/view/SubMenu'}
@@ -888,6 +919,7 @@ type
     function add(GroupId, ItemId, Order: Integer; Title: JCharSequence): JMenuItem;
     function addSubMenu(GroupId, ItemId, Order: Integer; Title: JCharSequence): JSubMenu;
     procedure clear;
+    procedure removeItem(Id: Integer);
   end;
 
   {$JAVA 'android/widget/PopupMenu$OnMenuItemClickListener'}
@@ -912,6 +944,11 @@ type
     function getActionMasked: Integer;
     function getX: Single;
     function getY: Single;
+    { on the screen, in its pixels }
+    function getRawX: Single;
+    function getRawY: Single;
+    { ACTION_CANCEL 3: the views that had the touch told it is taken from them }
+    procedure setAction(Action: Integer);
   end;
 
   {$JAVA 'android/view/View$OnTouchListener'}
@@ -1027,6 +1064,8 @@ type
   public
     width: Integer;
     height: Integer;
+    { MATCH_PARENT -1, WRAP_CONTENT -2, else pixels }
+    constructor Create(AWidth, AHeight: Integer);
   end;
 
   {$JAVA 'android/view/ViewGroup$MarginLayoutParams'}
@@ -1075,6 +1114,17 @@ type
     function getPaddingTop: Integer;
     function getPaddingBottom: Integer;
     procedure setBackground(D: JDrawable);
+    function getBackground: JDrawable;
+    { measured as its parent measures it: the specs a size or'ed with a mode (MEASURE_EXACTLY, MEASURE_UNSPECIFIED) }
+    procedure measure(WidthSpec, HeightSpec: Integer);
+    function getMeasuredHeight: Integer;
+    function getMinimumHeight: Integer;
+    { its place in the drawing order above its siblings (and their elevation), in pixels }
+    procedure setTranslationX(X: Single);
+    { JRects of the view where the system's gestures - Back's swipe from the edge - give way to the program's (Android 10
+      and later; at most 200 dp of each edge) }
+    procedure setSystemGestureExclusionRects(Rects: JList);
+    procedure setTranslationZ(Z: Single);
     { the view's top left corner on the screen, in the screen's pixels, into Loc[0], Loc[1] }
     procedure getLocationOnScreen(Loc: TIntegerDynArray);
     { its content scrolled to L, T from OldL, OldT - a class of the program's overrides it }
@@ -1096,7 +1146,8 @@ type
   {$JAVA 'android/view/ViewGroup'}
   JViewGroup = class(JView)
   public
-    procedure addView(Child: JView);
+    procedure addView(Child: JView); overload;
+    procedure addView(Child: JView; Params: JLayoutParams); overload;
     procedure removeView(Child: JView);
     procedure removeAllViews;
   end;
@@ -1127,6 +1178,8 @@ type
     function getText: JCharSequence;
     procedure setTextSize(AUnit: Integer; Size: Single);
     procedure setTextColor(Color: Integer);
+    { a style's text appearance (Android 6 and later) }
+    procedure setTextAppearance(ResId: Integer);
     procedure setGravity(Gravity: Integer);
     procedure setSingleLine(Single_: Boolean);
     procedure setAllCaps(AllCaps: Boolean);
@@ -1412,6 +1465,9 @@ const
   { Configuration.uiMode's night bits }
   UI_MODE_NIGHT_MASK = $30;
   UI_MODE_NIGHT_YES = $20;
+  { View.MeasureSpec's modes }
+  MEASURE_UNSPECIFIED = 0;
+  MEASURE_EXACTLY = $40000000;
 { the program's Activity }
 function AndroidActivity: JActivity;
 { one of Android's own layouts (android.R.layout's Name) }

@@ -135,6 +135,7 @@ type
       name(..)R') }
     LibExports: TStringList;
     ThemeMode: Integer;            // the program's theme: 0 the device's, 1 light, 2 dark (System.ThemeMode)
+    ControlsLook: Integer;         // the controls' look: 0 as designed, 1 the device's widgets (System.ControlsLook)
     { the top app bar (System._SetAppBar): its ground (0 the theme's, 1 the primary colour, 2 AppBarColor, 3 none), the
       title's colour (a TColor, clDefault: the ground's), the shadow in dp (-1 the theme's), the subtitle }
     AppBarKind, AppBarColor, AppBarTitleColor, AppBarElevation: Integer;
@@ -9362,6 +9363,23 @@ var
   Code: TDexCode;
   TryS, TryE, Handler, After, Done: TDexLabel;
 
+  { an override Method(Event)Z of the Activity: System's Hook(Event) first - True, the event taken -, else the Activity's
+    own }
+  procedure Dispatch(const Method, Event, Hook: string);
+  begin
+    Code := Cls.AddMethod(Method, '(' + Event + ')Z', ACC_PUBLIC).Code;
+    Code.Registers := 3;                     // v0, this v1, the event v2
+    Code.Invoke(OP_INVOKE_STATIC, 'Lsystem/System;->' + Hook + '(Ljava/lang/Object;)Z', [2]);
+    Code.I11x(OP_MOVE_RESULT, 0);
+    Done := Code.NewLabel;
+    Code.I21t(OP_IF_EQZ, 0, Done);
+    Code.I11x(OP_RETURN, 0);
+    Code.Mark(Done);
+    Code.Invoke(OP_INVOKE_SUPER, Act + '->' + Method + '(' + Event + ')Z', [1, 2]);
+    Code.I11x(OP_MOVE_RESULT, 0);
+    Code.I11x(OP_RETURN, 0);
+  end;
+
   { an override Name(Arg) of the Activity that calls the Activity's own, then System's _ActivityEvent(Event) }
   procedure EventMethod(const Name, Arg: string; Event: Integer);
   begin
@@ -9424,7 +9442,8 @@ begin
   Code.Registers := 8;                       // this v6, the bundle v7
   Code.Invoke(OP_INVOKE_SUPER, Act + '->onCreate(Landroid/os/Bundle;)V', [6, 7]);
   Code.I11n(OP_CONST_4, 0, ThemeMode);
-  Code.Invoke(OP_INVOKE_STATIC, 'Lsystem/System;->_SetThemeMode(I)V', [0]);
+  Code.I11n(OP_CONST_4, 1, ControlsLook);
+  Code.Invoke(OP_INVOKE_STATIC, 'Lsystem/System;->_SetLook(II)V', [0, 1]);
   Code.I31i(OP_CONST, 0, AppBarKind);
   Code.I31i(OP_CONST, 1, AppBarColor);
   Code.I31i(OP_CONST, 2, AppBarTitleColor);
@@ -9502,18 +9521,10 @@ begin
   Code.Invoke(OP_INVOKE_VIRTUAL, Act + '->setIntent(Landroid/content/Intent;)V', [0, 1]);
   Code.Invoke(OP_INVOKE_STATIC, 'Lsystem/System;->_NewIntent(Ljava/lang/Object;)V', [1]);
   Code.I10x(OP_RETURN_VOID);
-  { the device's keys: System's _KeyEvent first (the Forms unit's controls), the Activity's own dispatch for the rest }
-  Code := Cls.AddMethod('dispatchKeyEvent', '(Landroid/view/KeyEvent;)Z', ACC_PUBLIC).Code;
-  Code.Registers := 3;                       // this v1, the event v2
-  Code.Invoke(OP_INVOKE_STATIC, 'Lsystem/System;->_KeyEvent(Ljava/lang/Object;)Z', [2]);
-  Code.I11x(OP_MOVE_RESULT, 0);
-  Done := Code.NewLabel;
-  Code.I21t(OP_IF_EQZ, 0, Done);
-  Code.I11x(OP_RETURN, 0);
-  Code.Mark(Done);
-  Code.Invoke(OP_INVOKE_SUPER, Act + '->dispatchKeyEvent(Landroid/view/KeyEvent;)Z', [1, 2]);
-  Code.I11x(OP_MOVE_RESULT, 0);
-  Code.I11x(OP_RETURN, 0);
+  { the device's keys: System's _KeyEvent first (the Forms unit's controls), the Activity's own dispatch for the rest; the
+    touches the same way, System's _TouchEvent first (a drawer's swipe from the form's edge) }
+  Dispatch('dispatchKeyEvent', 'Landroid/view/KeyEvent;', '_KeyEvent');
+  Dispatch('dispatchTouchEvent', 'Landroid/view/MotionEvent;', '_TouchEvent');
 end;
 
 function TDroidCompiler.CompileProgram(const FileName: string; out Dex: string): Boolean;

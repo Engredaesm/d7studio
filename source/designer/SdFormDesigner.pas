@@ -105,6 +105,7 @@ type
     ShowNonVisual: Boolean;           // Show non-visual components: their tiles on the form
     ShowHints, ExtendedHints: Boolean; // Show designer hints, Show extended control hints
     ShowPositioner: Boolean;          // Show form positioner
+    AndroidForms: Boolean;            // the forms shown are an Android program's: no form positioner (not an option)
     PositionerSnap: Boolean;          // the positioner snaps a dragged form to edges and centre lines
     NoParentBackground: Boolean;      // a component added to a form gets ParentBackground False
     ShowPaletteBar: Boolean;          // Show palette bar: the design view's bar of a category's components
@@ -5285,7 +5286,8 @@ procedure TFormDesigner.UpdatePositioner;
 var
   Want: Boolean;
 begin
-  Want := DesignEnv.ShowPositioner and (FHostKind = hkForm) and (FForm <> nil) and not FDestroying and
+  Want := DesignEnv.ShowPositioner and not DesignEnv.AndroidForms and (FHostKind = hkForm) and (FForm <> nil) and
+    not FDestroying and
     (FSurface <> nil) and (FSurface.Parent <> nil);
   if not Want then
   begin
@@ -5315,7 +5317,7 @@ var
 begin
   if (FPositioner = nil) or (FSurface = nil) or not FSurface.HandleAllocated or
     (FSurface.Parent = nil) or not FSurface.Parent.HandleAllocated then Exit;
-  if not DesignEnv.ShowPositioner or (FHostKind <> hkForm) or (FForm = nil) then
+  if not DesignEnv.ShowPositioner or DesignEnv.AndroidForms or (FHostKind <> hkForm) or (FForm = nil) then
   begin
     FPositioner.Visible := False;
     Exit;

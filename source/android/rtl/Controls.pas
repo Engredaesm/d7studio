@@ -22,7 +22,7 @@ unit Controls;
 interface
 
 uses
-  Types, SysUtils, Classes, Graphics, Menus, ImgList, ActnList, AndroidApi;
+  Types, SysUtils, Classes, Graphics, Menus, ImgList, ActnList, AndroidApi, MaterialRoles;
 
 type
   TWinControl = class;
@@ -49,9 +49,6 @@ const
 
 type
 
-  { the colour roles of Material 3 the controls' frames, fills and marks are drawn in (their texts are the form's font's) }
-  TThemeRole = (trPrimary, trOnPrimary, trOutline, trOutlineVariant, trOnSurface, trOnSurfaceVariant,
-    trSecondaryContainer, trOnSecondaryContainer);
   TAnchorKind = (akLeft, akTop, akRight, akBottom);
   TAnchors = set of TAnchorKind;
   TMouseButton = (mbLeft, mbRight, mbMiddle);
@@ -143,6 +140,13 @@ type
     { the view's width in screen pixels: the control's, scaled (WRAP_CONTENT: its content's) }
     function ViewWidth: Integer; virtual;
     function Px(Value: Integer): Integer;
+    { with the device's look (DeviceLook): the height in form pixels the device's widget needs - its minimum, padding and
+      text -, 0 for a control that keeps its designed height (Forms' FitDeviceControls grows it to this) }
+    function DeviceHeight: Integer; virtual;
+    { the view's height in form pixels as Android lays it out at the control's width, its height free }
+    function NaturalHeight: Integer;
+    { device pixels in form pixels, up to a whole one: a view never smaller than Android measures it }
+    function FormPixels(DevicePixels: Integer): Integer;
     procedure SetView(V: JView);
     { the parent's font, the scale or the size changed: the view shown again }
     procedure Refresh; virtual;
@@ -309,6 +313,18 @@ type
     property Canvas: TCanvas read GetCanvas;
   end;
 
+  { as the VCL's: a control that paints itself (Paint, on its Canvas) and holds no controls }
+  TGraphicControl = class(TDrawnControl)
+  end;
+
+  { as the VCL's: a control that paints itself and holds controls, its drawing under theirs }
+  TCustomControl = class(TWinControl)
+  protected
+    function CreateView(Ctx: JContext): JView; override;
+  public
+    property Canvas: TCanvas read GetCanvas;
+  end;
+
 { the layout of a view at X, Y in its parent, W x H (-1: as wide or tall as it) }
 function LayoutAt(X, Y, W, H: Integer): JFrameLayoutParams;
 { Role's colour as Android's ARGB, in the light or the dark theme (Graphics' DarkColors): the device's own palette
@@ -325,19 +341,15 @@ const
 { a rounded box in Control's scale: Fill (0: none), a frame of Stroke's colour (0: none) StrokeWidth form pixels wide,
   corners of Radius form pixels }
 function RoundBox(Control: TControl; Fill, Stroke: Integer; StrokeWidth, Radius: Single): JGradientDrawable;
+{ Project | Options | Android | Appearance's Controls is The device's: the controls that are Android's own widgets keep the
+  device's look - their backgrounds, marks, padding and heights - in place of Material 3 drawn at the designer's sizes }
+function DeviceLook: Boolean;
 { D shown with a ripple of Ripple's colour when pressed }
 function Pressable(D: JDrawable; Ripple: Integer): JDrawable;
 implementation
 
 const
   Opaque = -16777216;              // $FF000000: the alpha of an opaque colour
-  { the roles' colours of Material 3's baseline, and of the device's palette (Android's system_ colours): light, dark }
-  BaselineColors: array[Boolean, TThemeRole] of Integer = (($6750A4, $FFFFFF, $79747E, $CAC4D0, $1D1B20, $49454F,
-    $E8DEF8, $1D192B), ($D0BCFF, $381E72, $938F99, $49454F, $E6E0E9, $CAC4D0, $4A4458, $E8DEF8));
-  SystemColors: array[Boolean, TThemeRole] of string = (('system_accent1_600', 'system_accent1_0',
-    'system_neutral2_500', 'system_neutral2_200', 'system_neutral1_900', 'system_neutral2_700', 'system_accent2_100',
-    'system_accent2_900'), ('system_accent1_200', 'system_accent1_800', 'system_neutral2_400', 'system_neutral2_700',
-    'system_neutral1_100', 'system_neutral2_200', 'system_accent2_700', 'system_accent2_100'));
 
 type
   { a touch's mouse event, run after Android's dispatch of the touch: Action MotionEvent's (0 down, 2 move, 1 up, 3
@@ -387,6 +399,11 @@ end;
 function Faded(Argb, Percent: Integer): Integer;
 begin
   Result := (Argb and $FFFFFF) or ((Percent * 255 div 100) shl 24);
+end;
+
+function DeviceLook: Boolean;
+begin
+  Result := ControlsLook = 1;
 end;
 
 function RoundBox(Control: TControl; Fill, Stroke: Integer; StrokeWidth, Radius: Single): JGradientDrawable;
@@ -613,6 +630,25 @@ end;
 function TControl.ViewWidth: Integer;
 begin
   Result := Px(FWidth);
+end;
+
+function TControl.DeviceHeight: Integer;
+begin
+  Result := 0;
+end;
+
+function TControl.NaturalHeight: Integer;
+begin
+  Result := 0;
+  if FView = nil then Exit;
+  FView.measure(ViewWidth or MEASURE_EXACTLY, MEASURE_UNSPECIFIED);
+  Result := FormPixels(FView.getMeasuredHeight);
+end;
+
+function TControl.FormPixels(DevicePixels: Integer): Integer;
+begin
+  Result := Trunc(DevicePixels / Scale);
+  if Result * Scale < DevicePixels then Inc(Result);
 end;
 
 procedure TControl.SetParent(Value: TWinControl);
@@ -1372,6 +1408,11 @@ end;
 procedure TDrawnControl.Changed;
 begin
   Invalidate;
+end;
+
+function TCustomControl.CreateView(Ctx: JContext): JView;
+begin
+  Result := PaintView(Ctx);
 end;
 
 procedure TControl.SetFocus;

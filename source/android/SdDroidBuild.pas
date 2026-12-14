@@ -39,8 +39,10 @@ type
     KeystorePassword: WideString;
     Bundle: Boolean;               // an App Bundle too, beside OutApk (.aab), signed by the same key
     Theme: Integer;                // the program's theme: 0 the device's light or dark one, 1 light, 2 dark
+    Controls: Integer;             // the controls' look: 0 as designed (Material 3 at the designer's places), 1 the device's
     { the top app bar: its ground (0 the theme's, 1 the primary colour, 2 AppBarColor, 3 none), the title's colour (a
-      TColor; clDefault: the ground's), the subtitle, the shadow in dp (-1 the theme's) }
+      TColor; clDefault: the ground's), the subtitle, the shadow in dp (-1 the theme's), the title's place (0 at the left,
+      1 in the middle) }
     AppBar, AppBarColor, AppBarTitleColor, AppBarElevation: Integer;
     AppBarSubtitle: string;
     Sources: TDroidSourceFunc;     // the sources' texts a program holds (nil: the files)
@@ -190,6 +192,7 @@ begin
   try
     C.AppPackage := O.Package;
     C.ThemeMode := O.Theme;
+    C.ControlsLook := O.Controls;
     C.AppBarKind := O.AppBar;
     C.AppBarColor := O.AppBarColor;
     C.AppBarTitleColor := O.AppBarTitleColor;

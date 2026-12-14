@@ -21,7 +21,7 @@ unit StdCtrls;
 interface
 
 uses
-  Types, Windows, Classes, Graphics, Controls, Forms, AndroidApi, SysUtils, ActnList, Clipbrd;
+  Types, Windows, Classes, Graphics, Controls, Forms, AndroidApi, SysUtils, ActnList, Clipbrd, MaterialRoles;
 
 type
   { the marks: a check box's, a radio button's; Material's triangles - a combo box's drop-down arrow (mkArrow, down),
@@ -166,6 +166,7 @@ type
     function DialogKey(Key: Word): Boolean; override;
   public
     constructor Create(AOwner: TComponent); override;
+    function DeviceHeight: Integer; override;
     procedure Click; override;
     property ModalResult: TModalResult read FModalResult write SetModalResult;
     property Default: Boolean read FDefault write FDefault;
@@ -181,8 +182,11 @@ type
     FSelMark: JBackgroundColorSpan; // the selection shown while unfocused (HideSelection off)
     FMaxLength: Integer;
     FOnChange: TNotifyEvent;
+    FBorderStyle: TBorderStyle;
+    FOnEnter, FOnExit: TNotifyEvent;
     function GetText: string;
     procedure SetText(const Value: string);
+    procedure SetBorderStyle(Value: TBorderStyle);
   protected
     FQuiet: Boolean;               // the program sets the view's text: no OnKeyPress
     function TextOf: string; override;
@@ -198,6 +202,9 @@ type
     function GetSelText: string;
     procedure SetSelText(const Value: string);
     procedure SetHideSelection(Value: Boolean);
+  public
+    function DeviceHeight: Integer; override;
+  protected
     { the selection shown in the colour Android selects in while the edit has no focus, when HideSelection is off
       (Android shows a selection only in the focused edit) }
     procedure MarkSelection;
@@ -227,6 +234,11 @@ type
     property ReadOnly: Boolean read FReadOnly write FReadOnly;
     property MaxLength: Integer read FMaxLength write FMaxLength;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
+    { as the VCL's: bsSingle the field's frame, bsNone none - the text on its parent's ground, its padding taken off }
+    property BorderStyle: TBorderStyle read FBorderStyle write SetBorderStyle;
+    { as the VCL's: the edit took the keyboard's focus, it lost it }
+    property OnEnter: TNotifyEvent read FOnEnter write FOnEnter;
+    property OnExit: TNotifyEvent read FOnExit write FOnExit;
   end;
 
   TEdit = class(TCustomEdit)
@@ -247,6 +259,8 @@ type
     function WantsKey(Key: Word): Boolean; override;
   public
     constructor Create(AOwner: TComponent); override;
+    { a memo grows to the widget's minimum only: its lines would make it as tall as its text }
+    function DeviceHeight: Integer; override;
     property Lines: TStrings read FLines;
     { Enter a new line (True, as the VCL's), else the form's Default button's }
     property WantReturns: Boolean read FWantReturns write FWantReturns;
@@ -269,6 +283,7 @@ type
     function GetActionLinkClass: TActionLinkClass; override;
   public
     constructor Create(AOwner: TComponent); override;
+    function DeviceHeight: Integer; override;
     { a tap changed it: its mark drawn again }
     procedure onCheckedChanged(B: JCompoundButton; Checked: Boolean);
     property Checked: Boolean read GetChecked write SetChecked;
@@ -371,6 +386,7 @@ type
     procedure ShowItems; override;
   public
     constructor Create(AOwner: TComponent); override;
+    function DeviceHeight: Integer; override;
     { a tap: the items in Android's popup menu }
     procedure Click; override;
     function onMenuItemClick(Item: JMenuItem): Boolean;
@@ -1025,15 +1041,21 @@ var
 begin
   B := JButton.Create(Ctx);
   B.setAllCaps(False);
-  CompactView(B);
+  if not DeviceLook then CompactView(B);
   Result := B;
+end;
+
+function TButton.DeviceHeight: Integer;
+begin
+  Result := NaturalHeight;
 end;
 
 { Material's filled button: the primary colour, its corners fully round, the text in the colour on it }
 procedure TButton.UpdateView;
 begin
   inherited UpdateView;
-  if View = nil then Exit;
+  { the device's look: its own button, as its theme draws it }
+  if (View = nil) or DeviceLook then Exit;
   if Enabled then
   begin
     View.setBackground(Pressable(RoundBox(Self, ThemeColor(trPrimary), 0, 0, Height / 2),
@@ -1054,6 +1076,7 @@ begin
   inherited Create(AOwner);
   FGravity := GRAVITY_LEFT_CENTER;
   FHideSelection := True;
+  FBorderStyle := bsSingle;
   Color := clWindow;
   Width := 121;
   Height := 21;
@@ -1093,8 +1116,12 @@ var
 begin
   E := JEditText.Create(Ctx);
   E.setSingleLine(SingleLine);
-  CompactView(E);
-  if SingleLine then E.setPadding(Px(3), Px(2), Px(3), Px(2)) else E.setPadding(Px(3), Px(3), Px(3), Px(2));
+  { the device's look keeps the field's own padding and minimum height }
+  if not DeviceLook then
+  begin
+    CompactView(E);
+    if SingleLine then E.setPadding(Px(3), Px(2), Px(3), Px(2)) else E.setPadding(Px(3), Px(3), Px(3), Px(2));
+  end;
   SetLength(Filters, 1);
   Filters[0] := Self;
   E.setFilters(Filters);
@@ -1111,7 +1138,24 @@ begin
   finally
     FQuiet := False;
   end;
-  if View <> nil then View.setBackground(FieldFrame(Self, ColorToArgb(Color)));
+  if View = nil then Exit;
+  if FBorderStyle = bsNone then
+  begin
+    View.setBackground(nil);
+    View.setPadding(0, 0, 0, 0);
+  end
+  else if not DeviceLook then View.setBackground(FieldFrame(Self, ColorToArgb(Color)));
+end;
+
+procedure TCustomEdit.SetBorderStyle(Value: TBorderStyle);
+begin
+  FBorderStyle := Value;
+  UpdateView;
+end;
+
+function TCustomEdit.DeviceHeight: Integer;
+begin
+  Result := NaturalHeight;
 end;
 
 function TCustomEdit.TakesText: Boolean;
@@ -1237,6 +1281,11 @@ end;
 procedure TCustomEdit.onFocusChange(V: JView; HasFocus: Boolean);
 begin
   MarkSelection;
+  if HasFocus then
+  begin
+    if Assigned(FOnEnter) then FOnEnter(Self);
+  end
+  else if Assigned(FOnExit) then FOnExit(Self);
 end;
 
 procedure TCustomEdit.ClearSelection;
@@ -1366,6 +1415,12 @@ begin
   Result := EditView(Ctx, False);
 end;
 
+function TMemo.DeviceHeight: Integer;
+begin
+  Result := 0;
+  if View <> nil then Result := FormPixels(View.getMinimumHeight);
+end;
+
 { the lines as far apart as Windows sets them }
 procedure TMemo.UpdateView;
 var
@@ -1391,13 +1446,20 @@ end;
 { B with Android's own mark taken off and Material's put at its left (UpdateView) }
 function TButtonControl.MarkView(B: JCompoundButton; Kind: TMarkKind): JView;
 begin
+  B.setOnCheckedChangeListener(Self);
+  Result := B;
+  { the device's look: Android's own mark, no FMark }
+  if DeviceLook then Exit;
   CompactView(B);
   B.setButtonDrawable(nil);
   B.setBackground(nil);
   FMark := TMarkDrawable.Create;
   FMark.Kind := Kind;
-  B.setOnCheckedChangeListener(Self);
-  Result := B;
+end;
+
+function TButtonControl.DeviceHeight: Integer;
+begin
+  Result := NaturalHeight;
 end;
 
 { the mark MarkSize square at the left, centred on the height, the text MarkGap after it, in the state's colours. The
@@ -1681,12 +1743,18 @@ begin
   Shown.setIncludeFontPadding(False);
   Shown.setGravity(GRAVITY_LEFT_CENTER);
   F.addView(Shown);
+  Result := F;
+  { the device's look: its drop-down field - a spinner's background, its arrow and padding with it -, no Arrow }
+  if DeviceLook then
+  begin
+    F.setBackground(JSpinner.Create(Ctx).getBackground);
+    Exit;
+  end;
   Arrow := JView.Create(Ctx);
   Mark := TMarkDrawable.Create;
   Mark.Kind := mkArrow;
   Arrow.setBackground(Mark);
   F.addView(Arrow);
-  Result := F;
 end;
 
 procedure TArrowField.Show(Control: TControl; const Text: string);
@@ -1694,6 +1762,14 @@ var
   W, H, A: Integer;
 begin
   if Shown = nil then Exit;
+  if Arrow = nil then
+  begin
+    { the device's look: the text inside the background's padding }
+    Shown.setText(Text);
+    Control.ApplyFont(Shown);
+    Shown.setLayoutParams(LayoutAt(0, 0, -1, -1));
+    Exit;
+  end;
   Control.View.setBackground(Pressable(FieldFrame(Control, ColorToArgb(Control.Color)), Faded(ThemeColor(trOnSurface), 12)));
   W := Round(Control.Width * Control.Scale);
   H := Round(Control.Height * Control.Scale);
@@ -1712,6 +1788,11 @@ function TComboBox.CreateView(Ctx: JContext): JView;
 begin
   FField := TArrowField.Create;
   Result := FField.Make(Ctx);
+end;
+
+function TComboBox.DeviceHeight: Integer;
+begin
+  Result := NaturalHeight;
 end;
 
 { a tap opens the list }

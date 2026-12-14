@@ -19,7 +19,7 @@ unit DBGrids;
 interface
 
 uses
-  Types, SysUtils, Classes, Graphics, Controls, StdCtrls, Grids, Forms, DB;
+  Types, SysUtils, Classes, Graphics, Controls, StdCtrls, Grids, Forms, DB, MaterialRoles;
 
 type
   TDBGridOption = (dgEditing, dgAlwaysShowEditor, dgTitles, dgIndicator, dgColumnResize, dgColLines, dgRowLines,

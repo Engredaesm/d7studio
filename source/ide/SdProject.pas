@@ -3018,9 +3018,12 @@ begin
   Result := False;
 end;
 
+{ a package builds for Windows only: never Android, also when the default options (a package without a .dof of its own)
+  say Android }
 function TSdProject.Platform: TSdPlatform;
 begin
   PlatformByName(OptStr(ThemeSection, PlatformKey, ''), Result);
+  if (Result = spAndroid) and IsPackage then Result := spWin32;
 end;
 
 procedure TSdProject.SetPlatform(Value: TSdPlatform);

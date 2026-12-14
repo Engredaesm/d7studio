@@ -290,6 +290,8 @@ const
 function ColorToArgb(Color: TColor): Integer;
 { Android's colour as a TColor (its alpha dropped) }
 function ArgbToColor(Argb: Integer): TColor;
+{ as the VCL's: a system colour (clBtnFace ...) as the plain colour it stands for now, light or dark; another as it is }
+function ColorToRGB(Color: TColor): TColor;
 { as Delphi 7's: a colour's name (clRed ...) or $00BBGGRR, and back; the names of Delphi 7's colours, in its order }
 function ColorToString(Color: TColor): string;
 function StringToColor(const S: string): TColor;
@@ -427,6 +429,11 @@ begin
       Color := $F0F0F0;
     end;
   Result := $FF000000 or ((Color and $FF) shl 16) or (Color and $FF00) or ((Color shr 16) and $FF);
+end;
+
+function ColorToRGB(Color: TColor): TColor;
+begin
+  Result := ArgbToColor(ColorToArgb(Color));
 end;
 
 function ArgbToColor(Argb: Integer): TColor;

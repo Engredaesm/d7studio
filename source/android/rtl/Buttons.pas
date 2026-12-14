@@ -20,7 +20,7 @@ unit Buttons;
 interface
 
 uses
-  Types, SysUtils, Classes, Graphics, Controls, StdCtrls, AndroidApi;
+  Types, SysUtils, Classes, Graphics, Controls, StdCtrls, AndroidApi, MaterialRoles;
 
 type
   TButtonLayout = (blGlyphLeft, blGlyphRight, blGlyphTop, blGlyphBottom);

@@ -89,7 +89,7 @@ Uninstalling takes the packages and library paths out again.
     and components that come only as Delphi 7 DCUs do not carry over.
   - **Android**: Delphi 7 Pascal built into a signed Android package by D7 Studio's own compiler - no RAD
     Studio, Free Pascal or Android SDK -, its forms designed with Delphi 7's components and shown as Android's
-    own views - lists, combo boxes, images, menus, trees, grids, pickers, Align and Anchors -, Delphi 7's sockets and Indy's TCP and UDP components, Indy's HTTP client over http:// and https://, Delphi 7's ADO components and data-aware controls on SQLite, its XML documents, actions, tool bars, rich and masked edits, the common dialogs, a media player, a web browser, the device's sensors, location, camera, notifications and speech, a place in Android's share sheet, work in the background, Bluetooth and NFC, with a runtime of `SysUtils`, `Classes`,
+    own views - lists, combo boxes, images, menus, trees, grids, pickers, Align and Anchors -, Material 3's own controls on a palette page of their own (switches, sliders, text fields, cards, chips, a floating action button, bottom navigation, tabs, a snackbar, a navigation drawer, the top app bar's actions), Delphi 7's sockets and Indy's TCP and UDP components, Indy's HTTP client over http:// and https://, Delphi 7's ADO components and data-aware controls on SQLite, its XML documents, actions, tool bars, rich and masked edits, the common dialogs, a media player, a web browser, the device's sensors, location, camera, notifications and speech, a place in Android's share sheet, work in the background, Bluetooth and NFC, with a runtime of `SysUtils`, `Classes`,
     `Math`, `DateUtils`, `IniFiles` and more; installed on the device or emulator chosen and debugged there from Run
     (Evaluate/Modify and conditional breakpoints too), its log in a Logcat view; a `library` builds an Android library (`.aar`) for the apps Android Studio makes; `d7build` builds it too. The language without `asm` or Windows API
     ([source/ANDROID.md](source/ANDROID.md)).
@@ -158,7 +158,7 @@ Uninstalling takes the packages and library paths out again.
   Win64 programs their run-time package and units built with RAD Studio's dcc64; their sources are in
   `source\components\W11\` and also build for RAD Studio's IDE, 32-bit and 64-bit.
 
-Setup's Components page lists the two experts and the Windows 11 components, each on by default.
+Setup's Components page lists the two experts, the Windows 11 components and the Material controls of Android forms, each on by default.
 
 ## Documents
 
@@ -198,9 +198,9 @@ Setup installs the first five, the notices and the license into Delphi 7's `Bin`
   installed Delphi 7 has and takes the patch back.
 - `demos\` - the demos: `modern` (ModernDemo), a tour of the modernized RTL/VCL - per-monitor DPI, Unicode,
   the current dialogs and look, the Windows API -, `ota`, which exercises the Open Tools API in D7 Studio and in
-  Delphi 7's IDE, and `android`, a project group of thirteen Android programs, one feature of the Android runtime each -
+  Delphi 7's IDE, and `android`, a project group of fifteen Android programs and an Android library, one feature of the Android runtime each -
   the controls, the common controls, canvas, touch and keys, threads, forms and dialogs, a form that scrolls between
-  its bars, more controls (buttons, trees, grids, pickers), sockets and the web, the device's sensors, location and camera, a database, actions - in
+  its bars, more controls (buttons, trees, grids, pickers), sockets and the web, the device's sensors, location and camera, a database, actions, notes, media, a web browser, the Material controls - in
   Material 3's look. Each has its README.
 - `source\components\W11\` - Windows 11 components for Delphi 7: VCL controls drawn as WinUI 3 draws them,
   with the window's Mica backdrop and title bar and light and dark themes that follow Windows, in a

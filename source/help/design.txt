@@ -167,7 +167,7 @@ Snap lines are on by default. Use the Snap lines group of the Designer page of E
 @see form_designer; env_designer
 @link env_designer Designer page
 
-The form positioner is the small monitor at the lower right corner of the design view. It shows where the form will open at run time.
+The form positioner is the small monitor at the lower right corner of the design view. It shows where the form will open at run time. An Android program's forms have none: they fill the phone's screen ([[android_forms]]).
 
 To place a form with the form positioner:
 

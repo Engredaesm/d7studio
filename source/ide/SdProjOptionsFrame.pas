@@ -276,6 +276,8 @@ type
     chkAndroidBundle: TCheckBox;
     lblAndroidTheme: TLabel;
     cbAndroidTheme: TComboBox;
+    lblAndroidControls: TLabel;
+    cbAndroidControls: TComboBox;
     bpBrowseKeystore: TButton;
     aBrowseKeystore: TAction;
     procedure FormsMoveExecute(Sender: TObject);
@@ -1201,6 +1203,7 @@ begin
     edAndroidKeystore.Text := Android.Keystore;
     chkAndroidBundle.Checked := Android.Bundle;
     cbAndroidTheme.ItemIndex := Android.Theme;
+    cbAndroidControls.ItemIndex := Android.Controls;
     cbAppBar.ItemIndex := Android.AppBar;
     if Android.AppBar = 2 then clrAppBar.Selected := TColor(Android.AppBarColor) else clrAppBar.Selected := clNavy;
     cbAppBarTitle.ItemIndex := Ord(Android.AppBarTitleColor <> clDefault);
@@ -1284,6 +1287,7 @@ begin
     Android.Keystore := Trim(edAndroidKeystore.Text);
     Android.Bundle := chkAndroidBundle.Checked;
     if cbAndroidTheme.ItemIndex >= 0 then Android.Theme := cbAndroidTheme.ItemIndex;
+    if cbAndroidControls.ItemIndex >= 0 then Android.Controls := cbAndroidControls.ItemIndex;
     if cbAppBar.ItemIndex >= 0 then Android.AppBar := cbAppBar.ItemIndex;
     Android.AppBarColor := ColorToRGB(clrAppBar.Selected);
     if cbAppBarTitle.ItemIndex = 1 then Android.AppBarTitleColor := ColorToRGB(clrAppBarTitle.Selected)

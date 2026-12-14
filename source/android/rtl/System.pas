@@ -573,6 +573,8 @@ type
 
 var
   OptionsMenuHook: TOptionsMenuHook;
+  { the shown form's own app bar actions (MaterialCtrls' TAppBar), after OptionsMenuHook's items and asked first }
+  AppBarMenuHook: TOptionsMenuHook;
 
 { the compiler's helpers }
 { the Activity's onCreateOptionsMenu and onOptionsItemSelected }
@@ -580,6 +582,9 @@ function _OptionsMenu(Menu: JObject): Boolean;
 function _OptionsItem(Item: JObject): Boolean;
 { the Activity's dispatchKeyEvent: True - the key taken (KeyEventHook's), else the Activity's own }
 function _KeyEvent(E: JObject): Boolean;
+{ the Activity's dispatchTouchEvent: True - the touch taken (TouchEventHook's: a drawer's swipe from the edge), else the
+  views' }
+function _TouchEvent(E: JObject): Boolean;
 procedure _SetActivity(A: JObject);
 function _Activity: JObject;
 { the Activity's onStart, onResume, onPause, onStop and onConfigurationChanged: Event ActivityStart ... }
@@ -590,7 +595,8 @@ procedure _ActivityResult(RequestCode, ResultCode: Integer; Data: JObject);
 procedure _PermissionsResult(RequestCode: Integer; Permissions, Grants: JObject);
 { the Activity's onNewIntent: the running program started again by an intent (NewIntentHook) }
 procedure _NewIntent(Intent: JObject);
-procedure _SetThemeMode(Mode: Integer);
+{ Project | Options | Android | Appearance's theme and controls' look, the activity's at its start (ThemeMode, ControlsLook) }
+procedure _SetLook(Mode, Controls: Integer);
 { Project | Options | Android | App bar, the activity's at its start (the AppBar... variables) }
 procedure _SetAppBar(Kind, Color, TitleColor, Elevation: Integer; const Subtitle: string);
 procedure _Write(const S: string);
@@ -672,6 +678,7 @@ var
   ReattachHook: procedure;
   { a key of the device's keyboard, Android's KeyEvent, to the form's controls (Forms); True: taken }
   KeyEventHook: function(E: JObject): Boolean;
+  TouchEventHook: function(E: JObject): Boolean;
   { the activity's lifecycle, to the forms and their application (Forms): Event one of ActivityStart ... }
   ActivityEventHook: procedure(Event: Integer);
   { an activity's answer to the program (Data its Intent, nil: none), the user's to a permission request (Grants its
@@ -683,6 +690,10 @@ var
   { the program's theme, Project | Options | Android's (the activity sets it): 0 the device's light or dark one, 1 light,
     2 dark }
   ThemeMode: Integer;
+  { the controls' look, Project | Options | Android's (the activity sets it): 0 as designed - Material 3 drawn at the
+    Form Designer's places and sizes -, 1 the device's own widgets, a control grown to its widget's height and those
+    below it moved down (Forms' FitDeviceControls) }
+  ControlsLook: Integer;
   { the top app bar, Project | Options | Android's (the activity sets it): its ground (AppBarKind 0 the theme's, 1 its
     primary colour, 2 AppBarColor, 3 no bar), its title's colour (AppBarTitleColor, a TColor; clDefault
     $20000000: the ground's), its subtitle ('' none), its shadow in dp (AppBarElevation; -1 the theme's) }
@@ -1227,17 +1238,24 @@ function _OptionsMenu(Menu: JObject): Boolean;
 begin
   Result := False;
   if OptionsMenuHook <> nil then Result := OptionsMenuHook.Prepare(Menu);
+  if (AppBarMenuHook <> nil) and AppBarMenuHook.Prepare(Menu) then Result := True;
 end;
 
 function _OptionsItem(Item: JObject): Boolean;
 begin
   Result := Assigned(UpHook) and UpHook(Item);
+  if not Result and (AppBarMenuHook <> nil) then Result := AppBarMenuHook.Chosen(Item);
   if not Result and (OptionsMenuHook <> nil) then Result := OptionsMenuHook.Chosen(Item);
 end;
 
 function _KeyEvent(E: JObject): Boolean;
 begin
   Result := Assigned(KeyEventHook) and KeyEventHook(E);
+end;
+
+function _TouchEvent(E: JObject): Boolean;
+begin
+  Result := Assigned(TouchEventHook) and TouchEventHook(E);
 end;
 
 procedure _SetActivity(A: JObject);
@@ -1271,9 +1289,10 @@ begin
   if Assigned(NewIntentHook) then NewIntentHook(Intent);
 end;
 
-procedure _SetThemeMode(Mode: Integer);
+procedure _SetLook(Mode, Controls: Integer);
 begin
   ThemeMode := Mode;
+  ControlsLook := Controls;
 end;
 
 procedure _SetAppBar(Kind, Color, TitleColor, Elevation: Integer; const Subtitle: string);

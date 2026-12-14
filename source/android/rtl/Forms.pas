@@ -33,7 +33,7 @@ unit Forms;
 interface
 
 uses
-  Windows, SysUtils, Classes, Graphics, Controls, AndroidApi;
+  Windows, Types, SysUtils, Classes, Graphics, Controls, AndroidApi, MaterialRoles;
 
 type
   TCloseAction = (caNone, caHide, caFree, caMinimize);
@@ -95,6 +95,11 @@ type
     procedure SetClientWidth(Value: Integer);
     procedure SetClientHeight(Value: Integer);
     procedure Measure;
+    { the scale until the window has its size: the designed width as the screen's }
+    procedure ScaleToScreen;
+    { the device's look: the controls of the form's file grown to their widgets' heights (GrowControls), the client area
+      as much taller as they need }
+    procedure FitDeviceControls;
     procedure WindowSized;
     { the client area's size of the .dfm: ClientWidth / ClientHeight, else Width / Height }
     function DesignWidth: Integer;
@@ -136,6 +141,8 @@ type
     procedure Realign; override;
     { a dialog form shown as one: over the form beneath, in a window of its own }
     function Floating: Boolean;
+    { the top app bar shown again for the form when it is the one shown: its title, its own bar's (AppBarQuery) }
+    procedure UpdateAppBar;
     procedure Show;
     procedure Hide;
     { shown until ModalResult is set and the form lets itself close; the ModalResult }
@@ -295,8 +302,38 @@ function DocumentName(Uri: JUri): string;
 function CopyDocument(Uri: JUri): string;
 procedure CopyStream(Src: JInputStream; Dest: JOutputStream);
 
+type
+  { what a form's top app bar shows: the project's options (Project | Options | Android | Appearance), over them the
+    form's own (MaterialCtrls' TAppBar, AppBarQuery) }
+  TAppBarLook = record
+    Kind: Integer;                // its ground: 0 the theme's, 1 the primary colour, 2 Color; 3 no bar
+    Color, TitleColor: TColor;    // TitleColor clDefault: the one that stands out from the ground
+    Elevation: Integer;           // its shadow in dp, -1 the theme's
+    Title, Subtitle: string;      // Subtitle '': the options'
+    Up, Centred: Boolean;         // the navigation icon at its left; the title in its middle
+  end;
+  { a form's own look of the bar over the options' }
+  TAppBarQuery = procedure(F: TCustomForm; var Look: TAppBarLook);
+  { a form's own navigation icon in Ink, the bar's title colour (nil: the back arrow) }
+  TAppBarNavIcon = function(F: TCustomForm; Ink: Integer): JDrawable;
+  { a form's navigation icon tapped: True, taken }
+  TAppBarNavigate = function(F: TCustomForm): Boolean;
+
 var
   Application: TApplication;
+  AppBarQuery: TAppBarQuery;
+  AppBarNavIcon: TAppBarNavIcon;
+  AppBarNavigate: TAppBarNavigate;
+  { Back on F, the top form that fills the screen, before it closes: True, taken (MaterialCtrls' open drawer closed) }
+  BackHook: function(F: TCustomForm): Boolean;
+
+{ the form the top app bar is the one of: the top form that fills the screen }
+function AppBarForm: TCustomForm;
+{ F's top app bar: the options', then its own (AppBarQuery) }
+procedure GetAppBarLook(F: TCustomForm; var Look: TAppBarLook);
+{ the colour of the bar's title and icons (ARGB): Look's title colour, else the one that stands out from its ground, else
+  the theme's - HasInk False: the theme's own bar }
+function AppBarInk(const Look: TAppBarLook; var HasInk: Boolean): Integer;
 
 implementation
 
@@ -533,6 +570,7 @@ begin
     _DfmLoad;
     for I := 0 to ComponentCount - 1 do Components[I].Loaded;
     Loaded;
+    if DeviceLook then FitDeviceControls;
   end;
   KeepAnchors;
   Measure;
@@ -694,15 +732,113 @@ end;
 { the scale until the window has its size (WindowSized): the designed width as the screen's; the form's view as large
   as its client area }
 procedure TCustomForm.Measure;
+begin
+  ScaleToScreen;
+  SizeClient(0);
+  View.setLayoutParams(JFrameLayoutParams.Create(Round(FWidthNow * FScale), Round(FHeightNow * FScale)));
+end;
+
+procedure TCustomForm.ScaleToScreen;
 var
   M: JDisplayMetrics;
 begin
   M := AndroidActivity.getResources.getDisplayMetrics;
   FScale := FitScale(M.widthPixels);
-  SizeClient(0);
-  View.setLayoutParams(JFrameLayoutParams.Create(Round(FWidthNow * FScale), Round(FHeightNow * FScale)));
 end;
 
+{ how much taller P's client area must be once its controls have grown: each control to the height its widget needs
+  (DeviceHeight) or its own controls make it, its view refreshed at the form's scale first (its font); a control not
+  aligned moved down by the most any control above it - ended at or above its top - moved and grew, so that a row of
+  controls moves by its tallest growth and a stack of them by their sum, and one beside a control that grew more centred
+  on it; the aligned ones keep their places (Realign places them by the new heights) and add their growth: alTop and
+  alBottom one after another, the others the most of it }
+function GrowControls(P: TWinControl): Integer;
+var
+  N, I, J, K, Need, Low, NewLow, Aside: Integer;
+  C, D: TControl;
+  Grow, Shift, Order: array of Integer;
+begin
+  N := P.ControlCount;
+  SetLength(Grow, N);
+  SetLength(Shift, N);
+  SetLength(Order, N);
+  for I := 0 to N - 1 do
+  begin
+    C := P.Controls[I];
+    C.Refresh;
+    Grow[I] := 0;
+    if C is TWinControl then Grow[I] := GrowControls(TWinControl(C));
+    Need := C.DeviceHeight;
+    if Need - C.Height > Grow[I] then Grow[I] := Need - C.Height;
+    Shift[I] := 0;
+    { the controls by their tops: one above another comes first }
+    J := I;
+    while (J > 0) and (P.Controls[Order[J - 1]].Top > C.Top) do
+    begin
+      Order[J] := Order[J - 1];
+      Dec(J);
+    end;
+    Order[J] := I;
+  end;
+  Low := 0;
+  NewLow := 0;
+  Result := 0;
+  Aside := 0;
+  for K := 0 to N - 1 do
+  begin
+    I := Order[K];
+    C := P.Controls[I];
+    case C.Align of
+      alNone:
+        begin
+          for J := 0 to K - 1 do
+          begin
+            D := P.Controls[Order[J]];
+            if (D.Align = alNone) and (D.Top + D.Height <= C.Top) and (Shift[Order[J]] + Grow[Order[J]] > Shift[I]) then
+              Shift[I] := Shift[Order[J]] + Grow[Order[J]];
+          end;
+          if C.Top + C.Height > Low then Low := C.Top + C.Height;
+          if C.Top + C.Height + Shift[I] + Grow[I] > NewLow then NewLow := C.Top + C.Height + Shift[I] + Grow[I];
+        end;
+      alTop, alBottom: Inc(Result, Grow[I]);
+    else
+      if Grow[I] > Aside then Aside := Grow[I];
+    end;
+  end;
+  Inc(Result, Aside);
+  if NewLow - Low > 0 then Inc(Result, NewLow - Low);
+  { a control in the row of one that grew more - beside it, no taller -: centred on it again (a label beside an edit) }
+  for I := 0 to N - 1 do
+  begin
+    C := P.Controls[I];
+    if C.Align <> alNone then Continue;
+    Need := Shift[I];
+    for J := 0 to N - 1 do
+    begin
+      D := P.Controls[J];
+      if (J = I) or (D.Align <> alNone) or (Grow[J] <= Grow[I]) or (C.Height > D.Height) or
+        (D.Top >= C.Top + C.Height) or (C.Top >= D.Top + D.Height) then Continue;
+      if Shift[J] + (Grow[J] - Grow[I]) div 2 > Need then Need := Shift[J] + (Grow[J] - Grow[I]) div 2;
+    end;
+    Shift[I] := Need;
+  end;
+  for I := 0 to N - 1 do
+    if (Shift[I] <> 0) or (Grow[I] <> 0) then
+    begin
+      C := P.Controls[I];
+      C.SetBounds(C.Left, C.Top + Shift[I], C.Width, C.Height + Grow[I]);
+    end;
+end;
+
+procedure TCustomForm.FitDeviceControls;
+var
+  Extra: Integer;
+begin
+  ScaleToScreen;
+  Extra := GrowControls(Self);
+  if Extra <= 0 then Exit;
+  if FClientHeight > 0 then FClientHeight := FClientHeight + Extra else Height := Height + Extra;
+end;
 function TCustomForm.DesignWidth: Integer;
 begin
   if FClientWidth > 0 then Result := FClientWidth else Result := Width;
@@ -734,9 +870,87 @@ end;
 procedure TCustomForm.SetCaption(const Value: string);
 begin
   inherited SetCaption(Value);
+  UpdateAppBar;
+end;
+
+procedure TCustomForm.UpdateAppBar;
+begin
   if Attached = Self then ShowAppBar(Self);
 end;
 
+function AppBarForm: TCustomForm;
+begin
+  Result := TopScreen;
+end;
+
+procedure GetAppBarLook(F: TCustomForm; var Look: TAppBarLook);
+begin
+  Look.Kind := AppBarKind;
+  Look.Color := AppBarColor;
+  Look.TitleColor := AppBarTitleColor;
+  Look.Elevation := AppBarElevation;
+  Look.Title := F.Caption;
+  Look.Subtitle := '';
+  Look.Up := (Application.MainForm <> nil) and (F <> Application.MainForm);
+  Look.Centred := False;
+  if Assigned(AppBarQuery) then AppBarQuery(F, Look);
+end;
+
+{ ARGB's lightness (0 - 255000) }
+function Lightness(Argb: Integer): Integer;
+begin
+  Result := ((Argb shr 16) and 255) * 299 + ((Argb shr 8) and 255) * 587 + (Argb and 255) * 114;
+end;
+
+{ the theme's attribute Attr (android.R.attr's) of the action bar's style, or of its own theme }
+function BarAttrs(Bar: JActionBar; Attr: Integer; OfStyle: Boolean): JTypedArray;
+var
+  Attrs: TIntegerDynArray;
+  A: JTypedArray;
+  Style: Integer;
+begin
+  SetLength(Attrs, 1);
+  if not OfStyle then
+  begin
+    Attrs[0] := Attr;
+    Result := Bar.getThemedContext.obtainStyledAttributes(Attrs);
+    Exit;
+  end;
+  Attrs[0] := $010102CE;                    // actionBarStyle
+  A := AndroidActivity.obtainStyledAttributes(Attrs);
+  Style := A.getResourceId(0, 0);
+  A.recycle;
+  Attrs[0] := Attr;
+  Result := AndroidActivity.obtainStyledAttributes(Style, Attrs);
+end;
+
+function AppBarInk(const Look: TAppBarLook; var HasInk: Boolean): Integer;
+var
+  Bar: JActionBar;
+  A: JTypedArray;
+begin
+  HasInk := True;
+  if Look.TitleColor <> clDefault then
+    Result := ColorToArgb(Look.TitleColor)
+  else if Look.Kind = 1 then
+    Result := ThemeColor(trOnPrimary)
+  else if Look.Kind = 2 then
+  begin
+    { black or white, whichever stands out from the ground }
+    if Lightness(ColorToArgb(Look.Color)) > 128000 then Result := Integer($FF000000) else Result := -1;
+  end
+  else
+  begin
+    { the theme's own bar: its title's colour, textColorPrimary in the bar's theme }
+    HasInk := False;
+    Result := ThemeColor(trOnSurface);
+    Bar := AndroidActivity.getActionBar;
+    if Bar = nil then Exit;
+    A := BarAttrs(Bar, $01010036, False);
+    Result := A.getColor(0, Result);
+    A.recycle;
+  end;
+end;
 procedure TCustomForm.UpdateView;
 begin
   inherited UpdateView;
@@ -751,79 +965,143 @@ end;
 { the top app bar as Project | Options | Android asks (System's AppBar...): its ground, its title - the form's Caption -
   and subtitle in their colour, its shadow, or no bar; a form shown over the main one gets the back arrow (Up), in the
   title's colour when the options give one }
+var
+  { the bar as the theme made it, before a form's own look changed it: its shadow, whether its ground was changed }
+  ThemeElevation: Single = -1;
+  BarRecoloured: Boolean;
+
+{ Text in Ink as a span (HasInk), else as it is }
+function InkText(const Text: string; Ink: Integer; HasInk: Boolean): JCharSequence;
+var
+  T: JSpannableString;
+begin
+  if not HasInk then
+  begin
+    Result := Text;
+    Exit;
+  end;
+  T := JSpannableString.Create(Text);
+  T.setSpan(JForegroundColorSpan.Create(Ink), 0, Length(Text), 33);
+  Result := T;
+end;
+
+{ the bar's title in its middle: the title over the subtitle, centred, in the bar's text appearances - made in the bar's
+  themed context, whose text colours are the bar's (a dark bar over a light theme: light text) }
+function CentredTitle(Bar: JActionBar; const Title, Subtitle: JCharSequence): JView;
+var
+  Ctx: JContext;
+  Box: JLinearLayout;
+  T: JTextView;
+  Id: Integer;
+begin
+  Ctx := Bar.getThemedContext;
+  Box := JLinearLayout.Create(Ctx);
+  Box.setOrientation(1);
+  T := JTextView.Create(Ctx);
+  Id := AndroidActivity.getResources.getIdentifier('TextAppearance.DeviceDefault.Widget.ActionBar.Title', 'style', 'android');
+  if Id <> 0 then T.setTextAppearance(Id);
+  T.setText(Title);
+  T.setGravity(17);
+  T.setSingleLine(True);
+  Box.addView(T, JLayoutParams.Create(-1, -2));
+  if Subtitle <> nil then
+  begin
+    T := JTextView.Create(Ctx);
+    Id := AndroidActivity.getResources.getIdentifier('TextAppearance.DeviceDefault.Widget.ActionBar.Subtitle', 'style', 'android');
+    if Id <> 0 then T.setTextAppearance(Id);
+    T.setText(Subtitle);
+    T.setGravity(17);
+    T.setSingleLine(True);
+    Box.addView(T, JLayoutParams.Create(-1, -2));
+  end;
+  Result := Box;
+end;
+
+{ the top app bar as F's look asks (GetAppBarLook): its ground, its title and subtitle in their colour, its shadow, or
+  no bar; the navigation icon - the back arrow in the title's colour, or F's own -; the title in the middle (Centred) }
 procedure ShowAppBar(F: TCustomForm);
 var
   Bar: JActionBar;
-  Ground, Ink, Lum: Integer;
-  HasInk, Secondary: Boolean;
-  T: JSpannableString;
+  Look: TAppBarLook;
+  Ink: Integer;
+  HasInk: Boolean;
+  Sub: JCharSequence;
   Arrow: TMarkDrawable;
+  Nav: JDrawable;
+  A: JTypedArray;
+  Density: Single;
 begin
   Bar := AndroidActivity.getActionBar;
-  Ground := 0;
-  case AppBarKind of
-    1: Ground := ThemeColor(trPrimary);
-    2: Ground := ColorToArgb(AppBarColor);
-  end;
-  HasInk := True;
-  Ink := 0;
-  if AppBarTitleColor <> clDefault then
-    Ink := ColorToArgb(AppBarTitleColor)
-  else if AppBarKind = 1 then
-    Ink := ThemeColor(trOnPrimary)
-  else if AppBarKind = 2 then
-  begin
-    { black or white, whichever stands out from the ground }
-    Lum := ((Ground shr 16) and 255) * 299 + ((Ground shr 8) and 255) * 587 + (Ground and 255) * 114;
-    if Lum > 128000 then Ink := Integer($FF000000) else Ink := -1;
-  end
-  else
-    HasInk := False;
-  if HasInk then
-  begin
-    T := JSpannableString.Create(F.Caption);
-    T.setSpan(JForegroundColorSpan.Create(Ink), 0, Length(F.Caption), 33);
-    AndroidActivity.setTitle(T);
-  end
-  else
-    AndroidActivity.setTitle(F.Caption);
+  GetAppBarLook(F, Look);
+  Ink := AppBarInk(Look, HasInk);
+  AndroidActivity.setTitle(InkText(Look.Title, Ink, HasInk));
+  { the form's own actions (AppBarMenuHook) asked for again }
+  AndroidActivity.invalidateOptionsMenu;
   if Bar = nil then Exit;
-  if AppBarKind = 3 then
+  if Look.Kind = 3 then
   begin
     Bar.hide;
     Exit;
   end;
-  if AppBarKind in [1, 2] then Bar.setBackgroundDrawable(JColorDrawable.Create(Ground));
-  if AppBarElevation >= 0 then
-    Bar.setElevation(AppBarElevation * AndroidActivity.getResources.getDisplayMetrics.density);
-  if AppBarSubtitle <> nil then
-    if HasInk then
+  Bar.show;
+  Density := AndroidActivity.getResources.getDisplayMetrics.density;
+  if ThemeElevation < 0 then ThemeElevation := Bar.getElevation;
+  case Look.Kind of
+    1: Bar.setBackgroundDrawable(JColorDrawable.Create(ThemeColor(trPrimary)));
+    2: Bar.setBackgroundDrawable(JColorDrawable.Create(ColorToArgb(Look.Color)));
+  else
+    { the theme's ground again after another form's }
+    if BarRecoloured then
     begin
-      T := JSpannableString.Create(AppBarSubtitle);
-      T.setSpan(JForegroundColorSpan.Create(Faded(Ink, 75)), 0, AppBarSubtitle.length, 33);
-      Bar.setSubtitle(T);
-    end
-    else
-      Bar.setSubtitle(AppBarSubtitle);
-  Secondary := (Application.MainForm <> nil) and (F <> Application.MainForm);
-  Bar.setDisplayHomeAsUpEnabled(Secondary);
-  if HasInk and Secondary then
+      A := BarAttrs(Bar, $010100D4, True);  // background
+      Bar.setBackgroundDrawable(A.getDrawable(0));
+      A.recycle;
+    end;
+  end;
+  BarRecoloured := Look.Kind in [1, 2];
+  if Look.Elevation >= 0 then Bar.setElevation(Look.Elevation * Density) else Bar.setElevation(ThemeElevation);
+  if Look.Subtitle <> '' then
+    Sub := InkText(Look.Subtitle, Faded(Ink, 75), HasInk)
+  else if AppBarSubtitle <> nil then
+    Sub := InkText(AppBarSubtitle.toString, Faded(Ink, 75), HasInk)
+  else
+    Sub := nil;
+  if Look.Centred then
+  begin
+    Bar.setSubtitle(nil);
+    Bar.setCustomView(CentredTitle(Bar, InkText(Look.Title, Ink, HasInk), Sub), JActionBarLayoutParams.Create(-1, -2, 17));
+    Bar.setDisplayShowTitleEnabled(False);
+    Bar.setDisplayShowCustomEnabled(True);
+  end
+  else
+  begin
+    Bar.setDisplayShowCustomEnabled(False);
+    Bar.setDisplayShowTitleEnabled(True);
+    Bar.setSubtitle(Sub);
+  end;
+  Bar.setDisplayHomeAsUpEnabled(Look.Up);
+  Nav := nil;
+  if Look.Up and Assigned(AppBarNavIcon) then Nav := AppBarNavIcon(F, Ink);
+  if Nav <> nil then
+    Bar.setHomeAsUpIndicator(Nav)
+  else if HasInk and Look.Up then
   begin
     Arrow := TMarkDrawable.Create;
     Arrow.Kind := mkBack;
     Arrow.Accent := Ink;
-    Arrow.Size := Round(24 * AndroidActivity.getResources.getDisplayMetrics.density);
+    Arrow.Size := Round(24 * Density);
     Bar.setHomeAsUpIndicator(Arrow);
   end
   else
     Bar.setHomeAsUpIndicator(nil);
 end;
-
 { the app bar's Up arrow (android.R.id.home): the form shown closed, as Back closes it }
 function UpTapped(Item: JObject): Boolean;
 begin
   Result := JMenuItem(Item).getItemId = 16908332;
-  if Result and (TopScreen <> nil) and (TopScreen <> Application.MainForm) then PostForm(TopScreen, False);
+  if not Result or (TopScreen = nil) then Exit;
+  if Assigned(AppBarNavigate) and AppBarNavigate(TopScreen) then Exit;
+  if TopScreen <> Application.MainForm then PostForm(TopScreen, False);
 end;
 
 { the form's views as the activity's content: taken from an activity of before first (one Android ended or left behind) }
@@ -1047,7 +1325,8 @@ begin
   K := JKeyEvent(E);
   if K.getKeyCode = KEYCODE_BACK then
   begin
-    if (K.getAction = 1) and (TopScreen <> nil) then PostForm(TopScreen, False);
+    if (K.getAction = 1) and (TopScreen <> nil) and not (Assigned(BackHook) and BackHook(TopScreen)) then
+      PostForm(TopScreen, False);
     Result := TopScreen <> nil;
     Exit;
   end;

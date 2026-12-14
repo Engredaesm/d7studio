@@ -19,7 +19,7 @@ unit ComCtrls;
 interface
 
 uses
-  Types, SysUtils, Classes, Graphics, Controls, StdCtrls, ImgList, Menus, Buttons, ToolWin, AndroidApi;
+  Types, SysUtils, Classes, Graphics, Controls, StdCtrls, ImgList, Menus, Buttons, ToolWin, AndroidApi, MaterialRoles;
 
 type
   TProgressBarOrientation = (pbHorizontal, pbVertical);
@@ -74,6 +74,7 @@ type
     procedure Change; virtual;
   public
     constructor Create(AOwner: TComponent); override;
+    function DeviceHeight: Integer; override;
     { OnDropDown, then Android's dialog of the date or the time }
     procedure Click; override;
     procedure onDateSet(View: JDatePicker; Year, Month, DayOfMonth: Integer);
@@ -458,6 +459,8 @@ type
     function TabCount: Integer; virtual; abstract;
     function TabCaption(Index: Integer): string; virtual; abstract;
     function TabShown(Index: Integer): Boolean; virtual;
+    { whether any tab shows: without one Windows' tab control has no strip, its client area 6 px from its top }
+    function AnyTabShown: Boolean;
     function ActiveTab: Integer; virtual; abstract;
     procedure TabChosen(Index: Integer); virtual; abstract;
     { a shown tab's place on the strip, from Left to Right in form pixels }
@@ -1001,6 +1004,7 @@ const
   TabInset = 6;
   SheetLeft = 4;
   SheetTop = 24;
+  SheetTopNoTabs = 6;
   SheetRight = 4;
   SheetBottom = 4;
   HeaderHeight = 24;
@@ -1737,6 +1741,11 @@ begin
   if (View <> nil) and (FField <> nil) then FField.Show(Self, Shown);
 end;
 
+function TDateTimePicker.DeviceHeight: Integer;
+begin
+  Result := NaturalHeight;
+end;
+
 function TDateTimePicker.NeedsClicks: Boolean;
 begin
   Result := True;
@@ -2456,7 +2465,9 @@ end;
 procedure TTabSheet.SetTabVisible(Value: Boolean);
 begin
   FTabVisible := Value;
-  if FPageControl <> nil then FPageControl.Invalidate;
+  if FPageControl = nil then Exit;
+  FPageControl.Realign;
+  FPageControl.Invalidate;
 end;
 
 procedure TTabSheet.SetCaption(const Value: string);
@@ -2581,9 +2592,20 @@ begin
   Result := True;
 end;
 
+function TCustomTabControl.AnyTabShown: Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  for I := 0 to TabCount - 1 do
+    if TabShown(I) then Exit;
+  Result := False;
+end;
+
 function TCustomTabControl.DisplayRect: TRect;
 begin
-  Result := Rect(SheetLeft, SheetTop, Width - SheetRight, Height - SheetBottom);
+  if AnyTabShown then Result := Rect(SheetLeft, SheetTop, Width - SheetRight, Height - SheetBottom)
+  else Result := Rect(SheetLeft, SheetTopNoTabs, Width - SheetRight, Height - SheetBottom);
 end;
 
 procedure TCustomTabControl.AdjustClientRect(var Rect: TRect);
@@ -2614,6 +2636,7 @@ procedure TCustomTabControl.Paint;
 var
   I, L, R, TH, A: Integer;
 begin
+  if not AnyTabShown then Exit;
   TH := Canvas.TextHeight('Ag');
   A := ActiveTab;
   Canvas.Pen.Style := psClear;

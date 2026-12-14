@@ -87,15 +87,20 @@ Setup changes Delphi 7's own folder:
   their run-time package goes into `Projects\Bpl\Win64` and its units into `Components\W11\Win64`,
   which D7 Studio's Win64 builds find (built with RAD Studio's dcc64, they suit that RAD Studio
   version). Uninstalling takes all of it out again.
-
-  Setup's **Components** page lists the two experts and the Windows 11 components, each on by
+- **The Material controls** of Android forms - switch, slider, text field, card, chips, floating action
+  button, progress circle, bottom navigation, tab bar, app bar, snackbar and navigation drawer, units of the Android runtime -
+  on the palette page Android [Material], so that the Form Designer draws them as the device does: `MaterialControls70.bpl`
+  with its `.dcp` and `dclMaterialControls70.bpl` into `Projects\Bpl`, added to Delphi 7's installed packages, their
+  units into `Components\Material`, which Setup adds to Delphi 7's library path - Windows programs can use them too.
+  Uninstalling takes them out again.
+  Setup's **Components** page lists the two experts, the Windows 11 components and the Material controls, each on by
   default: leave out what you do not want. One left out of an update is taken out of the
   installation that had it.
 - **The demos** go into Delphi 7's `Demos\D7Studio` folder, as sources to open and build: `ModernDemo`, a
-  tour of the modernized RTL/VCL, `OtaDemo`, the Open Tools API demo, and `AndroidDemo`, a project group of ten
-  Android programs, one feature of the Android runtime each - the controls, the common controls, canvas, touch and
+  tour of the modernized RTL/VCL, `OtaDemo`, the Open Tools API demo, and `AndroidDemo`, a project group of fifteen
+  Android programs and an Android library, one feature of the Android runtime each - the controls, the common controls, canvas, touch and
   keys, threads, forms and dialogs, a form that scrolls between its bars, more controls (buttons, trees, grids,
-  pickers), sockets (a chat, a web page fetched over http:// or https://), the device (sensors, location, camera, notifications, speech, work in the background, Bluetooth, NFC), a database (a contact list on SQLite, exported as XML), actions (an action list, a scroll bar, a colour box), notes (a tool bar over a rich edit, tabs, a masked edit, a month calendar, a value list, the dialogs), media (sounds and videos played), and the web (a browser that other apps share links with). Uninstalling removes them with what was
+  pickers), sockets (a chat, a web page fetched over http:// or https://), the device (sensors, location, camera, notifications, speech, work in the background, Bluetooth, NFC), a database (a contact list on SQLite, exported as XML), actions (an action list, a scroll bar, a colour box), notes (a tool bar over a rich edit, tabs, a masked edit, a month calendar, a value list, the dialogs), media (sounds and videos played), the web (a browser that other apps share links with), and the Material controls (a task list). Uninstalling removes them with what was
   built in them.
 - **The UTF-8 compiler** goes into `Bin` too: `dcc32u8.exe`, Delphi 7's own `dcc32.exe` under
   another name (a hard link to it, else a copy), with `dcc32u8.exe.manifest`, which starts it with
@@ -333,7 +338,7 @@ Android SDK; *File ▸ New ▸ Android Application* makes such a project. Run in
 the device Android's `adb` reaches and starts it (`adb` from Android's platform tools, on the PATH or in the
 Android SDK) - with several attached, the one chosen in *Run ▸ Android Device* -; *View ▸ Debug Windows ▸ Logcat*
 shows the device's log. *Project ▸ Options ▸ Android* has the package's name, label, versions, SDK levels (Android 7.0
-and later by default), permissions and a release keystore on its *General* page, the theme (the device's light or dark one by default) and the top app bar on *Appearance*;
+and later by default), permissions and a release keystore on its *General* page, the theme (the device's light or dark one by default), the controls' look (as designed, or the device's own widgets grown to their heights) and the top app bar on *Appearance*;
 without one, D7 Studio's debug key signs it. A check box there
 writes the App Bundle (`.aab`) Google Play takes beside the package. A `library` builds an Android library (`.aar`)
 whose exports an app made with Android Studio calls (*File ▸ New ▸ Other... ▸ Android Library*). The whole

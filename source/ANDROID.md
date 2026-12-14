@@ -73,13 +73,14 @@ The program's launcher icon is its icon on the Application page.
 
 ## Android Appearance page (Project Options) (Project|Options)
 
-Use the Appearance page under Android in Project Options to choose how an Android program looks: its theme and its top app bar, the bar at the top of the screen that shows the form's caption. The page is greyed unless *Target platform* on the Application page is Android.
+Use the Appearance page under Android in Project Options to choose how an Android program looks: its theme, its controls' look and its top app bar, the bar at the top of the screen that shows the form's caption. The page is greyed unless *Target platform* on the Application page is Android.
 
-### Colours
+### Look
 
 | Option | Description |
 |---|---|
 | Theme | *Follow the device* (the default): the program is light or dark as the device's theme is, and switches with it while it runs. *Light* or *Dark*: always that one. In the dark theme Delphi's system colours (`clBtnFace`, `clWindow`, `clWindowText` ...) are dark and the controls' frames and marks take Material 3's dark colours; a colour of the program's own stays as it is. |
+| Controls | *As designed* (the default): the controls look as in the Form Designer, at its places and sizes, drawn in Material 3's look. *The device's*: buttons, edits, memos, check boxes, radio buttons, combo boxes and date and time pickers are Android's own, as the device's theme draws them - the system's look on a Pixel, One UI's on a Samsung -, with their padding and touch size: each grows to the height its widget needs and the controls below it in the same parent move down, a control beside it staying centred on it; the group or panel around them and the form grow as much, and the form scrolls when it gets taller than the screen. The other controls keep the designed look. See Forms and controls on Android. |
 
 ### Top app bar
 
@@ -90,17 +91,21 @@ Use the Appearance page under Android in Project Options to choose how an Androi
 | Subtitle | A second, smaller line under the title, in the title's colour, on every form. Empty: none. |
 | Elevation (dp) | The shadow under the bar, in density-independent pixels; 0 draws none. Empty: the theme's shadow. |
 
-The title is the caption of the form shown, and changes when the form's Caption does. A form shown over the main one gets a back arrow at the left of the bar: a tap closes the form, as the Back key does.
+The title is the caption of the form shown, and changes when the form's Caption does. A form shown over the main one gets a back arrow at the left of the bar: a tap closes the form, as the Back key does. A TAppBar on a form (the palette page Android [Material], Material controls) gives the bar its own title, subtitle, menu or back icon and actions while that form is shown.
 
 ## Forms and controls on Android
 
-On the device the controls are Android's own views at the form's places, at their designed sizes, drawn in Material 3's look - filled rounded buttons, outlined fields, Material's check boxes, radio buttons and drop-down arrows - in the phone's own colours (Android 12 and later), their texts in the form's font. A disabled control is drawn faint, as Material draws it. Each control's text, check mark and frame lies where the Form Designer draws it. Events and OnCreate work as in Delphi; properties Android's views do not have are left out. An & in a caption marks its shortcut and is not shown, as in Delphi. Save forms as text, not binary.
+On the device the controls are Android's own views at the form's places, at their designed sizes, drawn in Material 3's look (or in the device's own: below) - filled rounded buttons, outlined fields, Material's check boxes, radio buttons and drop-down arrows - in the phone's own colours (Android 12 and later), their texts in the form's font. A disabled control is drawn faint, as Material draws it. Each control's text, check mark and frame lies where the Form Designer draws it. Events and OnCreate work as in Delphi; properties Android's views do not have are left out. An & in a caption marks its shortcut and is not shown, as in Delphi. Save forms as text, not binary.
 
 ### The form on the screen
 
 The designed form is what the device shows: the form and its controls, with their fonts, are scaled together so that the form's width is the screen's on every phone, larger or smaller than the design. A taller screen gives the form more height, which Align and Anchors use, and a form taller than the screen scrolls. With AutoScroll on (Delphi's default) it scrolls far enough for every control, as on Windows: controls below the form's client area, and those aligned to its bottom under them. The form's own controls aligned to its top or bottom - a tool bar, a status bar - stay at the screen's edges while the rest scrolls between them, as long as they take no more than half the screen's height. Turned sideways, the form fills the wider screen. Switching to another app and back keeps the form as it was, and the program's block runs once, as on Windows, also when Android makes the program's window again.
 
 A new form of an Android project has AutoScroll off, so that its file keeps the size of its client area (ClientWidth, ClientHeight), the width the device fills; a form made in Delphi 7, which keeps only the window's size, is given the client area Windows leaves inside its frame. A label sized to its text (AutoSize) is as wide as its text in the phone's font, which is wider than the designer's.
+
+### The device's look
+
+With *Controls* The device's on the Appearance page, buttons, edits, memos, check boxes, radio buttons, combo boxes and date and time pickers keep the look the device's theme gives Android's widgets, with their padding and touch size, in place of the Form Designer's. Each is made as tall as its widget needs - a memo as its widget's minimum - when the form is created, and the controls below it in its parent move down by as much: a row of controls by the most any of them grew, a stack of them by their sum, and a control beside one that grew more - a label beside an edit - stays centred on it. A group box, panel or frame holding them grows too, and so does the form, which scrolls when it is taller than the screen. Aligned and anchored controls keep their alignment. The other controls - list boxes, panels, page controls, grids, tree views and those the runtime draws - keep the designed look. Only the controls of the form's file grow: a control made in code keeps the size it is given.
 
 ### Light and dark
 
@@ -123,6 +128,7 @@ A program follows the phone's theme (*Theme* on the Appearance page). In the dar
 - ComCtrls' TToolBar and its TToolButtons (ButtonWidth x ButtonHeight each, a drop-down 15 pixels wider; Images, ShowCaptions and List; tbsCheck and Grouped stay down; a tap on a drop-down's arrow opens its DropdownMenu, on a MenuItem's button that item's items), TTabControl (Tabs and TabIndex; a tap on a tab: OnChanging, OnChange; its controls lie under the tabs), THeaderControl (its Sections' texts; a tap is OnSectionClick, a drag of a section's right edge sizes it - OnSectionTrack, OnSectionResize), TMonthCalendar (a tap on a day sets Date and calls OnClick, the arrows turn the month; FirstDayOfWeek, ShowToday) and TRichEdit (a memo whose SelAttributes - Color, Name, Size, Style - colour, size and style the selected text; DefAttributes the whole text; Paragraph's Alignment; FindText). A rich edit's Lines are its text: formatting is not kept when they are read or set, and no file of rich text format is read;
 - Mask's TMaskEdit (EditMask as Delphi 7's: what is typed goes into the mask's places, its literals stay; Text without them when the mask says so, EditText with them, ValidateEdit) and MaskUtils' FormatMaskText; ValEdit's TValueListEditor (its Strings' Name=Value lines in a grid under TitleCaptions; Keys, Values, FindRow, InsertRow, DeleteRow; a value edited in its cell changes its line);
 - Dialogs' TOpenDialog and TSaveDialog (Android's document picker, for the types of the Filter's masks at FilterIndex; ofAllowMultiSelect picks several), TColorDialog (Windows' basic colours and the 16 of CustomColors), TFontDialog (face, style, size and - with fdEffects - strikeout, underline and colour, a sample), TFindDialog and TReplaceDialog (modeless: OnFind, OnReplace with frFindNext, frReplace or frReplaceAll in Options, the form beneath still in use); a colour box's Custom... opens the colour dialog;
+- the controls of the palette page Android [Material] - switch, slider, text field, card, chips, floating action button, progress circle, bottom navigation, tab bar, snackbar and navigation drawer: see Material controls;
 - MPlayer's TMediaPlayer: FileName - a file, or an http:// or https:// address - opened, played, paused, stopped, moved through (Position and Length in milliseconds; Step and Back by Frames, a tenth of the length unless set), Notify and OnNotify, a video shown in Display (DisplayRect, else fitted in its proportions), its buttons with AutoEnable's states. Recording, Eject and Save are not available.
 
 A document the open dialog picks is copied into the program's cache folder: FileName and Files are the copies' paths, so `LoadFromFile` and `TFileStream` read them as on Windows. FileName of the save dialog is a file in that folder too, and each time the program has written and closed it - `SaveToFile`, a `TFileStream` freed - its bytes go to the document the user chose. InitialDir and Title are kept but not shown: the picker remembers the folder used last.
@@ -132,6 +138,60 @@ An edit and a memo have SelStart, SelLength, SelText, SelectAll, ClearSelection,
 ### Frames
 
 A `TFrame` of your project works as in Delphi 7: put it on a form from the palette's *Frames* - the form's text holds it `inline`, with what you changed on that form (a caption, an event of the form's) over the frame's own -, or make it in code: `F := TMyFrame.Create(Self); F.Parent := Self;`. Its controls are the frame's components, made from its own form file with it, and its event handlers are the frame's methods unless the form gives one of its own.
+
+## Material controls
+
+The palette page *Android [Material]* holds controls that Android programs have and Delphi 7 has not, drawn as Material 3 draws them in the phone's colours, light or dark. They are units of the Android runtime, `MaterialCtrls` and `MaterialRoles`, compiled with the program like the others. Setup installs them for Windows too - the packages that put them on the palette, their units on the library path -, so the Form Designer shows each as the device does, and a Windows program can use them as well. Their texts take the form's font.
+
+### The controls
+
+- TSwitch: an on / off switch at the right with its Caption at the left (Alignment taRightJustify: the switch first); a tap turns Checked and calls OnClick;
+- TSlider: a value between Min and Max (Position), dragged or tapped; Frequency steps it, ShowValue shows it over the thumb while it is dragged; OnChange;
+- TTextField: an outlined text field whose Caption is its label - inside the field while it is empty, small on its frame once it has the focus or a text -; Text and OnChange, Edit the edit inside;
+- TCard: a rounded surface that holds controls - Kind ckElevated (a shadow under it), ckFilled or ckOutlined;
+- TChip: a compact choice - Kind chAssist (an action with an Icon), chFilter (Checked, a check mark while on), chInput (its x calls OnRemove) or chSuggestion; OnClick;
+- TChipGroup: a row of filter chips, one per line of Items - ItemIndex the one chosen, or with MultiSelect any of them, Checked[Index]; OnChange;
+- TFloatingActionButton: the round button of a screen's main action, its Icon (miAdd by default) or an image of Images, with a Caption beside it when it has one; OnClick;
+- TCircularProgress: a progress circle - Position of Max -, or turning while Indeterminate;
+- TBottomNavigation: the bar of a program's destinations at the form's foot, its Items each a caption and an Icon (or ImageIndex of Images); a tap sets ItemIndex, shows the page of that index of its PageControl and calls OnChange;
+- TTabBar: Material's tabs, one per line of Tabs; a tap sets TabIndex, shows that page of its PageControl and calls OnChange;
+- TAppBar: the top app bar of the form it is on (below);
+- TSnackbar: a short message at the foot of the form - Show shows its Text, ShowText another - with ActionCaption's action (OnAction), gone after Duration milliseconds;
+- TNavigationDrawer: the sheet of destinations at the form's left (below).
+
+The icons are TMaterialIcon's: miAdd, miClose, miCheck, miMenu, miSearch, miHome, miEdit, miDelete, miShare, miSettings, miFavorite, miPerson, miBack, miForward and miRefresh.
+
+A page control whose sheets all have TabVisible off shows no tabs, as on Windows: a TBottomNavigation or TTabBar then turns its pages. The MaterialDemo in `Demos\D7Studio\AndroidDemo` is a task list made of them.
+
+### Colours
+
+Each control and component takes its colours from Material 3's roles - the phone's own palette, light or dark - unless you give it colours of its own. Its *Colors* property (TMaterialColors) has two: *Accent*, in place of the primary colour - a switch's track, a slider, a progress circle, a focused field's frame, the chosen tab, and, faint, a checked chip, the chosen item's pill and the floating action button -, and *Surface*, in place of its own ground - a card, a chip, a field, a bar or a sheet. clDefault, the default, keeps the role. Its texts take Font.Color when it is not clWindowText. A colour of your own stays in the dark theme.
+
+### The top app bar
+
+A TAppBar gives the bar Android shows above the form it is on, while that form is shown, the form's own look. The bar takes the colours of the Appearance page unless Colors.Surface gives its ground and Colors.Accent its title and icons; Elevation is its shadow in dp (-1: the page's); Style asCenterAligned puts the title and subtitle in its middle. Title (empty: the form's Caption) and Subtitle are its texts. Navigation is its icon at the left: anAuto the back arrow on a form shown over the main one, anBack always, anMenu the menu icon, which opens its Drawer, anNone none; a tap calls OnNavigate, and the back arrow without it closes the form, as Back does. Its Actions each have a Caption and an Icon (or an image of Images): ShowAs saIfRoom puts one on the bar while there is room, saAlways always, saNever in its overflow menu; Enabled, Visible; a tap calls OnActionClick with the action. A TMainMenu's items come after them. On Windows it shows nothing.
+
+### The navigation drawer
+
+Open slides a TNavigationDrawer's sheet over its form from the left - Header at its top, then Items, the chosen one on a pill - and dims the rest; Close takes it away (OnOpen, OnClose). A tap on an item sets ItemIndex, closes it and calls OnChange; a tap beside it closes it. Its sheet follows a drag: let go past half its width, or flung to the left, it closes, else it stays open. With SwipeOpen (the default) a swipe from the middle of the form's left edge pulls it out - Android keeps that part of the edge from its own Back gesture -, and Back closes an open drawer before it closes the form.
+
+## Writing a Material control of your own
+
+A control of your own for Android forms - one the Form Designer shows as the phone does - derives from TMaterialControl of `MaterialCtrls`, the base of every Material control; a component that shows nothing on the form itself derives from TMaterialComponent. One unit serves both: the Android compiler compiles it with your program, and Delphi 7 compiles it into your own package for the Form Designer.
+
+### The control
+
+Override Paint and draw on Canvas in the control's pixels. The base gives what Material's drawing needs:
+
+- Colors (TMaterialColors): AccentOr(trPrimary) - your Colors.Accent, else the primary colour -, OnAccentOr(trOnPrimary) for what lies on it, Container and OnContainer for a faint fill of the accent and what lies on that, SurfaceOr for your own ground; RoleColor(Role) for any other of Material's roles;
+- Ground, the colour behind the control; Faded(Color, Percent) for the disabled state - 38 for texts and marks, 12 for frames and fills; TextColorOf(Role), a text's colour, Font.Color when it is set;
+- FillBox (a box with round corners, a fill and a frame), FillShadow (an elevated box's shadow), WriteText and WriteTextCentred, DrawIcon (a TMaterialIcon).
+
+Call Redraw from the setters of the properties that change the picture, and override MouseDown, MouseMove and MouseUp for the touches - on Android a touch keeps coming to the control until the finger is lifted, and a tap is its Click. Use the units of the Android runtime only (The Android runtime's units); `{$IFDEF ANDROID}` marks what differs.
+
+### On the palette
+
+Register the class in a design package of your own that requires MaterialControls, and install it. For an Android project the palette offers only the runtime's components, and besides them the classes derived from TMaterialControl and TMaterialComponent - yours. Put the unit's folder on the project's search path (*Project | Options | Directories/Conditionals*), so that the Android compiler finds its source.
 
 ## Several forms, drawing and input on Android
 

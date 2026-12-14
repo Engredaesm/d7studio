@@ -512,6 +512,8 @@ begin
   O.Bundle := P.OptInt(AndroidSection, 'Bundle', 0) <> 0;
   O.Theme := P.OptInt(AndroidSection, 'Theme', 0);
   if (O.Theme < 0) or (O.Theme > 2) then O.Theme := 0;
+  O.Controls := P.OptInt(AndroidSection, 'Controls', 0);
+  if (O.Controls < 0) or (O.Controls > 1) then O.Controls := 0;
   O.AppBar := P.OptInt(AndroidSection, 'AppBar', 0);
   if (O.AppBar < 0) or (O.AppBar > 3) then O.AppBar := 0;
   O.AppBarColor := P.OptInt(AndroidSection, 'AppBarColor', 0);
@@ -559,6 +561,7 @@ begin
   P.SetOptStr(AndroidSection, 'Keystore', O.Keystore);
   P.SetOptInt(AndroidSection, 'Bundle', Ord(O.Bundle));
   P.SetOptInt(AndroidSection, 'Theme', O.Theme);
+  P.SetOptInt(AndroidSection, 'Controls', O.Controls);
   P.SetOptInt(AndroidSection, 'AppBar', O.AppBar);
   P.SetOptInt(AndroidSection, 'AppBarColor', O.AppBarColor);
   P.SetOptInt(AndroidSection, 'AppBarTitleColor', O.AppBarTitleColor);

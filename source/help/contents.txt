@@ -207,6 +207,8 @@
 2 Android General page=prj_android
 2 Android Appearance page=prj_android_appearance
 2 Forms and controls=android_forms
+2 Material controls=android_material
+2 Writing a Material control of your own=android_material_own
 2 Several forms, drawing and input=android_input
 2 The language=android_language
 2 Android Inspections=ed_android_inspections
