@@ -20,7 +20,7 @@ unit FormsMain;
 interface
 
 uses
-  Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms, Dialogs, StdCtrls, AppEvnts;
+  Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms, Dialogs, StdCtrls, AppEvnts, FormsFrame;
 
 type
   TFormsMainForm = class(TForm)
@@ -35,6 +35,8 @@ type
     ButtonInput: TButton;
     ButtonError: TButton;
     LabelLog: TLabel;
+    FrameApples: TCounterFrame;
+    FramePears: TCounterFrame;
     ListLog: TListBox;
     ApplicationEvents1: TApplicationEvents;
     procedure FormActivate(Sender: TObject);

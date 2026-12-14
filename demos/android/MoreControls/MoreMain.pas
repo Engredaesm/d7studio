@@ -7,6 +7,7 @@
 {     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
+
 unit MoreMain;
 
 { More of Delphi 7's controls on Android: speed buttons of groups style a sample text, a check list box is a to-do

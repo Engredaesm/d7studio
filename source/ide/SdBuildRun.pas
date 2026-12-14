@@ -501,7 +501,7 @@ begin
   FillChar(O, SizeOf(O), 0);
   DroidDefaults(O);
   O.Package := AndroidPackage(P);
-  O.AppLabel := P.OptStr(AndroidSection, 'Label', ChangeFileExt(ExtractFileName(P.FileName), ''));
+  O.AppLabel := P.OptStr(AndroidSection, AndroidLabelKey, ChangeFileExt(ExtractFileName(P.FileName), ''));
   O.VersionCode := P.OptInt(AndroidSection, 'VersionCode', O.VersionCode);
   O.VersionName := P.OptStr(AndroidSection, 'VersionName', O.VersionName);
   O.MinSdk := P.OptInt(AndroidSection, 'MinSdk', O.MinSdk);
@@ -512,6 +512,12 @@ begin
   O.Bundle := P.OptInt(AndroidSection, 'Bundle', 0) <> 0;
   O.Theme := P.OptInt(AndroidSection, 'Theme', 0);
   if (O.Theme < 0) or (O.Theme > 2) then O.Theme := 0;
+  O.AppBar := P.OptInt(AndroidSection, 'AppBar', 0);
+  if (O.AppBar < 0) or (O.AppBar > 3) then O.AppBar := 0;
+  O.AppBarColor := P.OptInt(AndroidSection, 'AppBarColor', 0);
+  O.AppBarTitleColor := P.OptInt(AndroidSection, 'AppBarTitleColor', O.AppBarTitleColor);
+  O.AppBarElevation := P.OptInt(AndroidSection, 'AppBarElevation', O.AppBarElevation);
+  O.AppBarSubtitle := P.OptStr(AndroidSection, 'AppBarSubtitle', '');
 end;
 
 procedure WriteAndroidOptions(P: TSdProject; const O: TDroidBuildOptions);
@@ -520,8 +526,17 @@ var
   I: Integer;
   S: string;
 begin
-  P.SetOptStr(AndroidSection, 'Package', O.Package);
-  P.SetOptStr(AndroidSection, 'Label', O.AppLabel);
+  { the default options, which a new project starts from, name no program }
+  if P.IsDefaults then
+  begin
+    P.Dof.DeleteKey(AndroidSection, AndroidPackageKey);
+    P.Dof.DeleteKey(AndroidSection, AndroidLabelKey);
+  end
+  else
+  begin
+    P.SetOptStr(AndroidSection, AndroidPackageKey, O.Package);
+    P.SetOptStr(AndroidSection, AndroidLabelKey, O.AppLabel);
+  end;
   P.SetOptInt(AndroidSection, 'VersionCode', O.VersionCode);
   P.SetOptStr(AndroidSection, 'VersionName', O.VersionName);
   P.SetOptInt(AndroidSection, 'MinSdk', O.MinSdk);
@@ -544,6 +559,11 @@ begin
   P.SetOptStr(AndroidSection, 'Keystore', O.Keystore);
   P.SetOptInt(AndroidSection, 'Bundle', Ord(O.Bundle));
   P.SetOptInt(AndroidSection, 'Theme', O.Theme);
+  P.SetOptInt(AndroidSection, 'AppBar', O.AppBar);
+  P.SetOptInt(AndroidSection, 'AppBarColor', O.AppBarColor);
+  P.SetOptInt(AndroidSection, 'AppBarTitleColor', O.AppBarTitleColor);
+  P.SetOptInt(AndroidSection, 'AppBarElevation', O.AppBarElevation);
+  P.SetOptStr(AndroidSection, 'AppBarSubtitle', O.AppBarSubtitle);
 end;
 
 function TSdBuildHost.KeystorePassword(const Keystore: string; out Password: WideString): Boolean;

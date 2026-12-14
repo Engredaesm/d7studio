@@ -3,7 +3,7 @@
   D7Studio.hlp's context number, or 0 with Keyword '-': F1 there is the IDE's own command }
 
 const
-  HelpMapCount = 171;
+  HelpMapCount = 173;
   HelpMap: array[0..HelpMapCount - 1] of THelpMapEntry = (
     (Key: 'TAboutDlg'; Context: 9211082; Keyword: ''),
     (Key: 'TAddCodeTemplateDlg'; Context: 8772405; Keyword: ''),
@@ -111,6 +111,7 @@ const
     (Key: 'TInstallCompDlg'; Context: 5661134; Keyword: ''),
     (Key: 'TLeaksView'; Context: 13576046; Keyword: ''),
     (Key: 'TListEditDlg'; Context: 11474608; Keyword: ''),
+    (Key: 'TLogcatView'; Context: 12827841; Keyword: ''),
     (Key: 'TMacroPlayDlg'; Context: 7292621; Keyword: ''),
     (Key: 'TMacrosView'; Context: 12260271; Keyword: ''),
     (Key: 'TMetricsView'; Context: 3181674; Keyword: ''),
@@ -126,6 +127,7 @@ const
     (Key: 'TProfilerView'; Context: 15472024; Keyword: ''),
     (Key: 'TProjectManagerView'; Context: 3629062; Keyword: ''),
     (Key: 'TProjOptionsFrame.tsAndroid'; Context: 3466815; Keyword: ''),
+    (Key: 'TProjOptionsFrame.tsAndroidAppearance'; Context: 8174517; Keyword: ''),
     (Key: 'TProjOptionsFrame.tsApplication'; Context: 3930586; Keyword: ''),
     (Key: 'TProjOptionsFrame.tsBuildEvents'; Context: 11937609; Keyword: ''),
     (Key: 'TProjOptionsFrame.tsCompiler'; Context: 9743277; Keyword: ''),

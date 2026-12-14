@@ -7,6 +7,7 @@
 {     https://github.com/iznoguuud/d7studio                }
 {                                                          }
 {**********************************************************}
+
 program SocketsDemo;
 
 uses

@@ -813,6 +813,9 @@ function ExpandRadMacros(const S: string): string;
 { the .dof's section of an Android project's options (SdBuildRun.ReadAndroidOptions) }
 const
   AndroidSection = 'Android';
+  { the keys of AndroidSection that name one program: never in the default options }
+  AndroidPackageKey = 'Package';
+  AndroidLabelKey = 'Label';
 
 { P is an Android project (nil: no project) }
 function IsAndroid(P: TSdProject): Boolean;
@@ -2651,8 +2654,10 @@ begin
   try
     D.Clear;
     CopyOptions(FDof, D);
-    { the run parameters belong to one program }
+    { the run parameters belong to one program, and so do an Android program's package name and label }
     D.EraseSection('Parameters');
+    D.DeleteKey(AndroidSection, AndroidPackageKey);
+    D.DeleteKey(AndroidSection, AndroidLabelKey);
     ForceDirectories(ExtractFilePath(DefaultOptionsFile));
     WriteSystemIniFile(D);
   finally
@@ -3233,12 +3238,12 @@ begin
 end;
 
 { the extension of the program or library the compiler writes: Application | Target file
-  extension (dcc32's -TX), else exe or dll; an Android program's package is an apk }
+  extension (dcc32's -TX), else exe or dll; an Android program's package is an apk, an Android library's an aar }
 function TSdProject.TargetExt: string;
 begin
   if Platform = spAndroid then
   begin
-    Result := 'apk';
+    if IsLibrary then Result := 'aar' else Result := 'apk';
     Exit;
   end;
   Result := Trim(OptStr(ThemeSection, 'TargetExt', ''));
@@ -4047,7 +4052,7 @@ begin
   for I := 1 to Length(Name) do
     if Name[I] in ['a'..'z', 'A'..'Z', '0'..'9'] then Result := Result + LowerCase(Name[I]);
   if (Result = '') or (Result[1] in ['0'..'9']) then Result := 'app' + Result;
-  Result := P.OptStr(AndroidSection, 'Package', 'org.d7studio.' + Result);
+  Result := P.OptStr(AndroidSection, AndroidPackageKey, 'org.d7studio.' + Result);
 end;
 
 function PlatformDefines(Platform: TSdPlatform): string;

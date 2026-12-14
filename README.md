@@ -1,6 +1,8 @@
 # D7 Studio
 
-An IDE for Borland Delphi 7 projects, written in Delphi 7. It keeps the layout and the muscle
+An IDE for Borland Delphi 7 projects, written in Delphi 7. It builds Windows programs - 32-bit, and
+64-bit with RAD Studio's compiler - and Android apps from the same Delphi 7 Pascal and forms, the latter
+by its own compiler, with no Android SDK. It keeps the layout and the muscle
 memory of the Delphi 7 IDE, with the look of the running Windows. Its setup also modernizes the
 installed Delphi 7's RTL and VCL in place: native Unicode, per-monitor DPI awareness and the
 current Windows API.
@@ -87,9 +89,9 @@ Uninstalling takes the packages and library paths out again.
     and components that come only as Delphi 7 DCUs do not carry over.
   - **Android**: Delphi 7 Pascal built into a signed Android package by D7 Studio's own compiler - no RAD
     Studio, Free Pascal or Android SDK -, its forms designed with Delphi 7's components and shown as Android's
-    own views - lists, combo boxes, images, menus, trees, grids, pickers, Align and Anchors -, Delphi 7's sockets and Indy's TCP and UDP components, the device's sensors, location, camera and notifications, with a runtime of `SysUtils`, `Classes`,
-    `Math`, `DateUtils`, `IniFiles` and more; installed on a device and debugged there from Run (Evaluate/Modify and
-    conditional breakpoints too); `d7build` builds it too. The language without `asm` or Windows API
+    own views - lists, combo boxes, images, menus, trees, grids, pickers, Align and Anchors -, Delphi 7's sockets and Indy's TCP and UDP components, Indy's HTTP client over http:// and https://, Delphi 7's ADO components and data-aware controls on SQLite, its XML documents, actions, tool bars, rich and masked edits, the common dialogs, a media player, a web browser, the device's sensors, location, camera, notifications and speech, a place in Android's share sheet, work in the background, Bluetooth and NFC, with a runtime of `SysUtils`, `Classes`,
+    `Math`, `DateUtils`, `IniFiles` and more; installed on the device or emulator chosen and debugged there from Run
+    (Evaluate/Modify and conditional breakpoints too), its log in a Logcat view; a `library` builds an Android library (`.aar`) for the apps Android Studio makes; `d7build` builds it too. The language without `asm` or Windows API
     ([source/ANDROID.md](source/ANDROID.md)).
   - **Data Explorer**: your database connections and those of your forms - ADO, dbExpress, InterBase
     Express and the BDE - with their tables, fields and procedures; SQL files run on them, their rows in a Query
@@ -152,7 +154,7 @@ Uninstalling takes the packages and library paths out again.
   bars, dialogs, Windows' own notifications, cards, charts and more, drawn as WinUI 3 draws them, crisp at every scale - with the
   window's Mica backdrop and title bar and light and dark themes that follow Windows; they run on
   Windows XP and later, the backdrop on Windows 11. Setup installs them into the patched Delphi 7 - the
-  packages on four palette pages, the units on the library path, the gallery in its `Demos` -, and for
+  packages on four palette pages, the units on the library path, the gallery in its `Demos\D7Studio` -, and for
   Win64 programs their run-time package and units built with RAD Studio's dcc64; their sources are in
   `source\components\W11\` and also build for RAD Studio's IDE, 32-bit and 64-bit.
 
@@ -196,9 +198,9 @@ Setup installs the first five, the notices and the license into Delphi 7's `Bin`
   installed Delphi 7 has and takes the patch back.
 - `demos\` - the demos: `modern` (ModernDemo), a tour of the modernized RTL/VCL - per-monitor DPI, Unicode,
   the current dialogs and look, the Windows API -, `ota`, which exercises the Open Tools API in D7 Studio and in
-  Delphi 7's IDE, and `android`, a project group of nine Android programs, one feature of the Android runtime each -
+  Delphi 7's IDE, and `android`, a project group of thirteen Android programs, one feature of the Android runtime each -
   the controls, the common controls, canvas, touch and keys, threads, forms and dialogs, a form that scrolls between
-  its bars, more controls (buttons, trees, grids, pickers), sockets, the device's sensors, location and camera - in
+  its bars, more controls (buttons, trees, grids, pickers), sockets and the web, the device's sensors, location and camera, a database, actions - in
   Material 3's look. Each has its README.
 - `source\components\W11\` - Windows 11 components for Delphi 7: VCL controls drawn as WinUI 3 draws them,
   with the window's Mica backdrop and title bar and light and dark themes that follow Windows, in a

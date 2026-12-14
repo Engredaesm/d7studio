@@ -26,7 +26,7 @@ uses
 type
   TNewItemKind = (nkApplication, nkBatchFile, nkComponent, nkConsole, nkDataModule, nkDll, nkForm,
     nkFrame, nkPackage, nkText, nkThread, nkUnit, nkFormTemplate, nkProjectTemplate, nkProjectForm,
-    nkWizard, nkTestProject, nkTestCase, nkAndroidApplication);
+    nkWizard, nkTestProject, nkTestCase, nkAndroidApplication, nkAndroidLibrary);
   { a form of the repository is copied into the project, inherited from, or used as it is }
   TNewItemMode = (nmCopy, nmInherit, nmUse);
 
@@ -90,8 +90,9 @@ uses
 const
   NewPage = 'New';
   WizardsPage = 'Wizards';
-  NewItems: array[0..14] of record N: string; K: TNewItemKind; I: TSdIcon end = (
+  NewItems: array[0..15] of record N: string; K: TNewItemKind; I: TSdIcon end = (
     (N: 'Android Application'; K: nkAndroidApplication; I: iiProject),
+    (N: 'Android Library'; K: nkAndroidLibrary; I: iiLibrary),
     (N: 'Application'; K: nkApplication; I: iiProject),
     (N: 'Batch File'; K: nkBatchFile; I: iiBatchFile),
     (N: 'Component'; K: nkComponent; I: iiNonVisual),
@@ -99,7 +100,7 @@ const
     (N: 'Data Module'; K: nkDataModule; I: iiDataModule),
     (N: 'DLL Wizard'; K: nkDll; I: iiLibrary),
     (N: 'Form'; K: nkForm; I: iiForm),
-    (N: 'Frame'; K: nkFrame; I: iiFrameTool),
+    (N: 'Frame'; K: nkFrame; I: iiForm),
     (N: 'Package'; K: nkPackage; I: iiPmPackage),
     (N: 'Test Case'; K: nkTestCase; I: iiTestCase),
     (N: 'Test Project'; K: nkTestProject; I: iiTestProject),

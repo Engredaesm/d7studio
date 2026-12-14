@@ -112,9 +112,10 @@ begin
   for I := 0 to Obj.Children.Count - 1 do
   begin
     C := Obj.Children[I];
-    if (C.Name = '') or (C.Kind <> dokObject) then Continue;
+    if C.Name = '' then Continue;
     Names.Add(C.Name);
-    CollectNames(C, Names);
+    { an inline frame's own components are the frame's }
+    if C.Kind = dokObject then CollectNames(C, Names);
   end;
 end;
 
@@ -467,6 +468,8 @@ begin
             begin
               Items.Clear;
               ListItems(P.Raw, Items);
+              { as the VCL's reader: the list's own lines (a value list editor's titles) replaced }
+              Result := Result + Copy(Path, 1, Length(Path) - 8) + '.Clear; ';
               for J := 0 to Items.Count - 1 do
                 Result := Result + Copy(Path, 1, Length(Path) - 8) + '.Add(' + Items[J] + '); ';
             end;
@@ -541,6 +544,24 @@ begin
     StrToIntDef(Trim(H.Raw), 0) - (Frame.Bottom - Frame.Top)]);
 end;
 
+{ the objects inside an inline frame (Base: the frame, or a frame inline in it): the frame's own components, which its
+  .dfm made - only the properties the form's text gives them -, those of a frame inline in it under that frame }
+function FrameOverrides(Obj: TDfmObject; const Base: string; var L: TLoaderText): string;
+var
+  I: Integer;
+  C: TDfmObject;
+begin
+  Result := '';
+  for I := 0 to Obj.Children.Count - 1 do
+  begin
+    C := Obj.Children[I];
+    if C.Name = '' then Continue;
+    Result := Result + Assignments(C, Base + '.' + C.Name, False, L);
+    if C.Kind = dokInline then Result := Result + FrameOverrides(C, Base + '.' + C.Name, L)
+    else Result := Result + FrameOverrides(C, Base, L);
+  end;
+end;
+
 function Components(Obj: TDfmObject; const ParentName: string; var L: TLoaderText): string;
 var
   I: Integer;
@@ -551,13 +572,35 @@ begin
   for I := 0 to Obj.Children.Count - 1 do
   begin
     C := Obj.Children[I];
-    if (C.Name = '') or (C.Kind <> dokObject) then Continue;
+    if C.Name = '' then Continue;
+    { a frame inline: made by its class - its own .dfm's components with it -, then the form's properties over the
+      frame's and its components' }
+    if C.Kind = dokInline then
+    begin
+      L.Shift := ParentName = 'Self';
+      Result := Result + C.Name + ' := ' + C.ClassName + '.Create(Self); ' + C.Name + '.Name := ''' + C.Name + '''; ' +
+        C.Name + '.Parent := ' + ParentName + '; ' + Assignments(C, C.Name, False, L);
+      L.Shift := False;
+      Result := Result + FrameOverrides(C, C.Name, L);
+      Continue;
+    end;
+    if C.Kind <> dokObject then Continue;
     { a menu's first items belong to its Items }
     Parent := ParentName;
     if SameText(C.ClassName, 'TMenuItem') and not SameText(Obj.ClassName, 'TMenuItem') then Parent := Parent + '.Items';
     L.Shift := ParentName = 'Self';
-    Result := Result + C.Name + ' := ' + C.ClassName + '.Create(Self); ' + C.Name + '.Name := ''' + C.Name + '''; ' +
-      C.Name + '.Parent := ' + Parent + '; ' + Assignments(C, C.Name, False, L);
+    { a dataset's persistent fields lie inside it in the text: they belong to its Fields, as Delphi's reader gives
+      them their DataSet }
+    if (ParentName <> 'Self') and SameText(Copy(C.ClassName, Length(C.ClassName) - 4, 5), 'Field') then
+      Result := Result + C.Name + ' := ' + C.ClassName + '.Create(Self); ' + C.Name + '.Name := ''' + C.Name + '''; ' +
+        C.Name + '.DataSet := ' + Parent + '; ' + Assignments(C, C.Name, False, L)
+    { an action list's actions: its ActionList }
+    else if (ParentName <> 'Self') and SameText(Copy(Obj.ClassName, Length(Obj.ClassName) - 9, 10), 'ActionList') then
+      Result := Result + C.Name + ' := ' + C.ClassName + '.Create(Self); ' + C.Name + '.Name := ''' + C.Name + '''; ' +
+        C.Name + '.ActionList := ' + Parent + '; ' + Assignments(C, C.Name, False, L)
+    else
+      Result := Result + C.Name + ' := ' + C.ClassName + '.Create(Self); ' + C.Name + '.Name := ''' + C.Name + '''; ' +
+        C.Name + '.Parent := ' + Parent + '; ' + Assignments(C, C.Name, False, L);
     L.Shift := False;
     Result := Result + Components(C, C.Name, L);
   end;

@@ -117,6 +117,8 @@ type
     procedure SetModalResult(Value: TModalResult);
     procedure SetVisible(Value: Boolean);
     procedure SetBorderStyle(Value: TFormBorderStyle);
+    { what both constructors do: the .dfm's components made (LoadDfm), the form measured, OnCreate }
+    procedure Setup(LoadDfm: Boolean);
   protected
     procedure SetCaption(const Value: string); override;
     procedure UpdateView; override;
@@ -125,6 +127,8 @@ type
     procedure _DfmLoad; virtual;
   public
     constructor Create(AOwner: TComponent); override;
+    { as the VCL's: a form without its .dfm, its controls made in code }
+    constructor CreateNew(AOwner: TComponent; Dummy: Integer = 0); virtual;
     destructor Destroy; override;
     function ClientW: Integer; override;
     function ClientH: Integer; override;
@@ -169,6 +173,22 @@ type
   TForm = class(TCustomForm)
   end;
 
+  { as the VCL's: a frame - a container whose controls its own .dfm makes when it is made, placed on a form (inline in
+    the form's .dfm, the form's properties over the frame's) or made in code and given a Parent }
+  TCustomFrame = class(TWinControl)
+  private
+    FAutoScroll: Boolean;
+  protected
+    { the components of the frame's .dfm made (the compiler writes it for each frame) }
+    procedure _DfmLoad; virtual;
+  public
+    constructor Create(AOwner: TComponent); override;
+    property AutoScroll: Boolean read FAutoScroll write FAutoScroll;
+  end;
+
+  TFrame = class(TCustomFrame)
+  end;
+
   { as the VCL's: its controls in its client area - inside its border, Windows' 2 px - scrolled when they reach past it
     (AutoScroll's range, the form's: ControlsRange), in Material's outlined frame of its colour }
   TScrollBox = class(TWinControl)
@@ -196,8 +216,11 @@ type
 
   TFormClass = class of TForm;
 
+  TIdleEvent = procedure(Sender: TObject; var Done: Boolean) of object;
+
   TApplication = class(TComponent)
   private
+    FOnIdle: TIdleEvent;
     FMainForm: TCustomForm;
     FTitle: string;
     FActive: Boolean;
@@ -231,6 +254,9 @@ type
     property OnRestore: TNotifyEvent read FOnRestore write FOnRestore;
     { the device's theme switched between light and dark: Section 'ImmersiveColorSet', as Windows' WM_SETTINGCHANGE }
     property OnSettingChange: TSettingChangeEvent read FOnSettingChange write FOnSettingChange;
+    { the main thread has nothing more to do for now (Android's message queue idle): then the shown forms' controls
+      and their actions are brought up to date (their OnUpdate), as Delphi 7's do }
+    property OnIdle: TIdleEvent read FOnIdle write FOnIdle;
   end;
 
 { the form whose control C is (nil: none) }
@@ -245,10 +271,37 @@ procedure EndModal(State: TModalState; AResult: Integer);
   (-1: Back does nothing) - Dialogs' MessageDlg and InputQuery, ShowException, MessageBox }
 function AlertBox(const Title, Msg: string; const Buttons: array of string; Cancel: Integer; Field: JView): Integer;
 
+const
+  { an activity's answer (StartActivityAndWait) }
+  RESULT_OK = -1;
+  RESULT_CANCELED = 0;
+
+{ Permission (android.permission.X) granted to the program }
+function PermissionGranted(const Permission: string): Boolean;
+{ those of Permissions the program lacks asked of the user in Android's prompt, the answer waited for: True when all
+  are granted. The program must name each (Project | Options | Android | Permissions, or a unit's PERMISSION
+  directive): Android refuses one it does not name without asking }
+function RequestPermissions(const Permissions: array of string): Boolean;
+function RequestPermission(const Permission: string): Boolean;
+{ Intent's activity started and its answer waited for: RESULT_OK, RESULT_CANCELED ...; Data the intent it answered
+  with (nil: none). RESULT_CANCELED, Data nil, when no app takes the intent }
+function StartActivityAndWait(Intent: JIntent; out Data: JIntent): Integer;
+
+{ documents other apps hand the program, by content URIs (a picker's, a share's): DocumentsDir the cache folder's
+  documents folder, made when missing; DocumentName a document's name as the app shows it ('document' when it gives none);
+  CopyDocument its copy in DocumentsDir, its path; CopyStream Src's bytes into Dest, both closed after }
+function DocumentsDir: string;
+function DocumentName(Uri: JUri): string;
+function CopyDocument(Uri: JUri): string;
+procedure CopyStream(Src: JInputStream; Dest: JOutputStream);
+
 var
   Application: TApplication;
 
 implementation
+
+uses
+  StdCtrls;
 
 type
   { a modal loop's end, or a release, once the message running now is over }
@@ -265,6 +318,12 @@ type
     Form: TCustomForm;
     Freeing: Boolean;
     procedure run;
+  end;
+
+  { the main thread's queue idle: Application's OnIdle, then the shown forms' actions brought up to date }
+  TIdleRunner = class(TObject, JIdleHandler)
+  public
+    function queueIdle: Boolean;
   end;
 
   { Application.Run's loop, posted: it starts once the activity is up }
@@ -311,10 +370,10 @@ begin
   if C is TCustomForm then Result := TCustomForm(C) else Result := nil;
 end;
 
-{ the error E made, an Exception (a Java one's text) }
+{ the error E made, as Delphi 7's exception (SysUtils' JavaException) }
 function ErrorOf(E: JThrowable): Exception;
 begin
-  Result := Exception.Create(E.toString);
+  Result := JavaException(E);
 end;
 
 procedure HandleError(E: Exception);
@@ -438,11 +497,22 @@ begin
 end;
 
 constructor TCustomForm.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Setup(True);
+end;
+
+constructor TCustomForm.CreateNew(AOwner: TComponent; Dummy: Integer);
+begin
+  inherited Create(AOwner);
+  Setup(False);
+end;
+
+procedure TCustomForm.Setup(LoadDfm: Boolean);
 var
   Ctx: JContext;
   I: Integer;
 begin
-  inherited Create(AOwner);
   AllForms.Add(Self);
   FScale := 1;
   FAutoScroll := True;
@@ -457,10 +527,13 @@ begin
   FRoot.addView(FSideways);
   FSideways.addView(View);
   Color := clBtnFace;
-  BeginLoading;
-  _DfmLoad;
-  for I := 0 to ComponentCount - 1 do Components[I].Loaded;
-  Loaded;
+  if LoadDfm then
+  begin
+    BeginLoading;
+    _DfmLoad;
+    for I := 0 to ComponentCount - 1 do Components[I].Loaded;
+    Loaded;
+  end;
   KeepAnchors;
   Measure;
   FLayout := TFormLayout.Create;
@@ -478,6 +551,24 @@ begin
 end;
 
 procedure TCustomForm._DfmLoad;
+begin
+end;
+
+{ ---- TCustomFrame ---- }
+
+constructor TCustomFrame.Create(AOwner: TComponent);
+var
+  I: Integer;
+begin
+  inherited Create(AOwner);
+  FAutoScroll := True;
+  BeginLoading;
+  _DfmLoad;
+  for I := 0 to ComponentCount - 1 do Components[I].Loaded;
+  Loaded;
+end;
+
+procedure TCustomFrame._DfmLoad;
 begin
 end;
 
@@ -643,7 +734,7 @@ end;
 procedure TCustomForm.SetCaption(const Value: string);
 begin
   inherited SetCaption(Value);
-  if Attached = Self then AndroidActivity.setTitle(Value);
+  if Attached = Self then ShowAppBar(Self);
 end;
 
 procedure TCustomForm.UpdateView;
@@ -657,6 +748,84 @@ begin
   Result := (FBorderStyle = bsDialog) and (Application.MainForm <> nil) and (Application.MainForm <> Self);
 end;
 
+{ the top app bar as Project | Options | Android asks (System's AppBar...): its ground, its title - the form's Caption -
+  and subtitle in their colour, its shadow, or no bar; a form shown over the main one gets the back arrow (Up), in the
+  title's colour when the options give one }
+procedure ShowAppBar(F: TCustomForm);
+var
+  Bar: JActionBar;
+  Ground, Ink, Lum: Integer;
+  HasInk, Secondary: Boolean;
+  T: JSpannableString;
+  Arrow: TMarkDrawable;
+begin
+  Bar := AndroidActivity.getActionBar;
+  Ground := 0;
+  case AppBarKind of
+    1: Ground := ThemeColor(trPrimary);
+    2: Ground := ColorToArgb(AppBarColor);
+  end;
+  HasInk := True;
+  Ink := 0;
+  if AppBarTitleColor <> clDefault then
+    Ink := ColorToArgb(AppBarTitleColor)
+  else if AppBarKind = 1 then
+    Ink := ThemeColor(trOnPrimary)
+  else if AppBarKind = 2 then
+  begin
+    { black or white, whichever stands out from the ground }
+    Lum := ((Ground shr 16) and 255) * 299 + ((Ground shr 8) and 255) * 587 + (Ground and 255) * 114;
+    if Lum > 128000 then Ink := Integer($FF000000) else Ink := -1;
+  end
+  else
+    HasInk := False;
+  if HasInk then
+  begin
+    T := JSpannableString.Create(F.Caption);
+    T.setSpan(JForegroundColorSpan.Create(Ink), 0, Length(F.Caption), 33);
+    AndroidActivity.setTitle(T);
+  end
+  else
+    AndroidActivity.setTitle(F.Caption);
+  if Bar = nil then Exit;
+  if AppBarKind = 3 then
+  begin
+    Bar.hide;
+    Exit;
+  end;
+  if AppBarKind in [1, 2] then Bar.setBackgroundDrawable(JColorDrawable.Create(Ground));
+  if AppBarElevation >= 0 then
+    Bar.setElevation(AppBarElevation * AndroidActivity.getResources.getDisplayMetrics.density);
+  if AppBarSubtitle <> nil then
+    if HasInk then
+    begin
+      T := JSpannableString.Create(AppBarSubtitle);
+      T.setSpan(JForegroundColorSpan.Create(Faded(Ink, 75)), 0, AppBarSubtitle.length, 33);
+      Bar.setSubtitle(T);
+    end
+    else
+      Bar.setSubtitle(AppBarSubtitle);
+  Secondary := (Application.MainForm <> nil) and (F <> Application.MainForm);
+  Bar.setDisplayHomeAsUpEnabled(Secondary);
+  if HasInk and Secondary then
+  begin
+    Arrow := TMarkDrawable.Create;
+    Arrow.Kind := mkBack;
+    Arrow.Accent := Ink;
+    Arrow.Size := Round(24 * AndroidActivity.getResources.getDisplayMetrics.density);
+    Bar.setHomeAsUpIndicator(Arrow);
+  end
+  else
+    Bar.setHomeAsUpIndicator(nil);
+end;
+
+{ the app bar's Up arrow (android.R.id.home): the form shown closed, as Back closes it }
+function UpTapped(Item: JObject): Boolean;
+begin
+  Result := JMenuItem(Item).getItemId = 16908332;
+  if Result and (TopScreen <> nil) and (TopScreen <> Application.MainForm) then PostForm(TopScreen, False);
+end;
+
 { the form's views as the activity's content: taken from an activity of before first (one Android ended or left behind) }
 procedure TCustomForm.Attach;
 var
@@ -666,7 +835,7 @@ begin
   if Parent is JViewGroup then JViewGroup(Parent).removeView(FRoot);
   FRoot.setFitsSystemWindows(True);
   AndroidActivity.setContentView(FRoot);
-  AndroidActivity.setTitle(Caption);
+  ShowAppBar(Self);
   Attached := Self;
   _SetHasContent;
 end;
@@ -705,6 +874,13 @@ begin
   FDialog.show;
   FDialog.getWindow.setBackgroundDrawable(RoundBox(Self, ColorToArgb(Color), 0, 0, DialogRadius));
   FDialog.getWindow.setLayout(Round((DesignWidth + 2 * DialogPadding) * FScale), WRAP_CONTENT);
+  { a modeless one (Show, not ShowModal) leaves the form beneath working: touches outside it go there, nothing dimmed
+    (WindowManager.LayoutParams' FLAG_NOT_TOUCH_MODAL, FLAG_DIM_BEHIND) }
+  if FModal = nil then
+  begin
+    FDialog.getWindow.addFlags(32);
+    FDialog.getWindow.clearFlags(2);
+  end;
 end;
 
 { Back closes the floating form; its other keys, which no control of it had, are its own }
@@ -995,6 +1171,190 @@ begin
   if Field <> nil then A.Dialog.getWindow.setSoftInputMode(SOFT_INPUT_STATE_VISIBLE);
 end;
 
+type
+  TIntegers = array of Integer;
+
+  { a request whose answer the program waits for: its code, the modal loop's state, the answer }
+  TDeviceWait = class
+  public
+    Code: Integer;
+    State: TModalState;
+    ResultCode: Integer;
+    Data: JObject;
+    Granted: Boolean;
+  end;
+
+var
+  Waits: TList;
+  LastCode: Integer;
+
+function NewWait: TDeviceWait;
+begin
+  Result := TDeviceWait.Create;
+  { a request code of startActivityForResult has 16 bits }
+  LastCode := (LastCode + 1) and $7FFF;
+  Result.Code := LastCode + 1;
+  Result.State := TModalState.Create;
+  Waits.Add(Result);
+end;
+
+function FindWait(Code: Integer): TDeviceWait;
+var
+  I: Integer;
+begin
+  Result := nil;
+  for I := 0 to Waits.Count - 1 do
+    if TDeviceWait(Waits[I]).Code = Code then
+    begin
+      Result := TDeviceWait(Waits[I]);
+      Exit;
+    end;
+end;
+
+{ the answer waited for, the screen's messages running meanwhile }
+procedure WaitFor(W: TDeviceWait);
+begin
+  try
+    ModalLoop(W.State);
+  finally
+    Waits.Remove(W);
+  end;
+end;
+
+procedure ActivityResult(RequestCode, ResultCode: Integer; Data: JObject);
+var
+  W: TDeviceWait;
+begin
+  W := FindWait(RequestCode);
+  if W = nil then Exit;
+  W.ResultCode := ResultCode;
+  W.Data := Data;
+  EndModal(W.State, 1);
+end;
+
+procedure PermissionsResult(RequestCode: Integer; Grants: JObject);
+var
+  W: TDeviceWait;
+  G: TIntegers;
+  I: Integer;
+begin
+  W := FindWait(RequestCode);
+  if W = nil then Exit;
+  G := TIntegers(Grants);
+  W.Granted := Length(G) > 0;
+  for I := 0 to High(G) do
+    if G[I] <> 0 then W.Granted := False;
+  EndModal(W.State, 1);
+end;
+
+function PermissionGranted(const Permission: string): Boolean;
+begin
+  Result := AndroidActivity.checkSelfPermission(Permission) = 0;
+end;
+
+function RequestPermissions(const Permissions: array of string): Boolean;
+var
+  Missing: TJStringArray;
+  I, N: Integer;
+  W: TDeviceWait;
+begin
+  SetLength(Missing, Length(Permissions));
+  N := 0;
+  for I := 0 to High(Permissions) do
+    if not PermissionGranted(Permissions[I]) then
+    begin
+      Missing[N] := Permissions[I];
+      Inc(N);
+    end;
+  Result := N = 0;
+  if Result then Exit;
+  SetLength(Missing, N);
+  W := NewWait;
+  AndroidActivity.requestPermissions(Missing, W.Code);
+  WaitFor(W);
+  Result := W.Granted;
+end;
+
+function RequestPermission(const Permission: string): Boolean;
+begin
+  Result := RequestPermissions([Permission]);
+end;
+
+function StartActivityAndWait(Intent: JIntent; out Data: JIntent): Integer;
+var
+  W: TDeviceWait;
+begin
+  Data := nil;
+  Result := RESULT_CANCELED;
+  W := NewWait;
+  try
+    AndroidActivity.startActivityForResult(Intent, W.Code);
+  except
+    { no app takes the intent }
+    on E: JThrowable do
+    begin
+      Waits.Remove(W);
+      Exit;
+    end;
+  end;
+  WaitFor(W);
+  Result := W.ResultCode;
+  if W.Data <> nil then Data := JIntent(W.Data);
+end;
+
+{ the cache folder's documents folder, made when missing }
+function DocumentsDir: string;
+begin
+  Result := AndroidActivity.getCacheDir.getPath + '/documents';
+  JFile.Create(Result).mkdirs;
+end;
+
+{ a document's name, as the picker shows it ('document' when it gives none) }
+function DocumentName(Uri: JUri): string;
+var
+  C: JCursor;
+  Cols: TJStringArray;
+  I: Integer;
+begin
+  Result := '';
+  SetLength(Cols, 1);
+  Cols[0] := '_display_name';
+  C := AndroidActivity.getContentResolver.query(Uri, Cols, nil, nil, nil);
+  if C <> nil then
+  try
+    I := C.getColumnIndex('_display_name');
+    { Cursor.FIELD_TYPE_STRING }
+    if C.moveToFirst and (I >= 0) and (C.getType(I) = 3) then Result := C.getString(I);
+  finally
+    C.close;
+  end;
+  if Result = '' then Result := 'document';
+end;
+
+procedure CopyStream(Src: JInputStream; Dest: JOutputStream);
+var
+  B: TBytes;
+  N: Integer;
+begin
+  SetLength(B, 65536);
+  try
+    repeat
+      N := Src.read(B, 0, Length(B));
+      if N > 0 then Dest.write(B, 0, N);
+    until N < 0;
+  finally
+    Src.close;
+    Dest.close;
+  end;
+end;
+
+{ the document's copy in the documents folder; its path }
+function CopyDocument(Uri: JUri): string;
+begin
+  Result := DocumentsDir + '/' + DocumentName(Uri);
+  CopyStream(AndroidActivity.getContentResolver.openInputStream(Uri), JFileOutputStream.Create(Result));
+end;
+
 function AlertBox(const Title, Msg: string; const Buttons: array of string; Cancel: Integer; Field: JView): Integer;
 var
   A: TAlertAnswer;
@@ -1252,8 +1612,49 @@ begin
   end;
 end;
 
+{ the actions of Container's controls, those inside them too, brought up to date }
+procedure UpdateActions(Container: TWinControl);
+var
+  I: Integer;
+  C: TControl;
+begin
+  for I := 0 to Container.ControlCount - 1 do
+  begin
+    C := Container.Controls[I];
+    if (C.ActionLink <> nil) and C.Visible then C.InitiateAction;
+    if C is TWinControl then UpdateActions(TWinControl(C));
+  end;
+end;
+
+function TIdleRunner.queueIdle: Boolean;
+var
+  Done: Boolean;
+  I: Integer;
+begin
+  Result := True;
+  try
+    Done := True;
+    if Assigned(Application.FOnIdle) then Application.FOnIdle(Application, Done);
+    for I := 0 to Shown.Count - 1 do
+    begin
+      TCustomForm(Shown[I]).InitiateAction;
+      UpdateActions(TCustomForm(Shown[I]));
+    end;
+  except
+    on E: Exception do Application.ShowException(E);
+  end;
+end;
+
+var
+  IdleInstalled: Boolean;
+
 procedure TApplication.Run;
 begin
+  if not IdleInstalled then
+  begin
+    IdleInstalled := True;
+    JLooper.myQueue.addIdleHandler(TIdleRunner.Create);
+  end;
   PostRunnable(TRunner.Create, 0);
 end;
 
@@ -1305,12 +1706,16 @@ initialization
   Application := TApplication.Create(nil);
   Shown := TList.Create;
   ModalStates := TList.Create;
-  ModalEnd := JRuntimeException.Create('modal end');
+  ModalEnd := TFlowThrow.Create('modal end');
   AllForms := TList.Create;
   Alerts := TList.Create;
   ReattachHook := ShowAgain;
   KeyEventHook := FormKeyEvent;
   ActivityEventHook := ActivityEvent;
   AsideWaitClass := TScreenWait;
+  Waits := TList.Create;
+  UpHook := UpTapped;
+  ActivityResultHook := ActivityResult;
+  PermissionsResultHook := PermissionsResult;
   ApplyTheme;
 end.

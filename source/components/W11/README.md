@@ -73,7 +73,7 @@ The source lies in this folder:
 `W11Components70.bpl`, its `W11Components.dcp` and `dclW11Components70.bpl` in Delphi 7's
 `Projects\Bpl`, the design-time package added to Delphi 7's installed packages; the units' `.dcu`
 files in Delphi 7's `Components\W11`, which Setup adds to Delphi 7's library path; and the demo in
-Delphi 7's `Demos\W11Demo`. The four palette pages are there at the next start of D7 Studio or
+Delphi 7's `Demos\D7Studio\W11Demo`. The four palette pages are there at the next start of D7 Studio or
 Delphi 7, and programs compile against the components with or without run-time packages. Leaving
 them out of a later update, or uninstalling D7 Studio, takes all of it out again.
 

@@ -11,6 +11,138 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [2.2.0.0]
+
+> **More of Delphi 7 on Android.** Android programs fetch and post over http:// and https:// with Indy's TIdHTTP, keep
+> their data in SQLite through Delphi 7's ADO components and data-aware controls, read and write XML with TXMLDocument,
+> and use interfaces, actions, frames, tool bars, tab controls, header controls, rich and masked edits, month calendars,
+> value list editors, the open, save, colour, font, find and replace dialogs and a media player. *Run* goes to the device
+> or emulator you choose, and the Logcat view shows its log. Programs take what other apps share, show web pages,
+> speak, work in the background, talk over Bluetooth and read NFC tags; a library builds an `.aar` for Android Studio's
+> apps; the debugger lists the threads and stops where a variable changes. Five new demos - Database, Actions, Notes,
+> Media and Web - join the Android group, and a Library demo shows an Android library.
+
+> **All demos in one place.** Setup now installs every demo under Delphi 7's `Demos\D7Studio`, a folder each -
+> `ModernDemo`, `OtaDemo`, `AndroidDemo` and `W11Demo` -, apart from Delphi 7's own demos. An update moves them there:
+> the folders an earlier version put straight in `Demos` are removed, with what was built in them.
+
+### Added
+
+- **IDE**
+  - File ▸ Reopen: *Clear Recent Items* at the end of the list empties it, after a question.
+  - Android programs:
+    - HTTP and HTTPS - Indy's TIdHTTP: Get, Post (form fields, streams, multipart forms), Put, Head; the request's and
+      response's headers, redirects, cookies, Basic authentication, a proxy, OnWork; https:// on Android's own TLS and
+      certificates; TIdURI, TIdEncoderMIME and TIdDecoderMIME;
+    - TLS for Indy's TCP clients - TIdSSLIOHandlerSocket as the IOHandler, at Connect or later (STARTTLS);
+    - Val, as in Delphi 7;
+    - databases - Delphi 7's ADO components (TADOConnection, TADOTable, TADOQuery, TADODataSet, TADOCommand) on Android's
+      SQLite: fields - persistent, calculated, lookup -, Locate, Lookup, filters, bookmarks, parameters, transactions,
+      master-detail;
+    - the data-aware controls - TDBEdit, TDBText, TDBMemo, TDBCheckBox, TDBComboBox, TDBListBox, TDBRadioGroup, TDBImage,
+      TDBLookupComboBox, TDBNavigator and TDBGrid -, each as its plain control looks;
+    - StrToDate, StrToTime, StrToDateTime and their Try and Def forms; an edit's ReadOnly and MaxLength; a grid's
+      goRowSelect; a bitmap's LoadFromStream and SaveToStream;
+    - virtual constructors called through a class reference;
+    - XML - Delphi 7's XMLIntf and XMLDoc: TXMLDocument, LoadXMLDocument, LoadXMLData, NewXMLDocument, FormatXMLData;
+      nodes, attributes, values, namespaces, auto-created nodes and indents, files written as MSXML writes them;
+    - interfaces: IInterface, TInterfacedObject, Supports, `as`, an interface type for a TGUID, GUIDToString,
+      StringToGUID, IsEqualGUID; FreeAndNil, sLineBreak, VarToWideStr;
+    - actions - TActionList and TAction for controls and menu items: caption, enabled, visible, hint and checked from
+      the action, OnExecute, OnUpdate while the program is idle, AutoCheck; Application.OnIdle;
+    - TScrollBar, TStaticText, TLabeledEdit and TColorBox; a label's Alignment and Layout; Hint and ShowHint as Android's
+      tooltip; ColorToString, StringToColor and GetColorValues;
+    - TToolBar and TToolButton, TTabControl, THeaderControl, TMonthCalendar, TRichEdit (the selection's colour, font, size
+      and style; FindText), TMaskEdit and FormatMaskText, TValueListEditor; an edit's SelStart, SelLength, SelText and
+      clipboard methods, SetFocus, Delphi 7's month and day names;
+    - TOpenDialog and TSaveDialog on Android's document picker, TColorDialog, TFontDialog, TFindDialog and TReplaceDialog;
+      a colour box's Custom...; TMediaPlayer - sounds and videos, a video in its Display; an edit's HideSelection;
+      TForm.CreateNew;
+    - frames: TFrame inline in a form, the form's properties and events over the frame's, or made in code;
+    - the top app bar - *Project ▸ Options ▸ Android ▸ Appearance*: its background (the theme's, the primary colour, a
+      colour of your own or none), title colour, subtitle and shadow; a form shown over the main one gets a back arrow
+      in it, which closes the form;
+    - a main menu of one top item shows that item's items in the top app bar's menu, without the item itself;
+    - TWebBrowser on Android's WebView: Navigate, Back and Forward, Refresh, Stop, the page's address and title, and its
+      navigation, title, progress and command-state events;
+    - AndroidShare: the program in Android's share sheet - the text and files other apps share with it;
+    - AndroidSpeech: text spoken by the device's speech engine - Speak, or TTextToSpeech with a language, speed and pitch;
+    - Android libraries: a library whose target platform is Android builds an `.aar` whose exports an app made with Android
+      Studio calls as a Java class's static methods; New Items' Android Library;
+    - AndroidBluetooth: Bluetooth's paired devices and a serial connection to one; AndroidNfc: NFC tags read, their texts
+      and addresses;
+    - AndroidService: work that goes on in the background - StartBackgroundWork keeps the program running, its threads,
+      timers and sockets, with a notification of its own;
+    - Run ▸ Android Device: the device or emulator a Run goes to, among those attached - else the one ANDROID_SERIAL names;
+    - View ▸ Debug Windows ▸ Logcat: the device's log while the view is shown - the program's own rows or all, errors
+      and warnings only, Pause, Clear, Copy.
+- **Debugger**
+  - Android programs: the Threads view - every thread with its Java name, what it does and its place, a double click
+    inspects one -; data breakpoints on a global variable or an object's field (Break When Changed, or Add Data
+    Breakpoint with the variable's name).
+- **Experts**
+  - AI Assistant: reads D7 Studio's guide to Android programs before it writes their code, and the device's log after
+    a run - the program's exceptions and output.
+- **Demos**
+  - DatabaseDemo, an Android demo: a contact list on SQLite with a grid, a navigator, data-aware edits, a lookup combo
+    box, a search, and an export of the contacts as XML.
+  - ActionsDemo, an Android demo: actions shared by buttons, a check box and the menu, a scroll bar, a colour box, a
+    static text and labeled edits.
+  - NotesDemo, an Android demo: notes in a rich edit under a tool bar, a tab control, due dates in a masked edit and a
+    month calendar, a value list editor and a header control; the find, replace, font, colour, open and save dialogs.
+  - MediaDemo, an Android demo: TMediaPlayer playing a sound or a video chosen in the open dialog, or a tone.
+  - LibraryDemo, an Android library: routines an app made with Android Studio calls, and how it uses the .aar.
+  - WebDemo, an Android demo: a web browser with an address box, Back, Forward, Reload and Stop, which opens the links
+    other apps share with it.
+
+### Changed
+
+- **IDE**
+  - File ▸ Reopen: an entry whose file is gone or cannot be read is taken off the list when you choose it.
+  - File ▸ New: *Application* is now *Windows Application*, followed by *Android Application* and a separator, each
+    with an icon of its platform.
+  - File ▸ New ▸ Frame and File ▸ New ▸ Other...'s *Frame*: the form's icon.
+  - Project ▸ Options: an Android program's options are on two pages under *Android* in the tree - *General* and
+    *Appearance*, which holds *Theme* -, the group opened by a click as the sections of Tools ▸ Options; with no project
+    open they hold the defaults of new Android programs.
+  - Help ▸ Android Programs (*Android Programs with D7 Studio* before); the guide it opens is also a book of D7 Studio's
+    help, *Android programs*.
+- **Setup**
+  - Installs every demo under Delphi 7's `Demos\D7Studio`: `ModernDemo`, `OtaDemo`, `AndroidDemo` (the Android demos,
+    `Demos\AndroidDemos` before) and `W11Demo`; an update removes the demo folders an earlier version put straight in
+    `Demos`.
+- **Demos**
+  - ModernDemo, the Android demos and W11Demo: their READMEs name the new folder.
+  - DeviceDemo: *Speak the text* says the text in the device's voice; *Work in the background* counts the seconds while
+    the program is in the background; a *Connect* page lists the paired Bluetooth devices and reads NFC tags.
+  - FormsDemo: a frame - a title, a count and two buttons - put on its form twice, the second with a title of its own.
+  - SocketsDemo: its Web page fetches a page over http:// or https:// with TIdHTTP and shows its status, headers and
+    text.
+
+### Fixed
+
+- **IDE**
+  - The Compiling dialog's *Current line* reads 0 once the compile is done, as in Delphi 7.
+  - Android programs:
+    - StrToInt, StrToIntDef, StrToInt64 and StrToInt64Def take `$` and `0x` hexadecimal numbers and refuse blanks after
+      the number, as in Delphi 7;
+    - a record given to an `out` parameter arrived empty; `(X).Method` given as an argument was not called; a property
+      read alone as a statement did not call its reader; `X as T` was refused; a Writeln of a text with CR LF writes one
+      line break;
+    - a string constant given to an untyped parameter (`S.Write('RIFF', 4)`) passes its characters, as in Delphi 7;
+    - a dialog form shown with Show no longer keeps the form beneath from being used; a font made regular again no
+      longer stays bold; Courier New, Times New Roman and their kin draw in the device's monospaced and serif faces;
+    - a program that uses the location no longer asks for the vibrate permission;
+    - BoolToStr gives -1 and 0, and with its second parameter True and False, as in Delphi 7;
+    - Java's own errors reach on E: Exception as Delphi 7's exceptions - a method called on nil EAccessViolation, an integer
+      divided by zero EDivByZero, an index out of bounds ERangeError -; before, they went past it.
+- **Code editor**
+  - Override markers: the IDE no longer freezes on a unit that overrides a Java method in an Android program, or on
+    classes that name each other as their ancestor.
+- **Demos**
+  - The Android demos come with their resource files - the icon and the Windows manifest -, published and installed by
+    Setup: a Windows build of a demo needs them.
+
 ## [2.1.0.0]
 
 > **Android programs grow up.** They draw on a canvas, take touches and keys, run threads, show several forms, dialogs
@@ -2116,7 +2248,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.1.0.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.0.0...HEAD
+[2.2.0.0]: https://github.com/iznoguuud/d7studio/compare/v2.1.0.0...v2.2.0.0
 [2.1.0.0]: https://github.com/iznoguuud/d7studio/compare/v2.0.0.0...v2.1.0.0
 [2.0.0.0]: https://github.com/iznoguuud/d7studio/compare/v1.9.5.4...v2.0.0.0
 [1.9.5.4]: https://github.com/iznoguuud/d7studio/compare/v1.9.5.3...v1.9.5.4

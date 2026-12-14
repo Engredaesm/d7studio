@@ -69,7 +69,7 @@ Setup changes Delphi 7's own folder:
   `Lexilla.dll`, and Scintilla's license as `Scintilla-License.txt`), `bugreport.exe` (*Help | Create
   Bug Report*), `d7build.exe` (the command-line build, below), `D7RemoteDebugger.exe` (D7 Studio Remote Debugger, to copy to a computer a program is debugged
   on), `D7RemoteDebugger64.exe` (the debugger of Win64 programs, which D7 Studio starts itself), this file,
-  [FEATURES.md](FEATURES.md), [ANDROID.md](ANDROID.md) (Android programs, *Help | Android Programs with D7 Studio*),
+  [FEATURES.md](FEATURES.md), [ANDROID.md](ANDROID.md) (Android programs, *Help | Android Programs*),
   [RELEASE-NOTES.md](../RELEASE-NOTES.md) (what changed in each version),
   [MODERNIZATION.md](MODERNIZATION.md), [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) (the
   licence of the IntelliJ Platform icons that D7 Studio's icons are made of) and `LICENSE.txt`,
@@ -83,7 +83,7 @@ Setup changes Delphi 7's own folder:
   palette pages (W11 Input, W11 Collections, W11 Status, W11 Layout). Their packages go into
   `Projects\Bpl` (`W11Components70.bpl` with its `.dcp`, and `dclW11Components70.bpl`, added to Delphi
   7's installed packages like the experts; RAD Studio's builds of them carry its own suffix, so the two never mix), their units into `Components\W11`, which Setup adds to
-  Delphi 7's library path, and their gallery, `W11Demo`, into Delphi 7's `Demos`. For Win64 programs
+  Delphi 7's library path, and their gallery, `W11Demo`, into Delphi 7's `Demos\D7Studio`. For Win64 programs
   their run-time package goes into `Projects\Bpl\Win64` and its units into `Components\W11\Win64`,
   which D7 Studio's Win64 builds find (built with RAD Studio's dcc64, they suit that RAD Studio
   version). Uninstalling takes all of it out again.
@@ -91,11 +91,11 @@ Setup changes Delphi 7's own folder:
   Setup's **Components** page lists the two experts and the Windows 11 components, each on by
   default: leave out what you do not want. One left out of an update is taken out of the
   installation that had it.
-- **The demos** go into Delphi 7's `Demos` folder, as sources to open and build: `ModernDemo`, a
-  tour of the modernized RTL/VCL, `OtaDemo`, the Open Tools API demo, and `AndroidDemos`, a project group of nine
+- **The demos** go into Delphi 7's `Demos\D7Studio` folder, as sources to open and build: `ModernDemo`, a
+  tour of the modernized RTL/VCL, `OtaDemo`, the Open Tools API demo, and `AndroidDemo`, a project group of ten
   Android programs, one feature of the Android runtime each - the controls, the common controls, canvas, touch and
   keys, threads, forms and dialogs, a form that scrolls between its bars, more controls (buttons, trees, grids,
-  pickers), sockets (a chat, a web page's headers), and the device (sensors, location, camera, notifications). Uninstalling removes them with what was
+  pickers), sockets (a chat, a web page fetched over http:// or https://), the device (sensors, location, camera, notifications, speech, work in the background, Bluetooth, NFC), a database (a contact list on SQLite, exported as XML), actions (an action list, a scroll bar, a colour box), notes (a tool bar over a rich edit, tabs, a masked edit, a month calendar, a value list, the dialogs), media (sounds and videos played), and the web (a browser that other apps share links with). Uninstalling removes them with what was
   built in them.
 - **The UTF-8 compiler** goes into `Bin` too: `dcc32u8.exe`, Delphi 7's own `dcc32.exe` under
   another name (a hard link to it, else a copy), with `dcc32u8.exe.manifest`, which starts it with
@@ -329,13 +329,16 @@ modernized RTL/VCL's, can be used there. The same project builds for both platfo
 
 *Project ▸ Options ▸ Application ▸ Target platform* Android builds the program with D7 Studio's own
 compiler into Android's bytecode and a signed package, `<project>.apk` - no RAD Studio, Free Pascal or
-Android SDK; *File ▸ New ▸ Other ▸ Android Application* makes such a project. Run installs the package on
+Android SDK; *File ▸ New ▸ Android Application* makes such a project. Run installs the package on
 the device Android's `adb` reaches and starts it (`adb` from Android's platform tools, on the PATH or in the
-Android SDK). *Project ▸ Options ▸ Android* has the package's name, label, versions, SDK levels (Android 7.0
-and later by default), the theme (the device's light or dark one by default), permissions and a release keystore;
+Android SDK) - with several attached, the one chosen in *Run ▸ Android Device* -; *View ▸ Debug Windows ▸ Logcat*
+shows the device's log. *Project ▸ Options ▸ Android* has the package's name, label, versions, SDK levels (Android 7.0
+and later by default), permissions and a release keystore on its *General* page, the theme (the device's light or dark one by default) and the top app bar on *Appearance*;
 without one, D7 Studio's debug key signs it. A check box there
-writes the App Bundle (`.aab`) Google Play takes beside the package. The whole
-guide - your first program, forms, the language, debugging, releasing: [ANDROID.md](ANDROID.md), beside this file.
+writes the App Bundle (`.aab`) Google Play takes beside the package. A `library` builds an Android library (`.aar`)
+whose exports an app made with Android Studio calls (*File ▸ New ▸ Other... ▸ Android Library*). The whole
+guide - your first program, forms, the language, debugging, releasing - is the book *Android programs* of D7 Studio's help
+(*Help ▸ Help Topics*), and [ANDROID.md](ANDROID.md) beside this file, which *Help ▸ Android Programs* opens.
 
 - **The language.** Delphi 7 Pascal without `asm` or the Windows API; `string` is Android's, in UTF-16. Nested
   routines, array properties, structured constants, open arrays, `array of const`, `set of Char`, `goto`, pointers (`New`,

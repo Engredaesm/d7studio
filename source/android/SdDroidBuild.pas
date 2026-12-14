@@ -39,8 +39,13 @@ type
     KeystorePassword: WideString;
     Bundle: Boolean;               // an App Bundle too, beside OutApk (.aab), signed by the same key
     Theme: Integer;                // the program's theme: 0 the device's light or dark one, 1 light, 2 dark
+    { the top app bar: its ground (0 the theme's, 1 the primary colour, 2 AppBarColor, 3 none), the title's colour (a
+      TColor; clDefault: the ground's), the subtitle, the shadow in dp (-1 the theme's) }
+    AppBar, AppBarColor, AppBarTitleColor, AppBarElevation: Integer;
+    AppBarSubtitle: string;
     Sources: TDroidSourceFunc;     // the sources' texts a program holds (nil: the files)
     Progress: TDroidProgressFunc;  // the compile's position, and whether it goes on (nil: none)
+    RefsFile: string;              // '' none, else what the program refers to of Java's (TDexFile.ExternalRefs) written there
   end;
 
   TDroidBuildResult = record
@@ -65,7 +70,7 @@ procedure AdbRunCommands(const Adb, Apk, Package: string; WaitDebugger: Boolean;
 implementation
 
 uses
-  SdApk, SdAab, SdDroidForms, SdFileNames;
+  SdApk, SdAab, SdAar, SdDroidForms, SdFileNames;
 
 function DroidBundleFile(const OutApk: string): string;
 begin
@@ -129,6 +134,42 @@ begin
   O.MinSdk := 24;
   O.TargetSdk := 35;
   O.Debuggable := True;
+  O.AppBarTitleColor := $20000000;
+  O.AppBarElevation := -1;
+end;
+
+{ library C's .aar into O.OutApk: its class Package.<the library's name>, the exports' prototypes, the permissions its units
+  and the project ask for }
+procedure WriteLibrary(C: TDroidCompiler; const O: TDroidBuildOptions; const Dex: string; var R: TDroidBuildResult);
+var
+  L: TAarLibrary;
+  Ex: TStringList;
+  I: Integer;
+  Ref, Aar: string;
+begin
+  Ex := TStringList.Create;
+  try
+    for I := 0 to C.LibExports.Count - 1 do
+    begin
+      Ref := C.LibExports.ValueFromIndex[I];
+      Ex.Add(C.LibExports.Names[I] + '=' + Copy(Ref, Pos('(', Ref), MaxInt));
+    end;
+    L.Package := O.Package;
+    L.ClassName := C.ProgramName;
+    L.Dex := Dex;
+    L.ExportsClass := StringReplace(Copy(C.ExportsClass, 2, Length(C.ExportsClass) - 2), '/', '.', [rfReplaceAll]);
+    L.ExportList := Ex;
+    L.MinSdk := O.MinSdk;
+    if L.MinSdk < AarMinSdk then L.MinSdk := AarMinSdk;
+    L.Permissions := ProgramPermissions(C, O.Permissions);
+    Aar := AarBuild(L);
+  finally
+    Ex.Free;
+  end;
+  ForceDirectories(ExtractFileDir(ExpandFileName(O.OutApk)));
+  WriteFileU(O.OutApk, Aar);
+  R.ApkSize := Length(Aar);
+  R.Ok := True;
 end;
 
 function DroidBuild(const O: TDroidBuildOptions): TDroidBuildResult;
@@ -140,7 +181,7 @@ var
   Files, Entries: TApkEntries;
   Signer: TApkSigner;
   Apk, Aab, Icon: string;
-  Paths: TStringList;
+  Paths, L: TStringList;
   I: Integer;
 begin
   FillChar(Result, SizeOf(Result), 0);
@@ -149,6 +190,11 @@ begin
   try
     C.AppPackage := O.Package;
     C.ThemeMode := O.Theme;
+    C.AppBarKind := O.AppBar;
+    C.AppBarColor := O.AppBarColor;
+    C.AppBarTitleColor := O.AppBarTitleColor;
+    C.AppBarElevation := O.AppBarElevation;
+    C.AppBarSubtitle := O.AppBarSubtitle;
     C.SourceFunc := O.Sources;
     C.ProgressFunc := O.Progress;
     C.SearchPath.Add(ExtractFileDir(ExpandFileName(O.ProgramFile)));
@@ -165,6 +211,26 @@ begin
       Exit;
     end;
     Result.DexSize := Length(Dex);
+    if O.RefsFile <> '' then
+    begin
+      L := TStringList.Create;
+      try
+        C.DexFile.ExternalRefs(L);
+        L.SaveToFile(O.RefsFile);
+      finally
+        L.Free;
+      end;
+    end;
+    { a library: the .aar Android Studio takes (SdAar), no package of its own to sign }
+    if C.IsLibrary then
+    begin
+      try
+        WriteLibrary(C, O, Dex, Result);
+      except
+        on E: Exception do Result.ErrorText := E.Message;
+      end;
+      Exit;
+    end;
     try
       M.Package := O.Package;
       M.VersionCode := O.VersionCode;
@@ -176,6 +242,17 @@ begin
       M.Debuggable := O.Debuggable;
       M.Activity := O.Package + '.Main';
       M.Permissions := ProgramPermissions(C, O.Permissions);
+      L := TStringList.Create;
+      try
+        C.UnitDirectives('INTENTFILTER', L);
+        M.IntentFilters := L.Text;
+        C.UnitDirectives('QUERY', L);
+        M.Queries := L.Text;
+        C.UnitDirectives('SERVICE', L);
+        M.Services := L.Text;
+      finally
+        L.Free;
+      end;
       M.Icon := (O.IconFile <> '') or (O.IconData <> '');
       { the program's files, the same in the APK and the bundle }
       AddApkEntry(Files, 'classes.dex', Dex);

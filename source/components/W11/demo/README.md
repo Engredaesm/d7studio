@@ -1,7 +1,7 @@
 # W11Demo - the Windows 11 components
 
 A gallery of the Windows 11 components (`..`, the folder above, beside their sources; D7 Studio's
-Setup installs it into Delphi 7's `Demos\W11Demo`, DXTools' setup into its own `Demos\W11Demo`): one
+Setup installs it into Delphi 7's `Demos\D7Studio\W11Demo`, DXTools' setup into its own `Demos\W11Demo`): one
 window with the Mica backdrop and a title bar of its own, a navigation pane at the left and a page for
 each group of controls.
 
