@@ -237,6 +237,7 @@ type
     function mkdirs: Boolean;
     function getPath: string;
     function length: Int64;
+    function setReadOnly: Boolean;
   end;
 
   {$JAVA 'java/io/RandomAccessFile'}
@@ -687,6 +688,8 @@ var
   PermissionsResultHook: procedure(RequestCode: Integer; Grants: JObject);
   { an intent that brought the running program back - a share, a link -: the activity's intent is it now (AndroidShare) }
   NewIntentHook: procedure(Intent: JObject);
+  { an intent of D7 Studio's Run | Apply Form Changes, before NewIntentHook: True, taken (Forms) }
+  FormChangesHook: function(Intent: JObject): Boolean;
   { the program's theme, Project | Options | Android's (the activity sets it): 0 the device's light or dark one, 1 light,
     2 dark }
   ThemeMode: Integer;
@@ -1286,6 +1289,7 @@ end;
 
 procedure _NewIntent(Intent: JObject);
 begin
+  if Assigned(FormChangesHook) and FormChangesHook(Intent) then Exit;
   if Assigned(NewIntentHook) then NewIntentHook(Intent);
 end;
 

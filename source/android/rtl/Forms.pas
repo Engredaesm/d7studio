@@ -39,6 +39,8 @@ type
   TCloseAction = (caNone, caHide, caFree, caMinimize);
   TFormBorderStyle = (bsNone, bsSingle, bsSizeable, bsDialog, bsToolWindow, bsSizeToolWin);
   TBorderStyle = bsNone..bsSingle;
+  { what D7 Studio's Run | Apply Form Changes gives a form or a frame of the program: the properties its text changed }
+  TFormChanges = procedure(C: TComponent);
   TBorderIcon = (biSystemMenu, biMinimize, biMaximize, biHelp);
   TBorderIcons = set of TBorderIcon;
   TFormStyle = (fsNormal, fsMDIChild, fsMDIForm, fsStayOnTop);
@@ -101,6 +103,8 @@ type
       as much taller as they need }
     procedure FitDeviceControls;
     procedure WindowSized;
+    { Changes given the form and the frames on it at its designed size, then the form laid out at the window's again }
+    procedure ApplyChanges(Changes: TFormChanges);
     { the client area's size of the .dfm: ClientWidth / ClientHeight, else Width / Height }
     function DesignWidth: Integer;
     function DesignHeight: Integer;
@@ -334,6 +338,9 @@ procedure GetAppBarLook(F: TCustomForm; var Look: TAppBarLook);
 { the colour of the bar's title and icons (ARGB): Look's title colour, else the one that stands out from its ground, else
   the theme's - HasInk False: the theme's own bar }
 function AppBarInk(const Look: TAppBarLook; var HasInk: Boolean): Integer;
+{ D7 Studio's Run | Apply Form Changes: Changes given every form the program made and the frames on them, each form laid
+  out again }
+procedure ApplyFormChanges(Changes: TFormChanges);
 
 implementation
 
@@ -828,6 +835,75 @@ begin
       C := P.Controls[I];
       C.SetBounds(C.Left, C.Top + Shift[I], C.Width, C.Height + Grow[I]);
     end;
+end;
+
+{ the frames among C's components and theirs, each before the one it is on }
+procedure ChangeFrames(C: TComponent; Changes: TFormChanges);
+var
+  I: Integer;
+begin
+  for I := 0 to C.ComponentCount - 1 do
+    if C.Components[I] is TCustomFrame then
+    begin
+      ChangeFrames(C.Components[I], Changes);
+      Changes(C.Components[I]);
+    end;
+end;
+
+procedure TCustomForm.ApplyChanges(Changes: TFormChanges);
+begin
+  { the anchored and aligned controls at their designed places, where the changed ones' new places are }
+  FWidthNow := 0;
+  FHeightNow := 0;
+  Realign;
+  ChangeFrames(Self, Changes);
+  Changes(Self);
+  if DeviceLook then FitDeviceControls;
+  KeepAnchors;
+  Measure;
+  FRootW := 0;
+  FRootH := 0;
+  WindowSized;
+  Refresh;
+end;
+
+procedure ApplyFormChanges(Changes: TFormChanges);
+var
+  I: Integer;
+begin
+  for I := 0 to AllForms.Count - 1 do TCustomForm(AllForms[I]).ApplyChanges(Changes);
+end;
+
+{ the intent of Run | Apply Form Changes - its extra d7s.reload the class of the DEX D7 Studio put into the program's
+  files as d7s-reload.dex -: the class loaded beside the program and its ApplyForms called, which calls
+  ApplyFormChanges. A debuggable program's only, as only D7 Studio's run-as writes there }
+function FormChangesIntent(Intent: JObject): Boolean;
+var
+  Name, Dex: string;
+  Ctx: JContext;
+  Loader: JDexClassLoader;
+  Ms: TJMethodArray;
+  I: Integer;
+begin
+  Name := JIntent(Intent).getStringExtra('d7s.reload');
+  Result := Name <> '';
+  if not Result then Exit;
+  Ctx := AndroidActivity;
+  if Ctx.getApplicationInfo.flags and 2 = 0 then Exit;
+  try
+    Dex := Ctx.getFilesDir.getPath + '/d7s-reload.dex';
+    JFile.Create(Dex).setReadOnly;
+    Loader := JDexClassLoader.Create(Dex, Ctx.getCodeCacheDir.getPath, '', Ctx.getClassLoader);
+    Ms := Loader.loadClass(Name).getMethods;
+    for I := 0 to High(Ms) do
+      if Ms[I].getName = 'ApplyForms' then
+      begin
+        Ms[I].invoke(nil, nil);
+        OutputDebugString('Form changes applied');
+      end;
+  except
+    on E: Exception do OutputDebugString(PChar('Form changes not applied: ' + E.Message));
+  end;
 end;
 
 procedure TCustomForm.FitDeviceControls;
@@ -1996,5 +2072,6 @@ initialization
   UpHook := UpTapped;
   ActivityResultHook := ActivityResult;
   PermissionsResultHook := PermissionsResult;
+  FormChangesHook := FormChangesIntent;
   ApplyTheme;
 end.

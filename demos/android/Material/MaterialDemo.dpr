@@ -9,7 +9,7 @@
 {**********************************************************}
 program MaterialDemo;
 
-{ An Android program made with D7 Studio: the Material controls of the palette page Android [Material] - a task list
+{ An Android program made with D7 Studio: the Material controls of the palette page Material Controls - a task list
   (README.md). Its target platform, Android, is in MaterialDemo.dof. }
 
 uses

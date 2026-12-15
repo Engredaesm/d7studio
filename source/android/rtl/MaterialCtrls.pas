@@ -10,11 +10,12 @@
 
 unit MaterialCtrls;
 
-{ Material 3's controls that Delphi 7 has no counterpart of: a switch, a slider, an outlined text field, a card, chips,
-  a floating action button, a circular progress indicator, a snackbar, a bottom navigation bar, tabs, a navigation
-  drawer and the form's top app bar. One source for both sides: D7 Studio's Android compiler compiles it with the Android
-  runtime, Delphi 7 into the MaterialControls package, whose design package puts the controls on the palette's page
-  Android [Material]. Each control derives from TMaterialControl and paints itself on its Canvas in Material 3's colour
+{ Material 3's controls that Delphi 7 has no counterpart of: a switch, a slider, an outlined text field, a search bar, a
+  card, chips, a segmented button, a floating action button, a circular progress indicator, a list, badges, a snackbar,
+  a bottom navigation bar, tabs, a navigation drawer, a bottom sheet, the form's top app bar, and date and time pickers.
+  One source for both sides: D7 Studio's Android compiler compiles it with the Android
+  runtime, Delphi 7 into the MaterialControls package (Material Controls for D7 Studio), whose design package puts the controls on the palette's page
+  Material Controls. Each control derives from TMaterialControl and paints itself on its Canvas in Material 3's colour
   roles - the device's palette on Android, the baseline in the Form Designer (MaterialRoles) - or the colours of its own
   (Colors, TMaterialColors), and takes the mouse, on Android the touches, as the VCL's controls do. Sizes are in form
   pixels, Material's dp. A control of one's own derives from TMaterialControl the same way. }
@@ -22,10 +23,12 @@ unit MaterialCtrls;
 interface
 
 uses
-  {$IFNDEF ANDROID}
-  Windows, Messages,
+  {$IFDEF ANDROID}
+  AndroidApi,
+  {$ELSE}
+  Windows, Messages, ShellScaling,
   {$ENDIF}
-  Types, SysUtils, Classes, Graphics, Controls, StdCtrls, ExtCtrls, ComCtrls, ImgList, MaterialRoles;
+  Types, SysUtils, Classes, Graphics, Controls, StdCtrls, ExtCtrls, ComCtrls, ImgList, ActnList, Forms, MaterialRoles;
 
 type
   { a symbol of Material's, drawn with the canvas: an item's or a button's picture without an image list }
@@ -71,6 +74,16 @@ type
   TMaterialControl = class(TCustomControl)
   private
     FColors: TMaterialColors;
+    {$IFNDEF ANDROID}
+    FGround: TColor;                 // while PaintWindow runs: what the parent shows under the control
+    FGroundKnown: Boolean;
+    FPicture: HBITMAP;               // the last picture PaintWindow made, at its pixels; 0: none
+    FPictureBits: Pointer;
+    FPictureW, FPictureH, FPictureDpi: Integer;
+    FPictureGround: TColor;
+    procedure DropPicture;
+    function ParentGround: TColor;
+    {$ENDIF}
     procedure SetColors(Value: TMaterialColors);
     procedure ColorsChange(Sender: TObject);
   protected
@@ -92,6 +105,35 @@ type
     procedure WriteText(X, Y: Integer; const S: string; Color: TColor);
     procedure WriteTextCentred(X, Y: Integer; const S: string; Color: TColor);
     procedure DrawIcon(Icon: TMaterialIcon; X, Y, Size: Integer; Color: TColor);
+    { the control's size in the units it draws and takes the mouse in - form pixels at 96 DPI, Material's dp -: Width and
+      Height, on Windows at another DPI their size at 96 }
+    function AreaWidth: Integer;
+    function AreaHeight: Integer;
+    { Value in those units as the control's pixels - a child control's place -, and the control's pixels in those units }
+    function Px(Value: Integer): Integer;
+    function FromPx(Value: Integer): Integer;
+    { Canvas given Font in those units: on Windows a raster font (MS Sans Serif), or one Windows draws in another face, as
+      Roboto, else Segoe UI, which smooth and scale as Android's text }
+    procedure UseFont(C: TCanvas);
+    { Font's size in those units: in pixels (its height), in points; a size in points given to Canvas }
+    function FontPixels: Integer;
+    function FontPoints: Integer;
+    procedure SetFontPoints(C: TCanvas; Points: Integer);
+    { what the control takes of its action besides the caption, enabled state, hint and visibility TControl's link gives:
+      a checked state (TSwitch, TChip) and an image (TFloatingActionButton) - a control that has them says so (False:
+      none), and gives and takes their values }
+    function TakesChecked: Boolean; virtual;
+    function GetCheckedState: Boolean; virtual;
+    procedure SetCheckedState(Value: Boolean); virtual;
+    function TakesImageIndex: Boolean; virtual;
+    function GetImageIndexState: Integer; virtual;
+    procedure SetImageIndexState(Value: Integer); virtual;
+    procedure ActionChange(Sender: TObject; CheckDefaults: Boolean); override;
+    {$IFDEF ANDROID}
+    function GetActionLinkClass: TActionLinkClass; override;
+    {$ELSE}
+    function GetActionLinkClass: TControlActionLinkClass; override;
+    {$ENDIF}
     {$IFDEF ANDROID}
     procedure UpdateView; override;
     function WantsTouches: Boolean; override;
@@ -99,10 +141,21 @@ type
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     {$ELSE}
     procedure CMTextChanged(var Message: TMessage); message CM_TEXTCHANGED;
+    { Paint at Supersample times the control's size in 96-DPI units, averaged down to its pixels (ResampleBGRA): shapes and
+      icons smoothed as on Android, at any DPI; then the texts at its pixels, as Windows draws any control's text. The
+      picture is kept and drawn again as it is until the control is invalidated or its size, DPI or ground changes: the
+      form designer's zoomed view prints the whole form at each step of a drag }
+    procedure PaintWindow(DC: HDC); override;
+    { the mouse's positions in 96-DPI units, as Paint lays the control out }
+    procedure WndProc(var Message: TMessage); override;
     {$ENDIF}
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    {$IFNDEF ANDROID}
+    { the kept picture dropped: the next paint draws the control again }
+    procedure Invalidate; override;
+    {$ENDIF}
   published
     property Colors: TMaterialColors read FColors write SetColors;
     {$IFNDEF ANDROID}
@@ -120,6 +173,16 @@ type
     property OnMouseMove;
     property OnMouseUp;
     {$ENDIF}
+  end;
+
+  { a Material control's link to its action, as Delphi 7's buttons' link: its checked state and its image follow the
+    action's too, where the control has them (TMaterialControl.TakesChecked, TakesImageIndex) }
+  TMaterialActionLink = class(TControlActionLink)
+  protected
+    function IsCheckedLinked: Boolean; override;
+    function IsImageIndexLinked: Boolean; override;
+    procedure SetChecked(Value: Boolean); override;
+    procedure SetImageIndex(Value: Integer); override;
   end;
 
   { the base of the Material components - those that show views of their own over their form (a snackbar, a navigation
@@ -149,11 +212,15 @@ type
     procedure SetAlignment(Value: TAlignment);
   protected
     procedure Paint; override;
+    function TakesChecked: Boolean; override;
+    function GetCheckedState: Boolean; override;
+    procedure SetCheckedState(Value: Boolean); override;
   public
     constructor Create(AOwner: TComponent); override;
     procedure Click; override;
   published
     {$IFNDEF ANDROID}
+    property Action;
     property Caption;
     {$ENDIF}
     property Checked: Boolean read FChecked write SetChecked default False;
@@ -188,39 +255,97 @@ type
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   end;
 
-  { Material's outlined text field: an edit inside a frame whose label (Caption) lies in it while it is empty and has no
-    focus, and else floats onto the frame's top, small; the frame and the label in the primary colour while it has the
-    focus; Text, OnChange }
-  TTextField = class(TMaterialControl)
+  { the base of the Material controls that hold an edit (a text field, a search bar): the edit inside, borderless on the
+    control's ground, its Text and OnChange; a tap on the control gives it the focus, and the control is drawn again
+    when it takes or loses it (EditFocused) or its text changes. PlaceEdit puts it where the control shows it: at each
+    of these changes and the control's resizing }
+  TMaterialEditControl = class(TMaterialControl)
   private
     FEdit: TEdit;
-    FFocused: Boolean;
+    FEditFocused: Boolean;
     FOnChange: TNotifyEvent;
     function GetText: string;
     procedure SetText(const Value: string);
     procedure EditEnter(Sender: TObject);
     procedure EditExit(Sender: TObject);
     procedure EditChange(Sender: TObject);
-    function LabelHeight: Integer;
-    function Floating: Boolean;
-    procedure PlaceEdit;
   protected
-    procedure Paint; override;
+    { the edit placed for the control's size and state }
+    procedure PlaceEdit; virtual; abstract;
+    { the edit at X, W wide, its text in the middle of the band from Top to Bottom - in 96-DPI units -; on Windows in the
+      face the control's own text is drawn in (UseFont), as tall as its line }
+    procedure PutEdit(X, Top, Bottom, W: Integer);
+    { the edit's text changed: the control drawn again, OnChange }
+    procedure TextChanged; virtual;
+    { a tap at X, Y gives the edit the focus (not on an icon of the control's own) }
+    function FocusAt(X, Y: Integer): Boolean; virtual;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     {$IFNDEF ANDROID}
     procedure CMTextChanged(var Message: TMessage); message CM_TEXTCHANGED;
+    procedure CMFontChanged(var Message: TMessage); message CM_FONTCHANGED;
     {$ENDIF}
+    { the edit has the focus }
+    property EditFocused: Boolean read FEditFocused;
   public
     constructor Create(AOwner: TComponent); override;
     procedure SetBounds(ALeft, ATop, AWidth, AHeight: Integer); override;
     { the edit inside: its other properties }
     property Edit: TEdit read FEdit;
   published
+    property Text: string read GetText write SetText;
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
+
+  { Material's outlined text field: an edit inside a frame whose label (Caption) lies in it while it is empty and has no
+    focus, and else floats onto the frame's top, small; the frame and the label in the primary colour while it has the
+    focus; Text, OnChange }
+  TTextField = class(TMaterialEditControl)
+  private
+    function LabelHeight: Integer;
+    function Floating: Boolean;
+  protected
+    procedure PlaceEdit; override;
+    procedure Paint; override;
+  public
+    constructor Create(AOwner: TComponent); override;
+  published
     {$IFNDEF ANDROID}
     property Caption;
     {$ENDIF}
-    property Text: string read GetText write SetText;
-    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
+
+  { Material's search bar: a pill holding its leading icon (LeadingIcon, the magnifier by default; a tap on it:
+    OnLeadingClick - a menu or back icon's work), an edit for the query with Caption as its hint while it is empty, and
+    once it has text an x that clears it. Enter - on Android a keyboard's or the soft keyboard's search key - calls
+    OnSearch }
+  TSearchBar = class(TMaterialEditControl{$IFDEF ANDROID}, JOnEditorActionListener{$ENDIF})
+  private
+    FLeadingIcon: TMaterialIcon;
+    FOnSearch, FOnLeadingClick: TNotifyEvent;
+    {$IFDEF ANDROID}
+    FKeySet: Boolean;                 // the keyboard's search key given to the edit's view
+    {$ENDIF}
+    procedure SetLeadingIcon(Value: TMaterialIcon);
+    procedure EditKeyPress(Sender: TObject; var Key: Char);
+  protected
+    procedure PlaceEdit; override;
+    procedure Paint; override;
+    function FocusAt(X, Y: Integer): Boolean; override;
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    { the query searched for: OnSearch }
+    procedure Search;
+    {$IFDEF ANDROID}
+    function onEditorAction(V: JTextView; ActionId: Integer; E: JKeyEvent): Boolean;
+    {$ENDIF}
+  published
+    {$IFNDEF ANDROID}
+    property Caption;
+    {$ENDIF}
+    property LeadingIcon: TMaterialIcon read FLeadingIcon write SetLeadingIcon default miSearch;
+    property OnSearch: TNotifyEvent read FOnSearch write FOnSearch;
+    property OnLeadingClick: TNotifyEvent read FOnLeadingClick write FOnLeadingClick;
   end;
 
   TCardKind = (ckElevated, ckFilled, ckOutlined);
@@ -255,11 +380,16 @@ type
   protected
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    { a filter chip's checked state is its action's }
+    function TakesChecked: Boolean; override;
+    function GetCheckedState: Boolean; override;
+    procedure SetCheckedState(Value: Boolean); override;
   public
     constructor Create(AOwner: TComponent); override;
     procedure Click; override;
   published
     {$IFNDEF ANDROID}
+    property Action;
     property Caption;
     {$ENDIF}
     property Kind: TChipKind read FKind write SetKind default chAssist;
@@ -268,33 +398,49 @@ type
     property OnRemove: TNotifyEvent read FOnRemove write FOnRemove;
   end;
 
-  { Material's chips of a set: a chip for each of Items, in rows; filter chips (MultiSelect: several checked, else one,
-    ItemIndex) or suggestion chips; a tap: OnChange }
-  TChipGroup = class(TMaterialControl)
+  { the base of the Material controls whose items a tap checks - one (ItemIndex) or, with MultiSelect, several (Checked):
+    a chip group, a segmented button. Their items are a descendant's; a tap on one is Toggle, then OnChange }
+  TMaterialChoice = class(TMaterialControl)
   private
-    FItems: TStrings;
-    FChecks: array of Boolean;   // the items checked, by their indexes
+    FChecks: array of Boolean;   // the items checked, by their indexes (past its end: not checked)
     FMultiSelect: Boolean;
-    FRects: array of TRect;      // the chips' places, as Paint laid them out
     FOnChange: TNotifyEvent;
-    procedure SetItems(Value: TStrings);
-    procedure ItemsChanged(Sender: TObject);
     function GetChecked(Index: Integer): Boolean;
     procedure SetChecked(Index: Integer; Value: Boolean);
     function GetItemIndex: Integer;
     procedure SetItemIndex(Value: Integer);
   protected
+    { how many items there are }
+    function ItemCount: Integer; virtual; abstract;
+    { the items changed: the control drawn again (the checks kept: an index read from the form's file before the items
+      stays; those past the items are not counted) }
+    procedure ItemsChanged(Sender: TObject);
+    { Index tapped: checked - with MultiSelect turned -, then OnChange }
+    procedure Toggle(Index: Integer);
+  public
+    property Checked[Index: Integer]: Boolean read GetChecked write SetChecked;
+  published
+    property MultiSelect: Boolean read FMultiSelect write FMultiSelect default False;
+    property ItemIndex: Integer read GetItemIndex write SetItemIndex default -1;
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
+
+  { Material's chips of a set: a chip for each of Items, in rows; filter chips (MultiSelect: several checked, else one,
+    ItemIndex) or suggestion chips; a tap: OnChange }
+  TChipGroup = class(TMaterialChoice)
+  private
+    FItems: TStrings;
+    FRects: array of TRect;      // the chips' places, as Paint laid them out
+    procedure SetItems(Value: TStrings);
+  protected
+    function ItemCount: Integer; override;
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    property Checked[Index: Integer]: Boolean read GetChecked write SetChecked;
   published
     property Items: TStrings read FItems write SetItems;
-    property MultiSelect: Boolean read FMultiSelect write FMultiSelect default False;
-    property ItemIndex: Integer read GetItemIndex write SetItemIndex default -1;
-    property OnChange: TNotifyEvent read FOnChange write FOnChange;
   end;
 
   { Material's floating action button: a rounded square in the primary container's colour, its Icon (or an image of
@@ -312,10 +458,15 @@ type
     {$IFNDEF ANDROID}
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     {$ENDIF}
+    { its image is its action's ImageIndex (in Images) }
+    function TakesImageIndex: Boolean; override;
+    function GetImageIndexState: Integer; override;
+    procedure SetImageIndexState(Value: Integer); override;
   public
     constructor Create(AOwner: TComponent); override;
   published
     {$IFNDEF ANDROID}
+    property Action;
     property Caption;
     {$ENDIF}
     property Icon: TMaterialIcon read FIcon write SetIcon default miAdd;
@@ -344,21 +495,26 @@ type
     property Indeterminate: Boolean read FIndeterminate write SetIndeterminate default False;
   end;
 
-  { an item of a bottom navigation bar or a navigation drawer: its text, its Icon or an image of the control's Images }
+  { an item of a bottom navigation bar, a navigation drawer, a segmented button, a list or an app bar's actions: its
+    text, its Icon or an image of the control's Images, its Badge - -1 none, 0 a dot, else the number (over 999: 999+),
+    on its icon, in a drawer or a list at its right }
   TNavigationItem = class(TCollectionItem)
   private
     FCaption: string;
     FIcon: TMaterialIcon;
     FImageIndex: Integer;
+    FBadge: Integer;
     procedure SetCaption(const Value: string);
     procedure SetIcon(Value: TMaterialIcon);
     procedure SetImageIndex(Value: Integer);
+    procedure SetBadge(Value: Integer);
   public
     constructor Create(Collection: TCollection); override;
   published
     property Caption: string read FCaption write SetCaption;
     property Icon: TMaterialIcon read FIcon write SetIcon default miNone;
     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
+    property Badge: Integer read FBadge write SetBadge default -1;
   end;
 
   { the items of a bottom navigation bar or a navigation drawer: a change repaints Owner }
@@ -446,6 +602,117 @@ type
     property Tabs: TStrings read FTabs write SetTabs;
     property TabIndex: Integer read FIndex write SetIndex default 0;
   end;
+
+  { Material's segmented button: Items side by side in an outlined pill, each its Caption and Icon (or an image of
+    Images); the checked ones on the secondary container's colour with a check mark - one (ItemIndex) or, with
+    MultiSelect, several; a tap: OnChange }
+  TSegmentedButton = class(TMaterialChoice)
+  private
+    FItems: TNavigationItems;
+    FImages: TCustomImageList;
+    procedure SetItems(Value: TNavigationItems);
+    procedure SetImages(Value: TCustomImageList);
+  protected
+    function ItemCount: Integer; override;
+    procedure Paint; override;
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    {$IFNDEF ANDROID}
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    {$ENDIF}
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+  published
+    property Items: TNavigationItems read FItems write SetItems;
+    property Images: TCustomImageList read FImages write SetImages;
+  end;
+
+  { an item of a Material list: Caption its headline, Text its supporting text under it, its Icon or an image of the
+    list's Images at its left, Trailing a short text at its right (or its Badge's number) }
+  TMaterialListItem = class(TNavigationItem)
+  private
+    FText, FTrailing: string;
+    procedure SetText(const Value: string);
+    procedure SetTrailing(const Value: string);
+  published
+    property Text: string read FText write SetText;
+    property Trailing: string read FTrailing write SetTrailing;
+  end;
+
+  { a Material list's items }
+  TMaterialListItems = class(TNavigationItems)
+  private
+    function GetItem(Index: Integer): TMaterialListItem;
+  public
+    constructor Create(AOwner: TPersistent);
+    function Add: TMaterialListItem;
+    property Items[Index: Integer]: TMaterialListItem read GetItem; default;
+  end;
+
+  TMaterialListEvent = procedure(Sender: TObject; Index: Integer) of object;
+
+  { Material's list: Items in rows - 56 px with a headline alone, 72 with supporting text -, a line between them with
+    Dividers, the chosen one (ItemIndex; -1 none) on the secondary container's colour. A drag scrolls it when its rows
+    are taller than it; a tap chooses an item: ItemIndex, OnItemClick }
+  TMaterialList = class(TMaterialControl)
+  private
+    FItems: TMaterialListItems;
+    FImages: TCustomImageList;
+    FItemIndex: Integer;
+    FDividers: Boolean;
+    FTopY: Integer;                   // the pixels scrolled
+    FDownY, FDownTop: Integer;        // where a touch began, the scroll then
+    FDragging: Boolean;               // the touch has moved the rows
+    FOnItemClick: TMaterialListEvent;
+    procedure SetItems(Value: TMaterialListItems);
+    procedure SetImages(Value: TCustomImageList);
+    procedure SetItemIndex(Value: Integer);
+    procedure SetDividers(Value: Boolean);
+    procedure SetTopY(Value: Integer);
+    { the icons' column: an item has an icon or an image }
+    function HasPictures: Boolean;
+  protected
+    procedure Paint; override;
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    {$IFNDEF ANDROID}
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+    {$ENDIF}
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { Index's row height; the rows' height together; the item at Y in the control's pixels (-1: none) }
+    function RowHeight(Index: Integer): Integer;
+    function ContentHeight: Integer;
+    function ItemAt(Y: Integer): Integer;
+    { the list scrolled so that Index's row shows }
+    procedure ScrollTo(Index: Integer);
+  published
+    property Items: TMaterialListItems read FItems write SetItems;
+    property Images: TCustomImageList read FImages write SetImages;
+    property ItemIndex: Integer read FItemIndex write SetItemIndex default -1;
+    property Dividers: Boolean read FDividers write SetDividers default False;
+    property OnItemClick: TMaterialListEvent read FOnItemClick write FOnItemClick;
+  end;
+
+  { Material's badge on its own, to lie over another control's corner: Value 0 a small dot, else the number on a pill
+    (over 999: 999+; -1 nothing), in the error colour; centred in the control }
+  TBadge = class(TMaterialControl)
+  private
+    FValue: Integer;
+    procedure SetValue(Value: Integer);
+  protected
+    procedure Paint; override;
+    {$IFDEF ANDROID}
+    procedure UpdateView; override;
+    {$ENDIF}
+  public
+    constructor Create(AOwner: TComponent); override;
+  published
+    property Value: Integer read FValue write SetValue default 0;
+  end;
+
   TSnackbar = class;
 
   { a snackbar's bar on its form }
@@ -485,38 +752,79 @@ type
     property OnAction: TNotifyEvent read FOnAction write FOnAction;
   end;
 
-  TNavigationDrawer = class;
+  TSheetScrim = class;
 
-  { a part of an open drawer - its sheet, the scrim beside it -: a drag on it moves the sheet (the drawer's Drag...), a
-    tap is Tapped }
-  TDrawerPart = class(TMaterialControl)
+  { how a modal sheet - a navigation drawer's, a bottom sheet - follows a finger. Travel is the sheet's way from its
+    open place toward its shut one (0 open, Extent shut), along its axis: Sign -1 when it shuts toward smaller
+    coordinates (a drawer, to the left), 1 toward larger ones (a bottom sheet, down). A drag moves it (Start, Move,
+    Finish, in its form's pixels along the axis); let go, it shuts when flung that way or past half of Extent, else it
+    opens again. OnPlace puts the sheet at Travel, OnShut closes it. While it is open, on Android a scrim dims the form
+    under it - as much as the sheet is out - and a tap on the scrim closes it; Back closes the newest open sheet of the
+    form shown first }
+  TSheetMotion = class
   private
-    FDrawer: TNavigationDrawer;
+    FOwner: TComponent;
+    FSign, FTravel, FExtent: Integer;
+    FBase, FStart, FPos: Integer;
+    FDragged: Boolean;
+    FTime: TDateTime;
+    FVelocity: Double;                // the last move's toward the shut place, in form pixels a millisecond
+    FForm: TWinControl;
+    FScrim: TSheetScrim;
+    FOnPlace, FOnShut: TNotifyEvent;
+  public
+    constructor Create(AOwner: TComponent; Sign: Integer; OnPlace, OnShut: TNotifyEvent);
+    destructor Destroy; override;
+    { the sheet opened over Form, Extent pixels along the axis: the scrim made (raised under the sheet: Z), Travel 0 }
+    procedure Open(Form: TWinControl; Extent, Z: Integer);
+    { the sheet closed: the scrim gone }
+    procedure Close;
+    function IsOpen: Boolean;
+    procedure SetTravel(Value: Integer);
+    procedure Start(Pos: Integer);
+    procedure Move(Pos: Integer);
+    { True when the finger moved the sheet, which then shuts or opens again; False: a tap }
+    function Finish: Boolean;
+    { the place along the axis, in the form's pixels, of X, Y in C - a sheet that Travel moves (Moved) or not }
+    function FormPos(C: TControl; X, Y: Integer; Moved: Boolean): Integer;
+    property Travel: Integer read FTravel write SetTravel;
+    property Extent: Integer read FExtent;
+    property Form: TWinControl read FForm;
+  end;
+
+  { a part of an open sheet that a finger moves (its motion's Start, Move, Finish): a drawer's sheet, the scrim; a touch
+    that did not move it is Tapped }
+  TSheetPart = class(TMaterialControl)
+  private
+    FMotion: TSheetMotion;
   protected
-    { X of the part in its form's pixels }
-    function FormX(X: Integer): Integer; virtual;
-    { a touch that did not move the sheet }
+    { the part moves with the sheet }
+    function Moved: Boolean; virtual;
     procedure Tapped(X, Y: Integer); virtual; abstract;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
   end;
 
-  { a drawer's sheet at the left of its form; a tap on an item chooses it }
-  TDrawerSheet = class(TDrawerPart)
-  protected
-    procedure Paint; override;
-    function FormX(X: Integer): Integer; override;
-    procedure Tapped(X, Y: Integer); override;
-  end;
-
-  { the rest of a form while its drawer is open: on Android dimmed (Material's scrim); a tap closes the drawer }
-  TDrawerScrim = class(TDrawerPart)
+  { the form under an open sheet: on Android dimmed (Material's scrim); a tap closes the sheet }
+  TSheetScrim = class(TSheetPart)
   protected
     procedure Tapped(X, Y: Integer); override;
     {$IFDEF ANDROID}
     procedure UpdateView; override;
     {$ENDIF}
+  end;
+
+  TNavigationDrawer = class;
+
+  { a drawer's sheet at the left of its form; a tap on an item chooses it }
+  TDrawerSheet = class(TSheetPart)
+  private
+    FDrawer: TNavigationDrawer;
+  protected
+    procedure Paint; override;
+    function Moved: Boolean; override;
+    procedure Tapped(X, Y: Integer); override;
   end;
 
   { Material's modal navigation drawer: Open slides its sheet over its form (the owner) from the left - Header at its
@@ -530,16 +838,13 @@ type
     FHeader: string;
     FItemIndex: Integer;
     FSheet: TDrawerSheet;
-    FScrim: TDrawerScrim;
+    FMotion: TSheetMotion;
     FOnChange: TNotifyEvent;
     FSwipeOpen: Boolean;
     FOnOpen, FOnClose: TNotifyEvent;
-    FOffset: Integer;                 // the sheet's place: 0 open, minus its width shut
-    FDragBase, FDragStart, FDragX: Integer;
-    FDragged: Boolean;
-    FDragTime: TDateTime;
-    FVelocity: Double;                // the last move's, in form pixels a millisecond
-    procedure SetOffset(Value: Integer);
+    { the sheet at its motion's Travel: shifted left by it }
+    procedure MotionPlace(Sender: TObject);
+    procedure MotionShut(Sender: TObject);
     procedure SetSwipeOpen(Value: Boolean);
     { on Android 10 and later the middle 200 dp of the form's left edge kept from the system's Back gesture while the
       drawer opens by a swipe }
@@ -573,6 +878,37 @@ type
     property OnOpen: TNotifyEvent read FOnOpen write FOnOpen;
     property OnClose: TNotifyEvent read FOnClose write FOnClose;
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
+
+  { Material's modal bottom sheet: a surface with round top corners and a drag handle (DragHandle) that holds the
+    controls designed on it. Hidden while the program runs until Open slides it up at the bottom of its form, as wide as
+    the form, as tall as designed, over a scrim; a drag down past half its height, a fling down, a tap on the scrim or
+    Back closes it. OnOpen, OnClose }
+  TBottomSheet = class(TMaterialControl)
+  private
+    FMotion: TSheetMotion;
+    FDragHandle: Boolean;
+    FTop: Integer;                    // its top while it is open, in its form's pixels
+    FOnOpen, FOnClose: TNotifyEvent;
+    procedure SetDragHandle(Value: Boolean);
+    procedure MotionPlace(Sender: TObject);
+    procedure MotionShut(Sender: TObject);
+  protected
+    procedure Paint; override;
+    procedure Loaded; override;
+    procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure Open;
+    procedure Close;
+    function Opened: Boolean;
+  published
+    property DragHandle: Boolean read FDragHandle write SetDragHandle default True;
+    property OnOpen: TNotifyEvent read FOnOpen write FOnOpen;
+    property OnClose: TNotifyEvent read FOnClose write FOnClose;
   end;
 
   TAppBarNavigation = (anAuto, anNone, anBack, anMenu);
@@ -666,6 +1002,73 @@ type
     property OnActionClick: TAppBarActionEvent read FOnActionClick write FOnActionClick;
   end;
 
+  { the base of the pickers, a dialog's components: Execute shows the picker and waits for its answer - True when one
+    was chosen -, on Android the device's own dialog, on Windows a dialog of Windows' controls }
+  TMaterialPicker = class(TMaterialComponent{$IFDEF ANDROID}, JDialogOnDismissListener{$ENDIF})
+  private
+    {$IFDEF ANDROID}
+    FState: TModalState;
+    {$ENDIF}
+  protected
+    FChosen: Boolean;                 // the dialog's answer: a value chosen
+    {$IFDEF ANDROID}
+    { D shown, its answer waited for (FChosen set by its listener) }
+    function Run(D: JDialog): Boolean;
+    {$ELSE}
+    { a dialog with Picker above OK and Cancel shown, its answer waited for - Take reads the value chosen before the
+      dialog goes }
+    function Run(const ACaption: string; Picker: TWinControl): Boolean;
+    procedure Take(Picker: TWinControl); virtual; abstract;
+    {$ENDIF}
+  public
+    function Execute: Boolean; virtual; abstract;
+    {$IFDEF ANDROID}
+    procedure onDismiss(D: JDialogInterface);
+    {$ENDIF}
+  end;
+
+  { Material's date picker: Execute lets the user choose a day - Date, between MinDate and MaxDate (0: no limit) }
+  TMaterialDatePicker = class(TMaterialPicker{$IFDEF ANDROID}, JOnDateSetListener{$ENDIF})
+  private
+    FDate, FMinDate, FMaxDate: TDateTime;
+  {$IFNDEF ANDROID}
+  protected
+    procedure Take(Picker: TWinControl); override;
+  {$ENDIF}
+  public
+    constructor Create(AOwner: TComponent); override;
+    function Execute: Boolean; override;
+    {$IFDEF ANDROID}
+    procedure onDateSet(View: JDatePicker; Year, Month, DayOfMonth: Integer);
+    {$ENDIF}
+  published
+    property Date: TDateTime read FDate write FDate;
+    property MinDate: TDateTime read FMinDate write FMinDate;
+    property MaxDate: TDateTime read FMaxDate write FMaxDate;
+  end;
+
+  TPickerClock = (pcDevice, pc12Hour, pc24Hour);
+
+  { Material's time picker: Execute lets the user choose a time of day - Time -, on a clock of 12 or 24 hours (Clock;
+    pcDevice the device's setting) }
+  TMaterialTimePicker = class(TMaterialPicker{$IFDEF ANDROID}, JOnTimeSetListener{$ENDIF})
+  private
+    FTime: TDateTime;
+    FClock: TPickerClock;
+  {$IFNDEF ANDROID}
+  protected
+    procedure Take(Picker: TWinControl); override;
+  {$ENDIF}
+  public
+    function Execute: Boolean; override;
+    {$IFDEF ANDROID}
+    procedure onTimeSet(View: JTimePicker; HourOfDay, Minute: Integer);
+    {$ENDIF}
+  published
+    property Time: TDateTime read FTime write FTime;
+    property Clock: TPickerClock read FClock write FClock default pcDevice;
+  end;
+
 { the colour of Material's Role: the device's palette on Android, the light baseline on Windows }
 function RoleColor(Role: TThemeRole): TColor;
 { Fore over Back at Percent of its strength (Material's states: 38 disabled, 12 a disabled frame) }
@@ -674,16 +1077,21 @@ function Mix(Fore, Back: TColor; Percent: Integer): TColor;
 function TextColor(F: TFont; Role: TThemeRole): TColor;
 { Icon drawn in Color, Size pixels square, centred on X, Y }
 procedure DrawMaterialIcon(C: TCanvas; Icon: TMaterialIcon; X, Y, Size: Integer; Color: TColor);
+{ a badge's text: '' for a dot (0), the number, 999+ over 999 }
+function BadgeText(Value: Integer): string;
+{ a badge's size for Value: 6 x 6 a dot, else 16 high and as wide as its text (16 at least) }
+function BadgeSize(C: TCanvas; Value: Integer): TPoint;
+{ a badge of Value (-1: none) in R: the error colour's dot or pill, its number in the on-error colour }
+procedure DrawBadge(C: TCanvas; R: TRect; Value: Integer);
+{ a badge of Value on the top right corner of a 24 px icon centred on X, Y }
+procedure DrawIconBadge(C: TCanvas; X, Y, Value: Integer);
 
 implementation
 
-uses
-  {$IFDEF ANDROID}
-  AndroidApi,
-  {$ENDIF}
-  Forms;
-
 {$IFNDEF ANDROID}
+uses
+  Themes;
+
 type
   { the protected members of the VCL's controls: a parent's colour (public on Android, where a cast is checked as Java
     checks it) }
@@ -718,9 +1126,17 @@ begin
   Result := TColor(R or (G shl 8) or (L shl 16));
 end;
 
-{ the colour behind C: its parent's }
+{ the colour behind C: its parent's; on Windows, while a Material control paints, what its parent shows under it - a
+  themed page's, a parent background's (TMaterialControl.ParentGround) }
 function GroundOf(C: TControl): TColor;
 begin
+  {$IFNDEF ANDROID}
+  if (C is TMaterialControl) and TMaterialControl(C).FGroundKnown then
+  begin
+    Result := TMaterialControl(C).FGround;
+    Exit;
+  end;
+  {$ENDIF}
   if C.Parent = nil then Result := clBtnFace
   else
     {$IFDEF ANDROID}
@@ -729,6 +1145,78 @@ begin
     Result := TControlAccess(C.Parent).Color;
     {$ENDIF}
 end;
+
+{ Value, in 96-DPI units, as the pixels of C (a control, or the form a component shows views on) }
+function ToPixels(C: TControl; Value: Integer): Integer;
+begin
+  {$IFDEF ANDROID}
+  Result := Value;
+  {$ELSE}
+  Result := ScaleForDpi(Value, C);
+  {$ENDIF}
+end;
+
+{$IFNDEF ANDROID}
+const
+  { the pixels a control's 96-DPI unit is drawn at before its picture is averaged down }
+  Supersample = 4;
+
+var
+  OtherFaces: TStringList;         // faces asked of DrawnOtherwise: 1 drawn in TextFace, 0 as they are
+  MaterialFace: string;            // TextFace once found
+
+{ Face is drawn in TextFace: a raster font (MS Sans Serif ...), which neither smooths nor scales, or a face Windows draws
+  in another (MS Sans Serif in a DPI-aware program: Microsoft Sans Serif) - Android draws them in its own }
+function DrawnOtherwise(const Face: string): Boolean;
+var
+  I: Integer;
+  DC: HDC;
+  F, Old: HFONT;
+  M: TTextMetric;
+  Real: array[0..LF_FACESIZE] of Char;
+begin
+  if OtherFaces = nil then
+  begin
+    OtherFaces := TStringList.Create;
+    OtherFaces.Sorted := True;
+    OtherFaces.CaseSensitive := False;
+  end;
+  I := OtherFaces.IndexOf(Face);
+  if I >= 0 then
+  begin
+    Result := OtherFaces.Objects[I] <> nil;
+    Exit;
+  end;
+  DC := GetDC(0);
+  F := CreateFont(-11, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+    DEFAULT_QUALITY, DEFAULT_PITCH, PChar(Face));
+  Old := SelectObject(DC, F);
+  GetTextMetrics(DC, M);
+  Real[0] := #0;
+  GetTextFace(DC, SizeOf(Real), Real);
+  SelectObject(DC, Old);
+  DeleteObject(F);
+  ReleaseDC(0, DC);
+  Result := (M.tmPitchAndFamily and (TMPF_VECTOR or TMPF_TRUETYPE) = 0) or not SameText(Real, Face);
+  OtherFaces.AddObject(Face, TObject(Ord(Result)));
+end;
+
+{ the face a raster font's text is drawn in: Android's Roboto when Windows has it, else Segoe UI }
+function TextFace: string;
+begin
+  if MaterialFace = '' then
+    if Screen.Fonts.IndexOf('Roboto') >= 0 then MaterialFace := 'Roboto' else MaterialFace := 'Segoe UI';
+  Result := MaterialFace;
+end;
+{$ENDIF}
+const
+  { the pen of an outline: a closed shape's inside its bounds, as Android's canvas strokes it (TCanvas.Inset) - a frame
+    at the control's edge whole -, lines and arcs on their path }
+  {$IFDEF ANDROID}
+  OutlinePen = psSolid;
+  {$ELSE}
+  OutlinePen = psInsideFrame;
+  {$ENDIF}
 
 { a rounded box: Fill (clNone: none), a frame of Stroke's colour Width pixels wide (clNone: none) }
 procedure Box(C: TCanvas; R: TRect; Fill, Stroke: TColor; Width, Radius: Integer);
@@ -742,7 +1230,7 @@ begin
   if Stroke = clNone then C.Pen.Style := psClear
   else
   begin
-    C.Pen.Style := psSolid;
+    C.Pen.Style := OutlinePen;
     C.Pen.Color := Stroke;
     C.Pen.Width := Width;
   end;
@@ -756,18 +1244,124 @@ begin
   Box(C, Rect(R.Left, R.Top + 1, R.Right, R.Bottom + 1), Mix(clBlack, Ground, 14), clNone, 1, Radius);
 end;
 
+{$IFNDEF ANDROID}
+const
+  { text in twelfths of a unit: Android's size of a font, its points * 96 / 72, is a fraction of a pixel (8 points: 10.67),
+    a GDI font's height whole pixels - in twelfths every size in points is exact }
+  TextFine = 12;
+
+type
+  { a text a control's Paint wrote, drawn once its shapes are averaged down (TMaterialControl.PaintWindow) }
+  TPendingText = class
+  public
+    X, Y: Integer;
+    Text: string;
+    Font: TFont;
+    destructor Destroy; override;
+  end;
+
+var
+  { while a control paints: the canvas of its pixels, where its texts are measured and drawn by Windows as any
+    control's - not smoothed with its shapes -, and the texts written so far (nil: texts drawn where they are written) }
+  TextCanvas: TCanvas;
+  PendingTexts: TList;
+
+destructor TPendingText.Destroy;
+begin
+  Font.Free;
+  inherited Destroy;
+end;
+
+type
+  { what BeginFineText changed, for EndFineText }
+  TFineText = record
+    Height: Integer;             // the font's height before
+    Saved: TXForm;               // the transform before
+  end;
+
+{ C's font TextFine times larger at Android's size, under a transform TextFine times smaller, until EndFineText; False:
+  the canvas has no such transform (not TMaterialControl's painting), the text as it is }
+function BeginFineText(C: TCanvas; var F: TFineText): Boolean;
+var
+  X: TXForm;
+begin
+  Result := GetGraphicsMode(C.Handle) = GM_ADVANCED;
+  if not Result then Exit;
+  F.Height := C.Font.Height;
+  GetWorldTransform(C.Handle, F.Saved);
+  C.Font.Height := -Round(MulDiv(Abs(F.Height), 72, USER_DEFAULT_SCREEN_DPI) * USER_DEFAULT_SCREEN_DPI / 72 * TextFine);
+  FillChar(X, SizeOf(X), 0);
+  X.eM11 := 1 / TextFine;
+  X.eM22 := X.eM11;
+  ModifyWorldTransform(C.Handle, X, MWT_LEFTMULTIPLY);
+end;
+
+procedure EndFineText(C: TCanvas; const F: TFineText);
+begin
+  SetWorldTransform(C.Handle, F.Saved);
+  C.Font.Height := F.Height;
+end;{$ENDIF}
+
+{ S's width in C's font, at Android's size of it }
+function TextWidthOf(C: TCanvas; const S: string): Integer;
+{$IFNDEF ANDROID}
+var
+  F: TFineText;
+{$ENDIF}
+begin
+  {$IFNDEF ANDROID}
+  if TextCanvas <> nil then
+  begin
+    TextCanvas.Font := C.Font;
+    C := TextCanvas;
+  end;
+  if BeginFineText(C, F) then
+  begin
+    Result := (C.TextWidth(S) + TextFine div 2) div TextFine;
+    EndFineText(C, F);
+    Exit;
+  end;
+  {$ENDIF}
+  Result := C.TextWidth(S);
+end;
+
 { S in Color, its left edge at X, its middle at Y }
 procedure TextAt(C: TCanvas; X, Y: Integer; const S: string; Color: TColor);
+{$IFNDEF ANDROID}
+var
+  F: TFineText;
+  T: TPendingText;
+{$ENDIF}
 begin
   C.Brush.Style := bsClear;
   C.Font.Color := Color;
+  {$IFNDEF ANDROID}
+  if TextCanvas <> nil then
+  begin
+    T := TPendingText.Create;
+    T.X := X;
+    T.Y := Y;
+    T.Text := S;
+    T.Font := TFont.Create;
+    T.Font.PixelsPerInch := C.Font.PixelsPerInch;
+    T.Font.Assign(C.Font);
+    PendingTexts.Add(T);
+    Exit;
+  end;
+  if BeginFineText(C, F) then
+  begin
+    C.TextOut(X * TextFine, Y * TextFine - C.TextHeight('Wg') div 2, S);
+    EndFineText(C, F);
+    Exit;
+  end;
+  {$ENDIF}
   C.TextOut(X, Y - C.TextHeight('Wg') div 2, S);
 end;
 
 { S in Color, its middle at X, Y }
 procedure TextCentred(C: TCanvas; X, Y: Integer; const S: string; Color: TColor);
 begin
-  TextAt(C, X - C.TextWidth(S) div 2, Y, S, Color);
+  TextAt(C, X - TextWidthOf(C, S) div 2, Y, S, Color);
 end;
 
 procedure DrawMaterialIcon(C: TCanvas; Icon: TMaterialIcon; X, Y, Size: Integer; Color: TColor);
@@ -785,7 +1379,7 @@ begin
   if Icon = miNone then Exit;
   U := Size div 12;
   if U < 1 then U := 1;
-  C.Pen.Style := psSolid;
+  C.Pen.Style := OutlinePen;
   C.Pen.Color := Color;
   C.Pen.Width := U;
   C.Brush.Style := bsClear;
@@ -922,6 +1516,60 @@ begin
     DrawMaterialIcon(C, Icon, X, Y, 24, Color);
 end;
 
+function BadgeText(Value: Integer): string;
+begin
+  if Value <= 0 then Result := ''
+  else if Value > 999 then Result := '999+'
+  else Result := IntToStr(Value);
+end;
+
+{ the badge's text in Material's small label: 11 px }
+procedure BadgeFont(C: TCanvas);
+begin
+  C.Font.Height := -11;
+  C.Font.Style := [];
+end;
+
+function BadgeSize(C: TCanvas; Value: Integer): TPoint;
+begin
+  if Value <= 0 then
+  begin
+    Result := Point(6, 6);
+    Exit;
+  end;
+  BadgeFont(C);
+  Result := Point(TextWidthOf(C, BadgeText(Value)) + 8, 16);
+  if Result.X < 16 then Result.X := 16;
+end;
+
+procedure DrawBadge(C: TCanvas; R: TRect; Value: Integer);
+begin
+  if Value < 0 then Exit;
+  Box(C, R, RoleColor(trError), clNone, 1, (R.Bottom - R.Top) div 2);
+  if Value = 0 then Exit;
+  BadgeFont(C);
+  TextCentred(C, (R.Left + R.Right) div 2, (R.Top + R.Bottom) div 2, BadgeText(Value), RoleColor(trOnError));
+end;
+
+{ a dot at the icon's top right corner; a pill 4 px right of the icon's middle, 14 px above it }
+procedure DrawIconBadge(C: TCanvas; X, Y, Value: Integer);
+var
+  S: TPoint;
+  F: TFont;
+begin
+  if Value < 0 then Exit;
+  F := TFont.Create;
+  try
+    F.Assign(C.Font);
+    S := BadgeSize(C, Value);
+    if Value = 0 then DrawBadge(C, Rect(X + 6, Y - 12, X + 12, Y - 6), 0)
+    else DrawBadge(C, Rect(X + 4, Y - 14, X + 4 + S.X, Y + 2), Value);
+    C.Font.Assign(F);
+  finally
+    F.Free;
+  end;
+end;
+
 { a chip in R: its kind's frame or fill, a check mark in front when Checked (a filter chip), its Icon in front, an input
   chip's x at the right; in Colors over the roles, its text in Font's colour }
 procedure DrawChip(C: TCanvas; R: TRect; const Text: string; Kind: TChipKind; Checked: Boolean; Icon: TMaterialIcon;
@@ -968,7 +1616,7 @@ end;
 { a chip's width for Text: its padding, a mark or icon in front, an input chip's x }
 function ChipWidth(C: TCanvas; const Text: string; Kind: TChipKind; Checked: Boolean; Icon: TMaterialIcon): Integer;
 begin
-  Result := C.TextWidth(Text) + 32;
+  Result := TextWidthOf(C, Text) + 32;
   if (Checked and (Kind = chFilter)) or (Icon <> miNone) then Inc(Result, 18);
   if Kind = chInput then Inc(Result, 26);
 end;
@@ -1134,6 +1782,9 @@ end;
 
 destructor TMaterialControl.Destroy;
 begin
+  {$IFNDEF ANDROID}
+  DropPicture;
+  {$ENDIF}
   FColors.Free;
   inherited Destroy;
 end;
@@ -1198,6 +1849,340 @@ begin
   DrawMaterialIcon(Canvas, Icon, X, Y, Size, Color);
 end;
 
+function TMaterialControl.TakesChecked: Boolean;
+begin
+  Result := False;
+end;
+
+function TMaterialControl.GetCheckedState: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TMaterialControl.SetCheckedState(Value: Boolean);
+begin
+end;
+
+function TMaterialControl.TakesImageIndex: Boolean;
+begin
+  Result := False;
+end;
+
+function TMaterialControl.GetImageIndexState: Integer;
+begin
+  Result := -1;
+end;
+
+procedure TMaterialControl.SetImageIndexState(Value: Integer);
+begin
+end;
+
+{ as Delphi 7's buttons: CheckDefaults (the action set while the form is read) - only what the control leaves at its
+  default }
+procedure TMaterialControl.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+begin
+  inherited ActionChange(Sender, CheckDefaults);
+  if not (Sender is TCustomAction) then Exit;
+  if TakesChecked and (not CheckDefaults or not GetCheckedState) then
+    SetCheckedState(TCustomAction(Sender).Checked);
+  if TakesImageIndex and (not CheckDefaults or (GetImageIndexState = -1)) then
+    SetImageIndexState(TCustomAction(Sender).ImageIndex);
+end;
+
+{$IFDEF ANDROID}
+function TMaterialControl.GetActionLinkClass: TActionLinkClass;
+{$ELSE}
+function TMaterialControl.GetActionLinkClass: TControlActionLinkClass;
+{$ENDIF}
+begin
+  Result := TMaterialActionLink;
+end;
+
+{ ---- TMaterialActionLink ---- }
+
+function TMaterialActionLink.IsCheckedLinked: Boolean;
+begin
+  Result := inherited IsCheckedLinked and TMaterialControl(FClient).TakesChecked and
+    (TMaterialControl(FClient).GetCheckedState = (Action as TCustomAction).Checked);
+end;
+
+function TMaterialActionLink.IsImageIndexLinked: Boolean;
+begin
+  Result := inherited IsImageIndexLinked and TMaterialControl(FClient).TakesImageIndex and
+    (TMaterialControl(FClient).GetImageIndexState = (Action as TCustomAction).ImageIndex);
+end;
+
+procedure TMaterialActionLink.SetChecked(Value: Boolean);
+begin
+  if IsCheckedLinked then TMaterialControl(FClient).SetCheckedState(Value);
+end;
+
+procedure TMaterialActionLink.SetImageIndex(Value: Integer);
+begin
+  if IsImageIndexLinked then TMaterialControl(FClient).SetImageIndexState(Value);
+end;
+
+function TMaterialControl.AreaWidth: Integer;
+begin
+  Result := FromPx(Width);
+end;
+
+function TMaterialControl.AreaHeight: Integer;
+begin
+  Result := FromPx(Height);
+end;
+
+function TMaterialControl.Px(Value: Integer): Integer;
+begin
+  Result := ToPixels(Self, Value);
+end;
+
+function TMaterialControl.FromPx(Value: Integer): Integer;
+begin
+  {$IFDEF ANDROID}
+  Result := Value;
+  {$ELSE}
+  Result := MulDiv(Value, USER_DEFAULT_SCREEN_DPI, GetControlDpi(Self));
+  {$ENDIF}
+end;
+
+function TMaterialControl.FontPixels: Integer;
+begin
+  {$IFDEF ANDROID}
+  Result := -Font.Height;
+  {$ELSE}
+  Result := FromPx(Abs(Font.Height));
+  {$ENDIF}
+end;
+
+function TMaterialControl.FontPoints: Integer;
+begin
+  {$IFDEF ANDROID}
+  Result := Font.Size;
+  {$ELSE}
+  Result := MulDiv(FontPixels, 72, USER_DEFAULT_SCREEN_DPI);
+  {$ENDIF}
+end;
+
+procedure TMaterialControl.SetFontPoints(C: TCanvas; Points: Integer);
+begin
+  {$IFDEF ANDROID}
+  C.Font.Size := Points;
+  {$ELSE}
+  C.Font.Height := -MulDiv(Points, USER_DEFAULT_SCREEN_DPI, 72);
+  {$ENDIF}
+end;
+
+procedure TMaterialControl.UseFont(C: TCanvas);
+begin
+  C.Font := Font;
+  {$IFNDEF ANDROID}
+  if DrawnOtherwise(Font.Name) then C.Font.Name := TextFace;
+  C.Font.Height := -FontPixels;
+  {$ENDIF}
+end;
+
+{$IFNDEF ANDROID}
+{ a 32-bit top-down DIB of W x H pixels: its bitmap (0: none) and its bits }
+function MakeDib(DC: HDC; W, H: Integer; var Bits: Pointer): HBITMAP;
+var
+  Info: TBitmapInfo;
+begin
+  FillChar(Info, SizeOf(Info), 0);
+  Info.bmiHeader.biSize := SizeOf(Info.bmiHeader);
+  Info.bmiHeader.biWidth := W;
+  Info.bmiHeader.biHeight := -H;
+  Info.bmiHeader.biPlanes := 1;
+  Info.bmiHeader.biBitCount := 32;
+  Info.bmiHeader.biCompression := BI_RGB;
+  Bits := nil;
+  Result := CreateDIBSection(DC, Info, DIB_RGB_COLORS, Bits, 0, 0);
+end;
+
+{ what the parent shows under the control: with the visual styles a parent that draws its own parent's background (a
+  themed tab sheet, a panel with ParentBackground) shows another colour than its Color - the pixel at the control's top
+  left as the parent paints it; else the parent's Color }
+function TMaterialControl.ParentGround: TColor;
+var
+  Mem: HDC;
+  Dib, Old: HBITMAP;
+  Bits: Pointer;
+  R: TRect;
+begin
+  Result := GroundOf(Self);
+  if (Parent = nil) or not HandleAllocated or not ThemeServices.ThemesEnabled or
+    not (csParentBackground in Parent.ControlStyle) then Exit;
+  Mem := CreateCompatibleDC(0);
+  Dib := MakeDib(Mem, 1, 1, Bits);
+  if Dib = 0 then
+  begin
+    DeleteDC(Mem);
+    Exit;
+  end;
+  Old := SelectObject(Mem, Dib);
+  try
+    R := Rect(0, 0, 1, 1);
+    ThemeServices.DrawParentBackground(Handle, Mem, nil, False, @R);
+    GdiFlush;
+    with PBGRAArray(Bits)[0] do Result := TColor(R or (G shl 8) or (B shl 16));
+  finally
+    SelectObject(Mem, Old);
+    DeleteObject(Dib);
+    DeleteDC(Mem);
+  end;
+end;
+
+procedure TMaterialControl.DropPicture;
+begin
+  if FPicture <> 0 then DeleteObject(FPicture);
+  FPicture := 0;
+  FPictureBits := nil;
+  FPictureDpi := 0;
+end;
+
+procedure TMaterialControl.Invalidate;
+begin
+  DropPicture;
+  inherited Invalidate;
+end;
+
+procedure TMaterialControl.PaintWindow(DC: HDC);
+var
+  W, H, SW, SH, Dpi, I: Integer;
+  Mem, TextDC: HDC;
+  Dib, TextDib, Old, TextOld: HBITMAP;
+  Info: TBitmapInfo;
+  Bits, TextBits: Pointer;
+  X: TXForm;
+  Texts: TList;
+  SavedCanvas, Pixels: TCanvas;
+  T: TPendingText;
+  Under: TColor;
+begin
+  W := Width;
+  H := Height;
+  if (W <= 0) or (H <= 0) then Exit;
+  Dpi := GetControlDpi(Self);
+  Under := ParentGround;
+  if (FPicture <> 0) and ((FPictureW <> W) or (FPictureH <> H) or (FPictureDpi <> Dpi) or (FPictureGround <> Under)) then
+    DropPicture;
+  if FPicture = 0 then
+  begin
+    SW := W * Supersample;
+    SH := H * Supersample;
+    Dib := MakeDib(DC, SW, SH, Bits);
+    if Dib = 0 then Exit;
+    { the control's pixels, where the averaged shapes go and the texts are drawn: the picture kept }
+    TextDib := MakeDib(DC, W, H, TextBits);
+    if TextDib = 0 then
+    begin
+      DeleteObject(Dib);
+      Exit;
+    end;
+    Mem := CreateCompatibleDC(DC);
+    Old := SelectObject(Mem, Dib);
+    TextDC := CreateCompatibleDC(DC);
+    TextOld := SelectObject(TextDC, TextDib);
+    SavedCanvas := TextCanvas;
+    Texts := PendingTexts;
+    Pixels := TCanvas.Create;
+    PendingTexts := TList.Create;
+    FGround := Under;
+    FGroundKnown := True;
+    try
+      { the control's 96-DPI units at Supersample pixels each for the shapes, at its pixels for the texts }
+      FillChar(X, SizeOf(X), 0);
+      X.eM11 := Dpi / USER_DEFAULT_SCREEN_DPI;
+      X.eM22 := X.eM11;
+      SetGraphicsMode(TextDC, GM_ADVANCED);
+      SetWorldTransform(TextDC, X);
+      Pixels.Handle := TextDC;
+      X.eM11 := X.eM11 * Supersample;
+      X.eM22 := X.eM11;
+      SetGraphicsMode(Mem, GM_ADVANCED);
+      SetWorldTransform(Mem, X);
+      TextCanvas := Pixels;
+      Canvas.Lock;
+      try
+        Canvas.Handle := Mem;
+        try
+          Canvas.Brush.Style := bsSolid;
+          Canvas.Brush.Color := Ground;
+          Canvas.FillRect(Rect(0, 0, AreaWidth + 1, AreaHeight + 1));
+          Paint;
+        finally
+          Canvas.Handle := 0;
+        end;
+      finally
+        Canvas.Unlock;
+      end;
+      TextCanvas := nil;
+      GdiFlush;
+      { GDI leaves the alpha 0: opaque, as ResampleBGRA's premultiplied colours want }
+      for I := 0 to SW * SH - 1 do PBGRAArray(Bits)[I].A := 255;
+      ResampleBGRA(PBGRAArray(Bits), SW, SH, PBGRAArray(TextBits), W, H);
+      for I := 0 to PendingTexts.Count - 1 do
+      begin
+        T := PendingTexts[I];
+        Pixels.Font := T.Font;
+        TextAt(Pixels, T.X, T.Y, T.Text, T.Font.Color);
+      end;
+      Pixels.Handle := 0;
+      GdiFlush;
+      { what Paint itself invalidated (an edit placed) changes nothing of the picture: it is kept }
+      DropPicture;
+      FPicture := TextDib;
+      FPictureBits := TextBits;
+      FPictureW := W;
+      FPictureH := H;
+      FPictureDpi := Dpi;
+      FPictureGround := Under;
+      TextDib := 0;
+    finally
+      FGroundKnown := False;
+      for I := 0 to PendingTexts.Count - 1 do TObject(PendingTexts[I]).Free;
+      PendingTexts.Free;
+      PendingTexts := Texts;
+      TextCanvas := SavedCanvas;
+      Pixels.Free;
+      SelectObject(TextDC, TextOld);
+      DeleteDC(TextDC);
+      if TextDib <> 0 then DeleteObject(TextDib);
+      SelectObject(Mem, Old);
+      DeleteDC(Mem);
+      DeleteObject(Dib);
+    end;
+  end;
+  FillChar(Info, SizeOf(Info), 0);
+  Info.bmiHeader.biSize := SizeOf(Info.bmiHeader);
+  Info.bmiHeader.biWidth := W;
+  Info.bmiHeader.biHeight := -H;
+  Info.bmiHeader.biPlanes := 1;
+  Info.bmiHeader.biBitCount := 32;
+  Info.bmiHeader.biCompression := BI_RGB;
+  SetDIBitsToDevice(DC, 0, 0, W, H, 0, 0, 0, H, FPictureBits, Info, DIB_RGB_COLORS);
+end;
+
+procedure TMaterialControl.WndProc(var Message: TMessage);
+var
+  Dpi: Integer;
+begin
+  if (Message.Msg >= WM_MOUSEMOVE) and (Message.Msg <= WM_MBUTTONDBLCLK) and not (csDesigning in ComponentState) then
+  begin
+    Dpi := GetControlDpi(Self);
+    if Dpi <> USER_DEFAULT_SCREEN_DPI then
+      with TWMMouse(Message) do
+      begin
+        XPos := MulDiv(XPos, USER_DEFAULT_SCREEN_DPI, Dpi);
+        YPos := MulDiv(YPos, USER_DEFAULT_SCREEN_DPI, Dpi);
+      end;
+  end;
+  { the system's colours or the visual style changed: the picture made again }
+  if (Message.Msg = WM_THEMECHANGED) or (Message.Msg = WM_SYSCOLORCHANGE) or (Message.Msg = CM_SYSCOLORCHANGE) then
+    DropPicture;
+  inherited WndProc(Message);
+end;
+{$ENDIF}
 {$IFDEF ANDROID}
 procedure TMaterialControl.UpdateView;
 begin
@@ -1218,7 +2203,7 @@ end;
 procedure TMaterialControl.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
   inherited MouseUp(Button, Shift, X, Y);
-  if Enabled and (X >= 0) and (Y >= 0) and (X < Width) and (Y < Height) then Click;
+  if Enabled and (X >= 0) and (Y >= 0) and (X < AreaWidth) and (Y < AreaHeight) then Click;
 end;
 {$ELSE}
 procedure TMaterialControl.CMTextChanged(var Message: TMessage);
@@ -1256,6 +2241,21 @@ begin
   inherited Click;
 end;
 
+function TSwitch.TakesChecked: Boolean;
+begin
+  Result := True;
+end;
+
+function TSwitch.GetCheckedState: Boolean;
+begin
+  Result := FChecked;
+end;
+
+procedure TSwitch.SetCheckedState(Value: Boolean);
+begin
+  Checked := Value;
+end;
+
 { the track 52 x 32 at the right (taLeftJustify) or the left, the thumb 16 across when off, 24 when on }
 procedure TSwitch.Paint;
 var
@@ -1264,10 +2264,10 @@ var
   L, T, X, R, TextX: Integer;
 begin
   C := Canvas;
-  C.Font := Font;
+  UseFont(C);
   Ground := GroundOf(Self);
-  if FAlignment = taLeftJustify then L := Width - 52 else L := 0;
-  T := (Height - 32) div 2;
+  if FAlignment = taLeftJustify then L := AreaWidth - 52 else L := 0;
+  T := (AreaHeight - 32) div 2;
   if FChecked then
   begin
     Track := Colors.AccentOr(trPrimary);
@@ -1303,7 +2303,7 @@ begin
   if FChecked then DrawMaterialIcon(C, miCheck, X, T + 16, 16, Track);
   if Caption = '' then Exit;
   if FAlignment = taLeftJustify then TextX := 0 else TextX := 52 + 12;
-  TextAt(C, TextX, Height div 2, Caption, Ink);
+  TextAt(C, TextX, AreaHeight div 2, Caption, Ink);
 end;
 
 { ---- TSlider ---- }
@@ -1344,7 +2344,7 @@ end;
 { the thumb's middle: the track runs from 10 to Width - 10 }
 function TSlider.ThumbX: Integer;
 begin
-  if FMax > FMin then Result := 10 + (Width - 20) * (FPosition - FMin) div (FMax - FMin) else Result := 10;
+  if FMax > FMin then Result := 10 + (AreaWidth - 20) * (FPosition - FMin) div (FMax - FMin) else Result := 10;
 end;
 
 { the position under X, to a step of Frequency }
@@ -1352,8 +2352,8 @@ procedure TSlider.MoveTo(X: Integer);
 var
   V: Integer;
 begin
-  if Width <= 20 then Exit;
-  V := FMin + Round((X - 10) * (FMax - FMin) / (Width - 20));
+  if AreaWidth <= 20 then Exit;
+  V := FMin + Round((X - 10) * (FMax - FMin) / (AreaWidth - 20));
   if FFrequency > 0 then V := FMin + Round((V - FMin) / FFrequency) * FFrequency;
   Position := V;
 end;
@@ -1390,25 +2390,25 @@ var
   S: string;
 begin
   C := Canvas;
-  C.Font := Font;
+  UseFont(C);
   Ground := GroundOf(Self);
-  Mid := Height div 2;
+  Mid := AreaHeight div 2;
   X := ThumbX;
   if Enabled then Active := Colors.AccentOr(trPrimary) else Active := Mix(RoleColor(trOnSurface), Ground, 38);
   Rest := Mix(Active, Ground, 24);
-  Box(C, Rect(10, Mid - 2, Width - 10, Mid + 2), Rest, clNone, 1, 2);
+  Box(C, Rect(10, Mid - 2, AreaWidth - 10, Mid + 2), Rest, clNone, 1, 2);
   Box(C, Rect(10, Mid - 2, X, Mid + 2), Active, clNone, 1, 2);
   Box(C, Rect(X - 10, Mid - 10, X + 10, Mid + 10), Active, clNone, 1, 10);
   if not (FDragging and FShowValue) then Exit;
   S := IntToStr(FPosition);
-  C.Font.Size := Font.Size * 3 div 4 + 1;
+  SetFontPoints(C, FontPoints * 3 div 4 + 1);
   Box(C, Rect(X - 14, Mid - 44, X + 14, Mid - 16), Active, clNone, 1, 14);
   TextCentred(C, X, Mid - 30, S, Colors.OnAccentOr(trOnPrimary));
 end;
 
-{ ---- TTextField ---- }
+{ ---- TMaterialEditControl ---- }
 
-constructor TTextField.Create(AOwner: TComponent);
+constructor TMaterialEditControl.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FEdit := TEdit.Create(Self);
@@ -1420,87 +2420,135 @@ begin
   FEdit.OnExit := EditExit;
   FEdit.OnChange := EditChange;
   FEdit.Parent := Self;
-  SetBounds(Left, Top, 220, 56);
 end;
 
-{ the floating label's height: three quarters of the font's line }
-function TTextField.LabelHeight: Integer;
-begin
-  Result := (-Font.Height * 3 div 4) + 4;
-  if Result < 8 then Result := 8;
-end;
-
-procedure TTextField.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
+procedure TMaterialEditControl.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
 begin
   inherited SetBounds(ALeft, ATop, AWidth, AHeight);
-  PlaceEdit;
+  if FEdit <> nil then PlaceEdit;
 end;
 
-{ the edit in the frame under the floating label's line. A Windows edit paints its ground over the label that lies in
-  its place while it does not float: there it has no width until it floats, and still takes the focus }
-procedure TTextField.PlaceEdit;
+procedure TMaterialEditControl.PutEdit(X, Top, Bottom, W: Integer);
 var
-  Top0, H, W: Integer;
+  H{$IFNDEF ANDROID}, T, B{$ENDIF}: Integer;
+  {$IFNDEF ANDROID}
+  DC: HDC;
+  Old: HFONT;
+  M: TTextMetric;
+  {$ENDIF}
 begin
-  if FEdit = nil then Exit;
-  Top0 := LabelHeight div 2;
-  H := -Font.Height + 8;
-  W := Width - 32;
-  { ANDROID}
-  if (Caption <> '') and not Floating then W := 0;
-  {}
-  FEdit.SetBounds(16, Top0 + (Height - Top0 - H) div 2, W, H);
+  {$IFDEF ANDROID}
+  H := FontPixels + 8;
+  FEdit.SetBounds(X, Top + (Bottom - Top - H) div 2, W, H);
+  {$ELSE}
+  FEdit.Font := Font;
+  if DrawnOtherwise(Font.Name) then FEdit.Font.Name := TextFace;
+  FEdit.Font.Color := TextColorOf(trOnSurface);
+  DC := GetDC(0);
+  Old := SelectObject(DC, FEdit.Font.Handle);
+  GetTextMetrics(DC, M);
+  SelectObject(DC, Old);
+  ReleaseDC(0, DC);
+  H := M.tmHeight;
+  T := Px(Top);
+  B := Px(Bottom);
+  FEdit.SetBounds(Px(X), T + (B - T - H) div 2, Px(W), H);
+  {$ENDIF}
 end;
 
 {$IFNDEF ANDROID}
-procedure TTextField.CMTextChanged(var Message: TMessage);
+procedure TMaterialEditControl.CMTextChanged(var Message: TMessage);
 begin
   inherited;
   PlaceEdit;
 end;
+
+procedure TMaterialEditControl.CMFontChanged(var Message: TMessage);
+begin
+  inherited;
+  if FEdit <> nil then PlaceEdit;
+end;
 {$ENDIF}
 
-function TTextField.GetText: string;
+function TMaterialEditControl.GetText: string;
 begin
   Result := FEdit.Text;
 end;
 
-procedure TTextField.SetText(const Value: string);
+procedure TMaterialEditControl.SetText(const Value: string);
 begin
   FEdit.Text := Value;
   PlaceEdit;
   Redraw;
 end;
 
-procedure TTextField.EditEnter(Sender: TObject);
+procedure TMaterialEditControl.EditEnter(Sender: TObject);
 begin
-  FFocused := True;
+  FEditFocused := True;
   PlaceEdit;
   Redraw;
 end;
 
-procedure TTextField.EditExit(Sender: TObject);
+procedure TMaterialEditControl.EditExit(Sender: TObject);
 begin
-  FFocused := False;
+  FEditFocused := False;
   PlaceEdit;
   Redraw;
 end;
 
-procedure TTextField.EditChange(Sender: TObject);
+procedure TMaterialEditControl.EditChange(Sender: TObject);
 begin
+  TextChanged;
+end;
+
+procedure TMaterialEditControl.TextChanged;
+begin
+  PlaceEdit;
   Redraw;
   if Assigned(FOnChange) then FOnChange(Self);
 end;
 
-function TTextField.Floating: Boolean;
-begin
-  Result := FFocused or (FEdit.Text <> '');
-end;
-
-procedure TTextField.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure TMaterialEditControl.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
   inherited MouseDown(Button, Shift, X, Y);
-  if Enabled and FEdit.CanFocus then FEdit.SetFocus;
+  if Enabled and FocusAt(X, Y) and FEdit.CanFocus then FEdit.SetFocus;
+end;
+
+function TMaterialEditControl.FocusAt(X, Y: Integer): Boolean;
+begin
+  Result := True;
+end;
+
+{ ---- TTextField ---- }
+
+constructor TTextField.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SetBounds(Left, Top, 220, 56);
+end;
+
+{ the floating label's height: three quarters of the font's line }
+function TTextField.LabelHeight: Integer;
+begin
+  Result := (FontPixels * 3 div 4) + 4;
+  if Result < 8 then Result := 8;
+end;
+
+{ the edit in the frame under the floating label's line. A Windows edit paints its ground over the label that lies in
+  its place while it does not float: there it has no width until it floats, and still takes the focus }
+procedure TTextField.PlaceEdit;
+var
+  Top0, W: Integer;
+begin
+  Top0 := LabelHeight div 2;
+  W := AreaWidth - 32;
+  if (Caption <> '') and not Floating then W := 0;
+  PutEdit(16, Top0, AreaHeight, W);
+end;
+
+function TTextField.Floating: Boolean;
+begin
+  Result := EditFocused or (Text <> '');
 end;
 
 { the frame from the floating label's middle down, 4 px corners, 2 px of the primary colour while focused; the label in
@@ -1512,42 +2560,160 @@ var
   Top0, W: Integer;
 begin
   C := Canvas;
-  C.Font := Font;
+  UseFont(C);
   Ground := Colors.SurfaceOr(GroundOf(Self));
   C.Brush.Style := bsSolid;
   C.Brush.Color := Ground;
-  C.FillRect(Rect(0, 0, Width, Height));
+  C.FillRect(Rect(0, 0, AreaWidth, AreaHeight));
   Top0 := LabelHeight div 2;
   if not Enabled then
   begin
     Edge := Mix(RoleColor(trOnSurface), Ground, 12);
     Ink := Mix(RoleColor(trOnSurface), Ground, 38);
-    Box(C, Rect(0, Top0, Width, Height), clNone, Edge, 1, 4);
+    Box(C, Rect(0, Top0, AreaWidth, AreaHeight), clNone, Edge, 1, 4);
   end
-  else if FFocused then
+  else if EditFocused then
   begin
     Edge := Colors.AccentOr(trPrimary);
     Ink := Edge;
-    Box(C, Rect(1, Top0 + 1, Width - 1, Height - 1), clNone, Edge, 2, 4);
+    Box(C, Rect(1, Top0 + 1, AreaWidth - 1, AreaHeight - 1), clNone, Edge, 2, 4);
   end
   else
   begin
     Edge := RoleColor(trOutline);
     Ink := TextColorOf(trOnSurfaceVariant);
-    Box(C, Rect(0, Top0, Width, Height), clNone, Edge, 1, 4);
+    Box(C, Rect(0, Top0, AreaWidth, AreaHeight), clNone, Edge, 1, 4);
   end;
   if Caption = '' then Exit;
   if Floating then
   begin
-    C.Font.Size := Font.Size * 3 div 4 + 1;
-    W := C.TextWidth(Caption);
+    SetFontPoints(C, FontPoints * 3 div 4 + 1);
+    W := TextWidthOf(C, Caption);
     C.Brush.Style := bsSolid;
     C.Brush.Color := Ground;
     C.FillRect(Rect(12, 0, 16 + W + 4, Top0 + 3));
     TextAt(C, 16, Top0, Caption, Ink);
   end
   else
-    TextAt(C, 16, FEdit.Top + FEdit.Height div 2, Caption, Ink);
+    TextAt(C, 16, FromPx(Edit.Top + Edit.Height div 2), Caption, Ink);
+end;
+
+{ ---- TSearchBar ---- }
+
+constructor TSearchBar.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FLeadingIcon := miSearch;
+  {$IFNDEF ANDROID}
+  Edit.ParentColor := False;
+  {$ENDIF}
+  Edit.OnKeyPress := EditKeyPress;
+  SetBounds(Left, Top, 320, 56);
+end;
+
+procedure TSearchBar.SetLeadingIcon(Value: TMaterialIcon);
+begin
+  FLeadingIcon := Value;
+  Redraw;
+end;
+
+{ the edit between the leading icon's 56 px and the x's 52. On Windows it has no width while the hint shows in its place
+  (a Windows edit paints its ground over it); on Android it keeps it - its ground is clear, the hint shows through it, and
+  a tap on it gives it the focus as Android's own edit takes it. There the edit's view gets the keyboard's search key
+  once it is made }
+procedure TSearchBar.PlaceEdit;
+var
+  W: Integer;
+begin
+  W := AreaWidth - 56 - 52;
+  {$IFNDEF ANDROID}
+  if (Text = '') and not EditFocused then W := 0;
+  {$ENDIF}
+  PutEdit(56, 0, AreaHeight, W);
+  {$IFDEF ANDROID}
+  if not FKeySet and (Edit.View <> nil) then
+  begin
+    { EditorInfo.IME_ACTION_SEARCH }
+    JTextView(Edit.View).setImeOptions(3);
+    JTextView(Edit.View).setOnEditorActionListener(Self);
+    FKeySet := True;
+  end;
+  {$ENDIF}
+end;
+
+function TSearchBar.FocusAt(X, Y: Integer): Boolean;
+begin
+  Result := (X >= 48) and ((Text = '') or (X < AreaWidth - 48));
+end;
+
+{ the leading icon's tap: OnLeadingClick; the x's: the query cleared }
+procedure TSearchBar.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseDown(Button, Shift, X, Y);
+  if not Enabled then Exit;
+  if X < 48 then
+  begin
+    if Assigned(FOnLeadingClick) then FOnLeadingClick(Self);
+  end
+  else if (Text <> '') and (X >= AreaWidth - 48) then Text := '';
+end;
+
+procedure TSearchBar.Search;
+begin
+  if Assigned(FOnSearch) then FOnSearch(Self);
+end;
+
+procedure TSearchBar.EditKeyPress(Sender: TObject; var Key: Char);
+begin
+  if Key = #13 then
+  begin
+    Key := #0;
+    Search;
+  end;
+end;
+
+{$IFDEF ANDROID}
+{ the soft keyboard's search key (a keyboard's Enter is the edit's key press, taken there) }
+function TSearchBar.onEditorAction(V: JTextView; ActionId: Integer; E: JKeyEvent): Boolean;
+begin
+  Result := ActionId = 3;
+  if Result then Search;
+end;
+{$ENDIF}
+
+{ the high surface container's pill, the leading icon 16 px in, the hint or the query from 56 px, the x 16 px from the
+  right while there is a query }
+procedure TSearchBar.Paint;
+var
+  C: TCanvas;
+  Ground, Fill, Ink: TColor;
+  Mid: Integer;
+begin
+  C := Canvas;
+  UseFont(C);
+  Ground := GroundOf(Self);
+  C.Brush.Style := bsSolid;
+  C.Brush.Color := Ground;
+  C.FillRect(Rect(0, 0, AreaWidth, AreaHeight));
+  Fill := Colors.SurfaceOr(RoleColor(trSurfaceContainerHigh));
+  Ink := TextColorOf(trOnSurfaceVariant);
+  if not Enabled then
+  begin
+    Fill := Mix(RoleColor(trOnSurface), Ground, 12);
+    Ink := Mix(RoleColor(trOnSurface), Ground, 38);
+  end;
+  {$IFNDEF ANDROID}
+  if Edit.Color <> Fill then Edit.Color := Fill;
+  {$ENDIF}
+  Box(C, Rect(0, 0, AreaWidth, AreaHeight), Fill, clNone, 1, AreaHeight div 2);
+  Mid := AreaHeight div 2;
+  DrawMaterialIcon(C, FLeadingIcon, 28, Mid, 24, Ink);
+  if Text <> '' then DrawMaterialIcon(C, miClose, AreaWidth - 28, Mid, 24, Ink)
+  {$IFDEF ANDROID}
+  else TextAt(C, 56, Mid, Caption, Ink);
+  {$ELSE}
+  else if Edit.Width = 0 then TextAt(C, 56, Mid, Caption, Ink);
+  {$ENDIF}
 end;
 
 { ---- TCard ---- }
@@ -1579,17 +2745,17 @@ begin
   Ground := GroundOf(Self);
   C.Brush.Style := bsSolid;
   C.Brush.Color := Ground;
-  C.FillRect(Rect(0, 0, Width, Height));
+  C.FillRect(Rect(0, 0, AreaWidth, AreaHeight));
   case FKind of
     ckElevated:
       begin
-        R := Rect(0, 0, Width, Height - 2);
+        R := Rect(0, 0, AreaWidth, AreaHeight - 2);
         Shadow(C, R, Ground, 12);
         Box(C, R, Colors.SurfaceOr(RoleColor(trSurfaceContainerLow)), clNone, 1, 12);
       end;
-    ckFilled: Box(C, Rect(0, 0, Width, Height), Colors.SurfaceOr(RoleColor(trSurfaceContainerHighest)), clNone, 1, 12);
+    ckFilled: Box(C, Rect(0, 0, AreaWidth, AreaHeight), Colors.SurfaceOr(RoleColor(trSurfaceContainerHighest)), clNone, 1, 12);
   else
-    Box(C, Rect(0, 0, Width, Height), Colors.SurfaceOr(RoleColor(trSurface)), RoleColor(trOutlineVariant), 1, 12);
+    Box(C, Rect(0, 0, AreaWidth, AreaHeight), Colors.SurfaceOr(RoleColor(trSurface)), RoleColor(trOutlineVariant), 1, 12);
   end;
 end;
 
@@ -1614,6 +2780,21 @@ begin
   Redraw;
 end;
 
+function TChip.TakesChecked: Boolean;
+begin
+  Result := FKind = chFilter;
+end;
+
+function TChip.GetCheckedState: Boolean;
+begin
+  Result := FChecked;
+end;
+
+procedure TChip.SetCheckedState(Value: Boolean);
+begin
+  Checked := Value;
+end;
+
 procedure TChip.SetIcon(Value: TMaterialIcon);
 begin
   FIcon := Value;
@@ -1629,7 +2810,7 @@ end;
 { a tap: an input chip's x removes it (OnRemove), a filter chip turns; then OnClick }
 procedure TChip.Click;
 begin
-  if (FKind = chInput) and (FDownX >= Width - 30) then
+  if (FKind = chInput) and (FDownX >= AreaWidth - 30) then
   begin
     if Assigned(FOnRemove) then FOnRemove(Self);
     Exit;
@@ -1644,10 +2825,65 @@ var
   T: Integer;
 begin
   C := Canvas;
-  C.Font := Font;
-  T := (Height - 32) div 2;
+  UseFont(C);
+  T := (AreaHeight - 32) div 2;
   if T < 0 then T := 0;
-  DrawChip(C, Rect(0, T, Width, T + 32), Caption, FKind, FChecked, FIcon, Enabled, GroundOf(Self), Colors, Font);
+  DrawChip(C, Rect(0, T, AreaWidth, T + 32), Caption, FKind, FChecked, FIcon, Enabled, GroundOf(Self), Colors, Font);
+end;
+
+{ ---- TMaterialChoice ---- }
+
+function TMaterialChoice.GetChecked(Index: Integer): Boolean;
+begin
+  Result := (Index >= 0) and (Index < Length(FChecks)) and FChecks[Index];
+end;
+
+{ an index past the checks' end - set from the form's file before the items - makes room for it }
+procedure TMaterialChoice.SetChecked(Index: Integer; Value: Boolean);
+var
+  I: Integer;
+begin
+  if Index < 0 then Exit;
+  if Index >= Length(FChecks) then SetLength(FChecks, Index + 1);
+  if Value and not FMultiSelect then
+    for I := 0 to Length(FChecks) - 1 do FChecks[I] := False;
+  FChecks[Index] := Value;
+  Redraw;
+end;
+
+{ the first item checked (-1: none) }
+function TMaterialChoice.GetItemIndex: Integer;
+var
+  I, N: Integer;
+begin
+  Result := -1;
+  N := Length(FChecks);
+  if N > ItemCount then N := ItemCount;
+  for I := 0 to N - 1 do
+    if FChecks[I] then
+    begin
+      Result := I;
+      Exit;
+    end;
+end;
+
+procedure TMaterialChoice.SetItemIndex(Value: Integer);
+var
+  I: Integer;
+begin
+  for I := 0 to Length(FChecks) - 1 do FChecks[I] := False;
+  if Value >= 0 then SetChecked(Value, True) else Redraw;
+end;
+
+procedure TMaterialChoice.ItemsChanged(Sender: TObject);
+begin
+  Redraw;
+end;
+
+procedure TMaterialChoice.Toggle(Index: Integer);
+begin
+  SetChecked(Index, not GetChecked(Index) or not FMultiSelect);
+  if Assigned(FOnChange) then FOnChange(Self);
 end;
 
 { ---- TChipGroup ---- }
@@ -1675,49 +2911,9 @@ begin
   FItems.Assign(Value);
 end;
 
-procedure TChipGroup.ItemsChanged(Sender: TObject);
+function TChipGroup.ItemCount: Integer;
 begin
-  SetLength(FChecks, 0);
-  SetLength(FChecks, FItems.Count);
-  Redraw;
-end;
-
-function TChipGroup.GetChecked(Index: Integer): Boolean;
-begin
-  Result := (Index >= 0) and (Index < Length(FChecks)) and FChecks[Index];
-end;
-
-procedure TChipGroup.SetChecked(Index: Integer; Value: Boolean);
-var
-  I: Integer;
-begin
-  if (Index < 0) or (Index >= Length(FChecks)) then Exit;
-  if Value and not FMultiSelect then
-    for I := 0 to Length(FChecks) - 1 do FChecks[I] := False;
-  FChecks[Index] := Value;
-  Redraw;
-end;
-
-{ the first item checked (-1: none) }
-function TChipGroup.GetItemIndex: Integer;
-var
-  I: Integer;
-begin
-  Result := -1;
-  for I := 0 to Length(FChecks) - 1 do
-    if FChecks[I] then
-    begin
-      Result := I;
-      Exit;
-    end;
-end;
-
-procedure TChipGroup.SetItemIndex(Value: Integer);
-var
-  I: Integer;
-begin
-  for I := 0 to Length(FChecks) - 1 do FChecks[I] := I = Value;
-  Redraw;
+  Result := FItems.Count;
 end;
 
 { the chips in rows from the left, 8 px apart, a row 40 px below the last }
@@ -1728,7 +2924,7 @@ var
   Ground: TColor;
 begin
   C := Canvas;
-  C.Font := Font;
+  UseFont(C);
   Ground := GroundOf(Self);
   SetLength(FRects, FItems.Count);
   X := 0;
@@ -1736,7 +2932,7 @@ begin
   for I := 0 to FItems.Count - 1 do
   begin
     W := ChipWidth(C, FItems[I], chFilter, GetChecked(I), miNone);
-    if (X > 0) and (X + W > Width) then
+    if (X > 0) and (X + W > AreaWidth) then
     begin
       X := 0;
       Inc(Y, 40);
@@ -1756,8 +2952,7 @@ begin
   for I := 0 to Length(FRects) - 1 do
     if (X >= FRects[I].Left) and (X < FRects[I].Right) and (Y >= FRects[I].Top) and (Y < FRects[I].Bottom) then
     begin
-      SetChecked(I, not GetChecked(I) or not FMultiSelect);
-      if Assigned(FOnChange) then FOnChange(Self);
+      Toggle(I);
       Exit;
     end;
 end;
@@ -1792,6 +2987,21 @@ begin
   Redraw;
 end;
 
+function TFloatingActionButton.TakesImageIndex: Boolean;
+begin
+  Result := True;
+end;
+
+function TFloatingActionButton.GetImageIndexState: Integer;
+begin
+  Result := FImageIndex;
+end;
+
+procedure TFloatingActionButton.SetImageIndexState(Value: Integer);
+begin
+  ImageIndex := Value;
+end;
+
 {$IFNDEF ANDROID}
 procedure TFloatingActionButton.Notification(AComponent: TComponent; Operation: TOperation);
 begin
@@ -1810,12 +3020,12 @@ var
   Radius, S, IconX, Mid: Integer;
 begin
   C := Canvas;
-  C.Font := Font;
+  UseFont(C);
   Ground := GroundOf(Self);
-  S := Height;
-  if Width < S then S := Width;
+  S := AreaHeight;
+  if AreaWidth < S then S := AreaWidth;
   Radius := S * 16 div 56;
-  R := Rect(0, 0, Width, Height - 2);
+  R := Rect(0, 0, AreaWidth, AreaHeight - 2);
   Fill := Colors.SurfaceOr(Colors.Container(trPrimaryContainer, Ground));
   Ink := Colors.OnContainer(trOnPrimaryContainer);
   if not Enabled then
@@ -1827,7 +3037,7 @@ begin
   Box(C, R, Fill, clNone, 1, Radius);
   Mid := (R.Top + R.Bottom) div 2;
   if Caption = '' then
-    DrawItemPicture(C, FImages, FImageIndex, FIcon, Width div 2, Mid, Ink, Enabled)
+    DrawItemPicture(C, FImages, FImageIndex, FIcon, AreaWidth div 2, Mid, Ink, Enabled)
   else
   begin
     IconX := 16 + 12;
@@ -1891,17 +3101,17 @@ var
 begin
   C := Canvas;
   Ground := GroundOf(Self);
-  S := Width;
-  if Height < S then S := Height;
-  L := (Width - S) div 2 + 2;
-  T := (Height - S) div 2 + 2;
+  S := AreaWidth;
+  if AreaHeight < S then S := AreaHeight;
+  L := (AreaWidth - S) div 2 + 2;
+  T := (AreaHeight - S) div 2 + 2;
   S := S - 4;
   Mid := S div 2;
   Rx := Mid;
   Active := Colors.AccentOr(trPrimary);
   if not Enabled then Active := Mix(RoleColor(trOnSurface), Ground, 38);
   C.Brush.Style := bsClear;
-  C.Pen.Style := psSolid;
+  C.Pen.Style := OutlinePen;
   C.Pen.Width := 4;
   C.Pen.Color := Mix(Active, Ground, 24);
   if not FIndeterminate then C.Ellipse(L, T, L + S, T + S);
@@ -1936,6 +3146,13 @@ constructor TNavigationItem.Create(Collection: TCollection);
 begin
   inherited Create(Collection);
   FImageIndex := -1;
+  FBadge := -1;
+end;
+
+procedure TNavigationItem.SetBadge(Value: Integer);
+begin
+  FBadge := Value;
+  Changed(False);
 end;
 
 procedure TNavigationItem.SetCaption(const Value: string);
@@ -2019,8 +3236,8 @@ var
   I: Integer;
 begin
   inherited MouseDown(Button, Shift, X, Y);
-  if not Enabled or (ItemCount = 0) or (Width <= 0) then Exit;
-  I := X * ItemCount div Width;
+  if not Enabled or (ItemCount = 0) or (AreaWidth <= 0) then Exit;
+  I := X * ItemCount div AreaWidth;
   if (I < 0) or (I >= ItemCount) or (I = FIndex) then Exit;
   SetIndex(I);
   if Assigned(FOnChange) then FOnChange(Self);
@@ -2078,13 +3295,13 @@ var
   It: TNavigationItem;
 begin
   C := Canvas;
-  C.Font := Font;
+  UseFont(C);
   Fill := Colors.SurfaceOr(RoleColor(trSurfaceContainer));
   C.Brush.Style := bsSolid;
   C.Brush.Color := Fill;
-  C.FillRect(Rect(0, 0, Width, Height));
+  C.FillRect(Rect(0, 0, AreaWidth, AreaHeight));
   if FItems.Count = 0 then Exit;
-  W := Width div FItems.Count;
+  W := AreaWidth div FItems.Count;
   for I := 0 to FItems.Count - 1 do
   begin
     It := FItems[I];
@@ -2096,6 +3313,7 @@ begin
     end
     else Ink := TextColorOf(trOnSurfaceVariant);
     DrawItemPicture(C, FImages, It.ImageIndex, It.Icon, X, 28, Ink, Enabled);
+    DrawIconBadge(C, X, 28, It.Badge);
     if I = FIndex then Ink := TextColorOf(trOnSurface);
     TextCentred(C, X, 60, It.Caption, Ink);
   end;
@@ -2146,27 +3364,455 @@ var
   Ink, Fill: TColor;
 begin
   C := Canvas;
-  C.Font := Font;
+  UseFont(C);
   Fill := Colors.SurfaceOr(RoleColor(trSurface));
   C.Brush.Style := bsSolid;
   C.Brush.Color := Fill;
-  C.FillRect(Rect(0, 0, Width, Height));
+  C.FillRect(Rect(0, 0, AreaWidth, AreaHeight));
   C.Brush.Color := RoleColor(trOutlineVariant);
-  C.FillRect(Rect(0, Height - 1, Width, Height));
+  C.FillRect(Rect(0, AreaHeight - 1, AreaWidth, AreaHeight));
   if FTabs.Count = 0 then Exit;
-  W := Width div FTabs.Count;
+  W := AreaWidth div FTabs.Count;
   for I := 0 to FTabs.Count - 1 do
   begin
     X := I * W + W div 2;
     if I = FIndex then Ink := Colors.AccentOr(trPrimary) else Ink := TextColorOf(trOnSurfaceVariant);
     if not Enabled then Ink := Mix(RoleColor(trOnSurface), Fill, 38);
-    TextCentred(C, X, Height div 2, FTabs[I], Ink);
+    TextCentred(C, X, AreaHeight div 2, FTabs[I], Ink);
     if I = FIndex then
     begin
-      TW := C.TextWidth(FTabs[I]);
-      Box(C, Rect(X - TW div 2, Height - 3, X + TW div 2, Height + 3), Ink, clNone, 1, 3);
+      TW := TextWidthOf(C, FTabs[I]);
+      Box(C, Rect(X - TW div 2, AreaHeight - 3, X + TW div 2, AreaHeight + 3), Ink, clNone, 1, 3);
     end;
   end;
+end;
+
+{ ---- TSegmentedButton ---- }
+
+constructor TSegmentedButton.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FItems := TNavigationItems.Create(Self);
+  Width := 320;
+  Height := 40;
+end;
+
+destructor TSegmentedButton.Destroy;
+begin
+  FItems.Free;
+  inherited Destroy;
+end;
+
+procedure TSegmentedButton.SetItems(Value: TNavigationItems);
+begin
+  FItems.Assign(Value);
+end;
+
+procedure TSegmentedButton.SetImages(Value: TCustomImageList);
+begin
+  FImages := Value;
+  Follow(Self, Value);
+  Redraw;
+end;
+
+function TSegmentedButton.ItemCount: Integer;
+begin
+  Result := FItems.Count;
+end;
+
+{$IFNDEF ANDROID}
+procedure TSegmentedButton.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FImages) then FImages := nil;
+end;
+{$ENDIF}
+
+procedure TSegmentedButton.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  I: Integer;
+begin
+  inherited MouseDown(Button, Shift, X, Y);
+  if not Enabled or (FItems.Count = 0) or (AreaWidth <= 0) then Exit;
+  I := X * FItems.Count div AreaWidth;
+  if (I >= 0) and (I < FItems.Count) then Toggle(I);
+end;
+
+{ the segments in equal columns inside the outline's pill, split by its lines; a checked one filled with the secondary
+  container's colour - the ends' fills round: the first's reaches into the second, which covers it, the last's into the
+  one before, mended with that one's fill -, a check mark in place of its icon, the icon (18 px) and the text centred
+  together }
+procedure TSegmentedButton.Paint;
+var
+  C: TCanvas;
+  Ground, Fill, Edge, Ink: TColor;
+  I, N, W, X, R, Mid, TW, Left0: Integer;
+  It: TNavigationItem;
+  Pic: Boolean;
+
+  function SegmentFill(K: Integer): TColor;
+  begin
+    if GetChecked(K) and Enabled then Result := Colors.Container(trSecondaryContainer, Ground)
+    else if GetChecked(K) then Result := Mix(RoleColor(trOnSurface), Ground, 12)
+    else Result := Colors.SurfaceOr(Ground);
+  end;
+
+  procedure FillSegment(K: Integer);
+  var
+    X0, X1: Integer;
+  begin
+    Fill := SegmentFill(K);
+    X0 := K * W;
+    if K = N - 1 then X1 := AreaWidth else X1 := X0 + W;
+    if N = 1 then Box(C, Rect(0, 0, AreaWidth, AreaHeight), Fill, clNone, 1, R)
+    else if K = 0 then Box(C, Rect(0, 0, X1 + R, AreaHeight), Fill, clNone, 1, R)
+    else if K = N - 1 then
+    begin
+      Box(C, Rect(X0 - R, 0, X1, AreaHeight), Fill, clNone, 1, R);
+      C.Brush.Style := bsSolid;
+      C.Brush.Color := SegmentFill(K - 1);
+      C.FillRect(Rect(X0 - R, 0, X0, AreaHeight));
+    end
+    else
+    begin
+      C.Brush.Style := bsSolid;
+      C.Brush.Color := Fill;
+      C.FillRect(Rect(X0, 0, X1, AreaHeight));
+    end;
+  end;
+
+begin
+  C := Canvas;
+  UseFont(C);
+  Ground := GroundOf(Self);
+  C.Brush.Style := bsSolid;
+  C.Brush.Color := Ground;
+  C.FillRect(Rect(0, 0, AreaWidth, AreaHeight));
+  N := FItems.Count;
+  R := AreaHeight div 2;
+  if Enabled then Edge := RoleColor(trOutline) else Edge := Mix(RoleColor(trOnSurface), Ground, 12);
+  if N > 0 then
+  begin
+    W := AreaWidth div N;
+    for I := 0 to N - 1 do FillSegment(I);
+  end;
+  Box(C, Rect(0, 0, AreaWidth, AreaHeight), clNone, Edge, 1, R);
+  if N = 0 then Exit;
+  Mid := AreaHeight div 2;
+  for I := 0 to N - 1 do
+  begin
+    It := FItems[I];
+    X := I * W;
+    if I > 0 then
+    begin
+      C.Brush.Style := bsSolid;
+      C.Brush.Color := Edge;
+      C.FillRect(Rect(X, 0, X + 1, AreaHeight));
+    end;
+    if not Enabled then Ink := Mix(RoleColor(trOnSurface), Ground, 38)
+    else if GetChecked(I) then Ink := Colors.OnContainer(trOnSecondaryContainer)
+    else Ink := TextColorOf(trOnSurface);
+    Pic := GetChecked(I) or (It.Icon <> miNone) or ((FImages <> nil) and (It.ImageIndex >= 0));
+    TW := TextWidthOf(C, It.Caption);
+    if Pic and (It.Caption <> '') then Left0 := X + (W - 18 - 8 - TW) div 2
+    else if Pic then Left0 := X + (W - 18) div 2
+    else Left0 := X + (W - TW) div 2;
+    if GetChecked(I) then DrawMaterialIcon(C, miCheck, Left0 + 9, Mid, 18, Ink)
+    else if Pic then DrawItemPicture(C, FImages, It.ImageIndex, It.Icon, Left0 + 9, Mid, Ink, Enabled);
+    if Pic then Inc(Left0, 18 + 8);
+    TextAt(C, Left0, Mid, It.Caption, Ink);
+  end;
+end;
+
+{ ---- TMaterialListItem, TMaterialListItems ---- }
+
+procedure TMaterialListItem.SetText(const Value: string);
+begin
+  FText := Value;
+  Changed(False);
+end;
+
+procedure TMaterialListItem.SetTrailing(const Value: string);
+begin
+  FTrailing := Value;
+  Changed(False);
+end;
+
+constructor TMaterialListItems.Create(AOwner: TPersistent);
+begin
+  CreateOf(AOwner, TMaterialListItem);
+end;
+
+function TMaterialListItems.GetItem(Index: Integer): TMaterialListItem;
+begin
+  Result := TMaterialListItem(inherited GetItem(Index));
+end;
+
+function TMaterialListItems.Add: TMaterialListItem;
+begin
+  Result := TMaterialListItem(inherited Add);
+end;
+
+{ ---- TMaterialList ---- }
+
+constructor TMaterialList.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FItems := TMaterialListItems.Create(Self);
+  FItemIndex := -1;
+  Width := 320;
+  Height := 240;
+end;
+
+destructor TMaterialList.Destroy;
+begin
+  FItems.Free;
+  inherited Destroy;
+end;
+
+procedure TMaterialList.SetItems(Value: TMaterialListItems);
+begin
+  FItems.Assign(Value);
+end;
+
+procedure TMaterialList.SetImages(Value: TCustomImageList);
+begin
+  FImages := Value;
+  Follow(Self, Value);
+  Redraw;
+end;
+
+{$IFNDEF ANDROID}
+procedure TMaterialList.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FImages) then FImages := nil;
+end;
+{$ENDIF}
+
+procedure TMaterialList.SetItemIndex(Value: Integer);
+begin
+  FItemIndex := Value;
+  Redraw;
+end;
+
+procedure TMaterialList.SetDividers(Value: Boolean);
+begin
+  FDividers := Value;
+  Redraw;
+end;
+
+{ Value kept between the top and the last row's bottom at the control's bottom }
+procedure TMaterialList.SetTopY(Value: Integer);
+var
+  Most: Integer;
+begin
+  Most := ContentHeight - AreaHeight;
+  if Value > Most then Value := Most;
+  if Value < 0 then Value := 0;
+  if Value = FTopY then Exit;
+  FTopY := Value;
+  Redraw;
+end;
+
+function TMaterialList.RowHeight(Index: Integer): Integer;
+begin
+  if FItems[Index].Text = '' then Result := 56 else Result := 72;
+end;
+
+function TMaterialList.ContentHeight: Integer;
+var
+  I: Integer;
+begin
+  Result := 0;
+  for I := 0 to FItems.Count - 1 do Inc(Result, RowHeight(I));
+end;
+
+function TMaterialList.ItemAt(Y: Integer): Integer;
+var
+  I, Top0: Integer;
+begin
+  Result := -1;
+  Top0 := -FTopY;
+  for I := 0 to FItems.Count - 1 do
+  begin
+    if (Y >= Top0) and (Y < Top0 + RowHeight(I)) then
+    begin
+      Result := I;
+      Exit;
+    end;
+    Inc(Top0, RowHeight(I));
+  end;
+end;
+
+procedure TMaterialList.ScrollTo(Index: Integer);
+var
+  I, Top0: Integer;
+begin
+  if (Index < 0) or (Index >= FItems.Count) then Exit;
+  Top0 := 0;
+  for I := 0 to Index - 1 do Inc(Top0, RowHeight(I));
+  if Top0 < FTopY then SetTopY(Top0)
+  else if Top0 + RowHeight(Index) > FTopY + AreaHeight then SetTopY(Top0 + RowHeight(Index) - AreaHeight);
+end;
+
+function TMaterialList.HasPictures: Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  for I := 0 to FItems.Count - 1 do
+    if (FItems[I].Icon <> miNone) or ((FImages <> nil) and (FItems[I].ImageIndex >= 0)) then Exit;
+  Result := False;
+end;
+
+procedure TMaterialList.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseDown(Button, Shift, X, Y);
+  FDownY := Y;
+  FDownTop := FTopY;
+  FDragging := False;
+end;
+
+{ a move of 8 px or more scrolls the rows with the finger: no tap then }
+procedure TMaterialList.MouseMove(Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseMove(Shift, X, Y);
+  if not (ssLeft in Shift) then Exit;
+  if not FDragging and (Abs(Y - FDownY) >= 8) then FDragging := True;
+  if FDragging then SetTopY(FDownTop - (Y - FDownY));
+end;
+
+procedure TMaterialList.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  I: Integer;
+begin
+  inherited MouseUp(Button, Shift, X, Y);
+  if FDragging or not Enabled then
+  begin
+    FDragging := False;
+    Exit;
+  end;
+  I := ItemAt(Y);
+  if I < 0 then Exit;
+  SetItemIndex(I);
+  if Assigned(FOnItemClick) then FOnItemClick(Self, I);
+end;
+
+{ the rows from the scroll's top: the chosen one on the secondary container's colour, the picture's 24 px centred 28 px
+  in, the headline from 16 px (56 with pictures) - alone in its middle, else 10 px above it with the supporting text
+  10 px below -, the trailing text or badge 16 px from the right, the dividers from the texts' left edge }
+procedure TMaterialList.Paint;
+var
+  C: TCanvas;
+  Ground, Row, Ink, Sub: TColor;
+  I, Y, H, TX, Mid, TW: Integer;
+  It: TMaterialListItem;
+  S: TPoint;
+begin
+  C := Canvas;
+  UseFont(C);
+  Ground := Colors.SurfaceOr(GroundOf(Self));
+  C.Brush.Style := bsSolid;
+  C.Brush.Color := Ground;
+  C.FillRect(Rect(0, 0, AreaWidth, AreaHeight));
+  if HasPictures then TX := 56 else TX := 16;
+  Y := -FTopY;
+  for I := 0 to FItems.Count - 1 do
+  begin
+    H := RowHeight(I);
+    if (Y + H > 0) and (Y < AreaHeight) then
+    begin
+      It := FItems[I];
+      Mid := Y + H div 2;
+      Row := Ground;
+      Ink := TextColorOf(trOnSurface);
+      Sub := TextColorOf(trOnSurfaceVariant);
+      if I = FItemIndex then
+      begin
+        Row := Colors.Container(trSecondaryContainer, Ground);
+        C.Brush.Style := bsSolid;
+        C.Brush.Color := Row;
+        C.FillRect(Rect(0, Y, AreaWidth, Y + H));
+        Ink := Colors.OnContainer(trOnSecondaryContainer);
+        Sub := Ink;
+      end;
+      if not Enabled then
+      begin
+        Ink := Mix(RoleColor(trOnSurface), Row, 38);
+        Sub := Ink;
+      end;
+      DrawItemPicture(C, FImages, It.ImageIndex, It.Icon, 28, Mid, Sub, Enabled);
+      if It.Text = '' then TextAt(C, TX, Mid, It.Caption, Ink)
+      else
+      begin
+        TextAt(C, TX, Mid - 10, It.Caption, Ink);
+        TextAt(C, TX, Mid + 10, It.Text, Sub);
+      end;
+      if It.Trailing <> '' then
+      begin
+        TW := TextWidthOf(C, It.Trailing);
+        TextAt(C, AreaWidth - 16 - TW, Mid, It.Trailing, Sub);
+      end
+      else if It.Badge >= 0 then
+      begin
+        S := BadgeSize(C, It.Badge);
+        DrawBadge(C, Rect(AreaWidth - 16 - S.X, Mid - S.Y div 2, AreaWidth - 16, Mid - S.Y div 2 + S.Y), It.Badge);
+        UseFont(C);
+      end;
+      if FDividers and (I < FItems.Count - 1) then
+      begin
+        C.Brush.Style := bsSolid;
+        C.Brush.Color := RoleColor(trOutlineVariant);
+        C.FillRect(Rect(TX, Y + H - 1, AreaWidth, Y + H));
+      end;
+    end;
+    Inc(Y, H);
+  end;
+end;
+
+{ ---- TBadge ---- }
+
+constructor TBadge.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Width := 24;
+  Height := 16;
+end;
+
+procedure TBadge.SetValue(Value: Integer);
+begin
+  FValue := Value;
+  Redraw;
+end;
+
+{$IFDEF ANDROID}
+{ over Android's widgets, whose elevation would put them above it }
+procedure TBadge.UpdateView;
+begin
+  inherited UpdateView;
+  RaiseView(Self, 8);
+end;
+{$ENDIF}
+
+procedure TBadge.Paint;
+var
+  C: TCanvas;
+  S: TPoint;
+  X, Y: Integer;
+begin
+  C := Canvas;
+  UseFont(C);
+  {$IFNDEF ANDROID}
+  { a window is not seen through: its parent's ground around the badge }
+  C.Brush.Style := bsSolid;
+  C.Brush.Color := GroundOf(Self);
+  C.FillRect(Rect(0, 0, AreaWidth, AreaHeight));
+  {$ENDIF}
+  S := BadgeSize(C, FValue);
+  X := (AreaWidth - S.X) div 2;
+  Y := (AreaHeight - S.Y) div 2;
+  DrawBadge(C, Rect(X, Y, X + S.X, Y + S.Y), FValue);
 end;
 
 
@@ -2181,17 +3827,17 @@ var
   Mid, W: Integer;
 begin
   C := Canvas;
-  C.Font := Font;
+  UseFont(C);
   C.Brush.Style := bsSolid;
   C.Brush.Color := GroundOf(Self);
-  C.FillRect(Rect(0, 0, Width, Height));
-  R := Rect(8, 8, Width - 8, Height - 8);
+  C.FillRect(Rect(0, 0, AreaWidth, AreaHeight));
+  R := Rect(8, 8, AreaWidth - 8, AreaHeight - 8);
   Box(C, R, FBar.Colors.SurfaceOr(RoleColor(trInverseSurface)), clNone, 1, 4);
   Mid := (R.Top + R.Bottom) div 2;
   TextAt(C, R.Left + 16, Mid, FBar.FText, TextColorOf(trInverseOnSurface));
   FActionLeft := R.Right;
   if FBar.FActionCaption = '' then Exit;
-  W := C.TextWidth(FBar.FActionCaption);
+  W := TextWidthOf(C, FBar.FActionCaption);
   FActionLeft := R.Right - 16 - W;
   TextAt(C, FActionLeft, Mid, FBar.FActionCaption, FBar.Colors.AccentOr(trInversePrimary));
 end;
@@ -2229,7 +3875,7 @@ begin
   begin
     FView := TSnackbarView.Create(Self);
     FView.FBar := Self;
-    FView.Height := 64;
+    FView.Height := ToPixels(TWinControl(Owner), 64);
     { the parent first: a control is placed by its Align when that is set with a parent }
     FView.Parent := TWinControl(Owner);
     FView.Align := alBottom;
@@ -2274,6 +3920,189 @@ begin
   Result := FView <> nil;
 end;
 
+{ ---- TSheetMotion, TSheetPart, TSheetScrim ---- }
+
+var
+  { the open sheets' motions, the newest last: Back closes the last one of the form shown }
+  OpenSheets: TList;
+
+{$IFDEF ANDROID}
+{ Forms' BackHook: the newest open sheet of F - a drawer, a bottom sheet - closed }
+function SheetBack(F: TCustomForm): Boolean;
+var
+  I: Integer;
+  M: TSheetMotion;
+begin
+  Result := False;
+  if OpenSheets = nil then Exit;
+  for I := OpenSheets.Count - 1 downto 0 do
+  begin
+    M := TSheetMotion(OpenSheets[I]);
+    if TObject(M.FForm) = TObject(F) then
+    begin
+      if Assigned(M.FOnShut) then M.FOnShut(M);
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+{$ENDIF}
+
+constructor TSheetMotion.Create(AOwner: TComponent; Sign: Integer; OnPlace, OnShut: TNotifyEvent);
+begin
+  inherited Create;
+  FOwner := AOwner;
+  FSign := Sign;
+  FOnPlace := OnPlace;
+  FOnShut := OnShut;
+  {$IFDEF ANDROID}
+  if not Assigned(BackHook) then BackHook := SheetBack;
+  {$ENDIF}
+end;
+
+destructor TSheetMotion.Destroy;
+begin
+  Close;
+  inherited Destroy;
+end;
+
+procedure TSheetMotion.Open(Form: TWinControl; Extent, Z: Integer);
+begin
+  FForm := Form;
+  FExtent := Extent;
+  FTravel := 0;
+  FDragged := False;
+  {$IFDEF ANDROID}
+  if FScrim = nil then
+  begin
+    FScrim := TSheetScrim.Create(FOwner);
+    FScrim.FMotion := Self;
+    FScrim.SetBounds(0, 0, Form.ClientW, Form.ClientH);
+    FScrim.Parent := Form;
+    RaiseView(FScrim, Z);
+  end;
+  {$ENDIF}
+  if OpenSheets = nil then OpenSheets := TList.Create;
+  if OpenSheets.IndexOf(Self) < 0 then OpenSheets.Add(Self);
+end;
+
+procedure TSheetMotion.Close;
+begin
+  if OpenSheets <> nil then OpenSheets.Remove(Self);
+  FTravel := 0;
+  FDragged := False;
+  if FScrim <> nil then
+  begin
+    FScrim.Parent := nil;
+    FScrim.Free;
+    FScrim := nil;
+  end;
+  FForm := nil;
+end;
+
+function TSheetMotion.IsOpen: Boolean;
+begin
+  Result := FForm <> nil;
+end;
+
+{ Value kept between open and shut; the scrim as dim as the sheet is out; the sheet placed }
+procedure TSheetMotion.SetTravel(Value: Integer);
+begin
+  if Value < 0 then Value := 0;
+  if Value > FExtent then Value := FExtent;
+  FTravel := Value;
+  {$IFDEF ANDROID}
+  if (FScrim <> nil) and (FScrim.View <> nil) and (FExtent > 0) then
+    FScrim.View.setBackgroundColor(($52 * (FExtent - Value) div FExtent) shl 24);
+  {$ENDIF}
+  if Assigned(FOnPlace) then FOnPlace(Self);
+end;
+
+procedure TSheetMotion.Start(Pos: Integer);
+begin
+  FBase := FTravel;
+  FStart := Pos;
+  FPos := Pos;
+  FDragged := False;
+  FVelocity := 0;
+  FTime := Now;
+end;
+
+procedure TSheetMotion.Move(Pos: Integer);
+var
+  Ms: Double;
+begin
+  { a touch moves the sheet once it has moved 8 pixels: less is a tap }
+  if not FDragged and (Abs(Pos - FStart) < 8) then Exit;
+  FDragged := True;
+  Ms := (Now - FTime) * 86400000;
+  if Ms > 0 then FVelocity := FSign * (Pos - FPos) / Ms;
+  FPos := Pos;
+  FTime := Now;
+  SetTravel(FBase + FSign * (Pos - FStart));
+end;
+
+{ let go: flung (a third of a pixel a millisecond or more) the way it went, else shut past half its extent, open short
+  of it }
+function TSheetMotion.Finish: Boolean;
+begin
+  Result := FDragged;
+  FDragged := False;
+  if not Result or not IsOpen then Exit;
+  if (FVelocity > 0.3) or ((FVelocity >= -0.3) and (FTravel > FExtent div 2)) then
+  begin
+    if Assigned(FOnShut) then FOnShut(Self);
+  end
+  else SetTravel(0);
+end;
+
+{ along the axis from C's place in the form; on Android a moved view is drawn shifted by Travel (its translation), its
+  touches in the shifted place }
+function TSheetMotion.FormPos(C: TControl; X, Y: Integer; Moved: Boolean): Integer;
+begin
+  if FSign < 0 then Result := ToPixels(C, X) + C.Left else Result := ToPixels(C, Y) + C.Top;
+  {$IFDEF ANDROID}
+  if Moved then Inc(Result, FSign * FTravel);
+  {$ENDIF}
+end;
+
+function TSheetPart.Moved: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TSheetPart.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseDown(Button, Shift, X, Y);
+  FMotion.Start(FMotion.FormPos(Self, X, Y, Moved));
+end;
+
+procedure TSheetPart.MouseMove(Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseMove(Shift, X, Y);
+  if ssLeft in Shift then FMotion.Move(FMotion.FormPos(Self, X, Y, Moved));
+end;
+
+procedure TSheetPart.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseUp(Button, Shift, X, Y);
+  if not FMotion.Finish then Tapped(X, Y);
+end;
+
+procedure TSheetScrim.Tapped(X, Y: Integer);
+begin
+  if Assigned(FMotion.FOnShut) then FMotion.FOnShut(FMotion);
+end;
+
+{$IFDEF ANDROID}
+{ Material's scrim: the form under it dimmed by a black of 32 % }
+procedure TSheetScrim.UpdateView;
+begin
+  inherited UpdateView;
+  if View <> nil then View.setBackgroundColor($52000000);
+end;
+{$ENDIF}
+
 { ---- the top app bar's and the drawer's hooks into Forms and System ---- }
 
 {$IFDEF ANDROID}
@@ -2282,12 +4111,13 @@ const
   ActionIds = $7D000000;
 
 type
-  { an app bar's icon: a TMaterialIcon or an image of the bar's Images, in Accent, Size pixels square }
+  { an app bar's icon: a TMaterialIcon or an image of the bar's Images, in Accent, Size pixels square; its Badge (-1:
+    none) at its top right }
   TAppBarIcon = class(TMarkDrawable)
   public
     Icon: TMaterialIcon;
     Images: TCustomImageList;
-    ImageIndex: Integer;
+    ImageIndex, Badge: Integer;
     procedure draw(Canvas: JCanvas); override;
   end;
 
@@ -2312,6 +4142,9 @@ begin
     Canvas.translate(R.left, R.top);
     C.BeginPaint(Canvas, (R.right - R.left) / 24, 24, 24);
     DrawItemPicture(C, Images, ImageIndex, Icon, 12, 12, ArgbToColor(Accent), True);
+    { a number's pill inside the icon's square, at its top right: the drawable draws nothing outside its bounds }
+    if Badge = 0 then DrawIconBadge(C, 12, 12, 0)
+    else if Badge > 0 then DrawBadge(C, Rect(24 - BadgeSize(C, Badge).X, 0, 24, 16), Badge);
     C.EndPaint;
     Canvas.restore;
   finally
@@ -2325,15 +4158,6 @@ begin
   Result := TAppBar(FindMaterial(F, TAppBar));
 end;
 
-{ Forms' BackHook: F's open drawer closed }
-function DrawerBack(F: TCustomForm): Boolean;
-var
-  D: TNavigationDrawer;
-begin
-  D := TNavigationDrawer(FindMaterial(F, TNavigationDrawer));
-  Result := (D <> nil) and D.Opened;
-  if Result then D.Close;
-end;
 
 var
   { a touch at the left edge of the shown form, whose drawer it may pull out: the drawer (nil: none), whether the
@@ -2389,7 +4213,7 @@ begin
       begin
         EdgeTaken := True;
         EdgeDrawer.Open;
-        EdgeDrawer.SetOffset(-EdgeDrawer.FSheet.Width);
+        EdgeDrawer.FMotion.Travel := EdgeDrawer.FMotion.Extent;
         EdgeDrawer.DragStart(EdgeX);
         EdgeDrawer.DragMove(X);
         { this move a cancel for the views that had the touch }
@@ -2408,13 +4232,14 @@ begin
   end;
 end;
 
-{ an icon of the app bar in Ink, 24 dp }
-function BarIcon(Bar: TAppBar; Icon: TMaterialIcon; ImageIndex, Ink: Integer): TAppBarIcon;
+{ an icon of the app bar in Ink, 24 dp, its Badge (-1: none) }
+function BarIcon(Bar: TAppBar; Icon: TMaterialIcon; ImageIndex, Ink, Badge: Integer): TAppBarIcon;
 begin
   Result := TAppBarIcon.Create;
   Result.Icon := Icon;
   Result.Images := Bar.FImages;
   Result.ImageIndex := ImageIndex;
+  Result.Badge := Badge;
   Result.Accent := Ink;
   Result.Size := Round(24 * AndroidActivity.getResources.getDisplayMetrics.density);
 end;
@@ -2452,7 +4277,7 @@ var
 begin
   Result := nil;
   B := FindAppBar(F);
-  if (B <> nil) and (B.FNavigation = anMenu) then Result := BarIcon(B, miMenu, -1, Ink);
+  if (B <> nil) and (B.FNavigation = anMenu) then Result := BarIcon(B, miMenu, -1, Ink, -1);
 end;
 
 { Forms' AppBarNavigate: F's navigation icon tapped - taken when it opens a drawer or has OnNavigate }
@@ -2491,7 +4316,7 @@ begin
     M.setShowAsAction(Shows[A.FShowAs]);
     M.setEnabled(A.FEnabled);
     if (A.Icon <> miNone) or ((B.FImages <> nil) and (A.ImageIndex >= 0)) then
-      M.setIcon(BarIcon(B, A.Icon, A.ImageIndex, Ink));
+      M.setIcon(BarIcon(B, A.Icon, A.ImageIndex, Ink, A.Badge));
     Result := True;
   end;
   Added := B.FActions.Count;
@@ -2514,66 +4339,49 @@ end;
 { ---- TNavigationDrawer ---- }
 
 { the low surface's sheet, its right corners round; Header at its top, then the items, 56 px each, the chosen one on a
-  pill of the secondary container's colour }
+  pill of the secondary container's colour, an item's badge at the right - its number, or a dot }
 procedure TDrawerSheet.Paint;
 var
   C: TCanvas;
-  I, Y: Integer;
+  I, Y, TW: Integer;
   Ink, Sheet: TColor;
   It: TNavigationItem;
 begin
   C := Canvas;
-  C.Font := Font;
+  UseFont(C);
   C.Brush.Style := bsSolid;
   C.Brush.Color := GroundOf(Self);
-  C.FillRect(Rect(0, 0, Width, Height));
+  C.FillRect(Rect(0, 0, AreaWidth, AreaHeight));
   Sheet := FDrawer.Colors.SurfaceOr(RoleColor(trSurfaceContainerLow));
-  Box(C, Rect(-20, 0, Width, Height), Sheet, clNone, 1, 16);
-  C.Font.Size := Font.Size + 2;
+  Box(C, Rect(-20, 0, AreaWidth, AreaHeight), Sheet, clNone, 1, 16);
+  SetFontPoints(C, FontPoints + 2);
   TextAt(C, 28, 36, FDrawer.FHeader, TextColorOf(trOnSurfaceVariant));
-  C.Font := Font;
+  UseFont(C);
   for I := 0 to FDrawer.FItems.Count - 1 do
   begin
     It := FDrawer.FItems[I];
     Y := 72 + I * 56;
     if I = FDrawer.FItemIndex then
     begin
-      Box(C, Rect(12, Y, Width - 12, Y + 56), FDrawer.Colors.Container(trSecondaryContainer, Sheet), clNone, 1, 28);
+      Box(C, Rect(12, Y, AreaWidth - 12, Y + 56), FDrawer.Colors.Container(trSecondaryContainer, Sheet), clNone, 1, 28);
       Ink := FDrawer.Colors.OnContainer(trOnSecondaryContainer);
     end
     else Ink := TextColorOf(trOnSurfaceVariant);
     DrawItemPicture(C, FDrawer.FImages, It.ImageIndex, It.Icon, 40, Y + 28, Ink, True);
     TextAt(C, 68, Y + 28, It.Caption, Ink);
+    if It.Badge > 0 then
+    begin
+      TW := TextWidthOf(C, BadgeText(It.Badge));
+      TextAt(C, AreaWidth - 36 - TW, Y + 28, BadgeText(It.Badge), Ink);
+    end
+    else if It.Badge = 0 then DrawBadge(C, Rect(AreaWidth - 42, Y + 25, AreaWidth - 36, Y + 31), 0);
   end;
 end;
 
-function TDrawerPart.FormX(X: Integer): Integer;
+{ the sheet moves with the drawer's Travel }
+function TDrawerSheet.Moved: Boolean;
 begin
-  Result := X;
-end;
-
-procedure TDrawerPart.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
-begin
-  inherited MouseDown(Button, Shift, X, Y);
-  FDrawer.DragStart(FormX(X));
-end;
-
-procedure TDrawerPart.MouseMove(Shift: TShiftState; X, Y: Integer);
-begin
-  inherited MouseMove(Shift, X, Y);
-  if ssLeft in Shift then FDrawer.DragMove(FormX(X));
-end;
-
-procedure TDrawerPart.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
-begin
-  inherited MouseUp(Button, Shift, X, Y);
-  if not FDrawer.DragEnd then Tapped(X, Y);
-end;
-
-{ the sheet moved by FOffset: its pixels from the form's left edge }
-function TDrawerSheet.FormX(X: Integer): Integer;
-begin
-  Result := X + FDrawer.FOffset;
+  Result := True;
 end;
 
 procedure TDrawerSheet.Tapped(X, Y: Integer);
@@ -2585,31 +4393,14 @@ begin
   if (I >= 0) and (I < FDrawer.FItems.Count) then FDrawer.Choose(I);
 end;
 
-procedure TDrawerScrim.Tapped(X, Y: Integer);
-begin
-  FDrawer.Close;
-end;
-
-{$IFDEF ANDROID}
-{ Material's scrim: the form under it dimmed by a black of 32 % }
-procedure TDrawerScrim.UpdateView;
-begin
-  inherited UpdateView;
-  if View <> nil then View.setBackgroundColor($52000000);
-end;
-{$ENDIF}
-
 constructor TNavigationDrawer.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FItems := TNavigationItems.Create(Self);
   FSwipeOpen := True;
+  FMotion := TSheetMotion.Create(Self, -1, MotionPlace, MotionShut);
   {$IFDEF ANDROID}
-  if not Assigned(BackHook) then
-  begin
-    BackHook := DrawerBack;
-    TouchEventHook := EdgeTouch;
-  end;
+  if not Assigned(TouchEventHook) then TouchEventHook := EdgeTouch;
   {$ENDIF}
   ReserveEdge;
 end;
@@ -2650,6 +4441,7 @@ begin
   if EdgeDrawer = Self then EdgeDrawer := nil;
   {$ENDIF}
   Close;
+  FMotion.Free;
   FItems.Free;
   inherited Destroy;
 end;
@@ -2673,12 +4465,11 @@ begin
 end;
 {$ENDIF}
 
-{ the scrim over the form's client area, the sheet at its left - 300 px, at most 85 % of the form's width - over it; on
-  Windows no scrim: a window cannot be seen through }
+{ the scrim over the form's client area, the sheet at its left - 300 px, at most 85 % of the form's width - over it }
 procedure TNavigationDrawer.Open;
 var
   F: TWinControl;
-  W, H: Integer;
+  W, H, SW: Integer;
 begin
   if (FSheet <> nil) or not (Owner is TWinControl) then Exit;
   F := TWinControl(Owner);
@@ -2689,22 +4480,17 @@ begin
   W := F.ClientWidth;
   H := F.ClientHeight;
   {$ENDIF}
-  {$IFDEF ANDROID}
-  FScrim := TDrawerScrim.Create(Self);
-  FScrim.FDrawer := Self;
-  FScrim.SetBounds(0, 0, W, H);
-  FScrim.Parent := F;
-  RaiseView(FScrim, 16);
-  {$ENDIF}
+  if W * 85 div 100 < ToPixels(F, 300) then SW := W * 85 div 100 else SW := ToPixels(F, 300);
+  FMotion.Open(F, SW, 16);
   FSheet := TDrawerSheet.Create(Self);
   FSheet.FDrawer := Self;
-  if W * 85 div 100 < 300 then FSheet.SetBounds(0, 0, W * 85 div 100, H) else FSheet.SetBounds(0, 0, 300, H);
+  FSheet.FMotion := FMotion;
+  FSheet.SetBounds(0, 0, SW, H);
   FSheet.Parent := F;
   RaiseView(FSheet, 17);
   {$IFNDEF ANDROID}
   FSheet.BringToFront;
   {$ENDIF}
-  FOffset := 0;
   if Assigned(FOnOpen) then FOnOpen(Self);
 end;
 
@@ -2713,18 +4499,12 @@ var
   WasOpen: Boolean;
 begin
   WasOpen := FSheet <> nil;
-  FOffset := 0;
+  FMotion.Close;
   if FSheet <> nil then
   begin
     FSheet.Parent := nil;
     FSheet.Free;
     FSheet := nil;
-  end;
-  if FScrim <> nil then
-  begin
-    FScrim.Parent := nil;
-    FScrim.Free;
-    FScrim := nil;
   end;
   if WasOpen and Assigned(FOnClose) then FOnClose(Self);
 end;
@@ -2741,54 +4521,34 @@ begin
   if Assigned(FOnChange) then FOnChange(Self);
 end;
 
-{ the sheet Value pixels from its open place (0 to minus its width), the scrim as dim as the sheet is out }
-procedure TNavigationDrawer.SetOffset(Value: Integer);
+procedure TNavigationDrawer.MotionPlace(Sender: TObject);
 begin
   if FSheet = nil then Exit;
-  if Value > 0 then Value := 0;
-  if Value < -FSheet.Width then Value := -FSheet.Width;
-  FOffset := Value;
   {$IFDEF ANDROID}
-  if FSheet.View <> nil then FSheet.View.setTranslationX(Value * FSheet.Scale);
-  if (FScrim <> nil) and (FScrim.View <> nil) and (FSheet.Width > 0) then
-    FScrim.View.setBackgroundColor(($52 * (FSheet.Width + Value) div FSheet.Width) shl 24);
+  if FSheet.View <> nil then FSheet.View.setTranslationX(-FMotion.Travel * FSheet.Scale);
   {$ELSE}
-  FSheet.Left := Value;
+  FSheet.Left := -FMotion.Travel;
   {$ENDIF}
+end;
+
+procedure TNavigationDrawer.MotionShut(Sender: TObject);
+begin
+  Close;
 end;
 
 procedure TNavigationDrawer.DragStart(FormX: Integer);
 begin
-  FDragBase := FOffset;
-  FDragStart := FormX;
-  FDragX := FormX;
-  FDragged := False;
-  FVelocity := 0;
-  FDragTime := Now;
+  FMotion.Start(FormX);
 end;
 
 procedure TNavigationDrawer.DragMove(FormX: Integer);
-var
-  Ms: Double;
 begin
-  { a touch moves the sheet once it has moved 8 pixels: less is a tap }
-  if not FDragged and (Abs(FormX - FDragStart) < 8) then Exit;
-  FDragged := True;
-  Ms := (Now - FDragTime) * 86400000;
-  if Ms > 0 then FVelocity := (FormX - FDragX) / Ms;
-  FDragX := FormX;
-  FDragTime := Now;
-  SetOffset(FDragBase + FormX - FDragStart);
+  FMotion.Move(FormX);
 end;
 
-{ let go: flung (a third of a pixel a millisecond or more) the way it went, else shut past half its width, open short of it }
 function TNavigationDrawer.DragEnd: Boolean;
 begin
-  Result := FDragged;
-  FDragged := False;
-  if not Result or (FSheet = nil) then Exit;
-  if (FVelocity < -0.3) or ((FVelocity <= 0.3) and (FOffset < -FSheet.Width div 2)) then Close
-  else SetOffset(0);
+  Result := FMotion.Finish;
 end;
 
 procedure TSnackbar.ColorsChanged;
@@ -2799,6 +4559,141 @@ end;
 procedure TNavigationDrawer.ColorsChanged;
 begin
   if FSheet <> nil then FSheet.Invalidate;
+end;
+
+{ ---- TBottomSheet ---- }
+
+constructor TBottomSheet.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  {$IFNDEF ANDROID}
+  ControlStyle := ControlStyle + [csAcceptsControls];
+  {$ENDIF}
+  FDragHandle := True;
+  FMotion := TSheetMotion.Create(Self, 1, MotionPlace, MotionShut);
+  Width := 360;
+  Height := 240;
+end;
+
+destructor TBottomSheet.Destroy;
+begin
+  FMotion.Free;
+  inherited Destroy;
+end;
+
+{ hidden while the program runs until Open }
+procedure TBottomSheet.Loaded;
+begin
+  inherited Loaded;
+  if not (csDesigning in ComponentState) then Visible := False;
+end;
+
+procedure TBottomSheet.SetDragHandle(Value: Boolean);
+begin
+  FDragHandle := Value;
+  Redraw;
+end;
+
+{ at the bottom of its form - the owner, else its parent -, as wide as the form, over the scrim; the sheet's parent is
+  the form from then on }
+procedure TBottomSheet.Open;
+var
+  F: TWinControl;
+  W, H: Integer;
+begin
+  if Opened then Exit;
+  if Owner is TWinControl then F := TWinControl(Owner) else F := Parent;
+  if F = nil then Exit;
+  {$IFDEF ANDROID}
+  W := F.ClientW;
+  H := F.ClientH;
+  {$ELSE}
+  W := F.ClientWidth;
+  H := F.ClientHeight;
+  {$ENDIF}
+  FMotion.Open(F, Height, 16);
+  if Parent <> F then Parent := F;
+  Align := alNone;
+  FTop := H - Height;
+  SetBounds(0, FTop, W, Height);
+  Visible := True;
+  RaiseView(Self, 17);
+  {$IFNDEF ANDROID}
+  BringToFront;
+  {$ENDIF}
+  FMotion.Travel := 0;
+  if Assigned(FOnOpen) then FOnOpen(Self);
+end;
+
+procedure TBottomSheet.Close;
+begin
+  if not Opened then Exit;
+  FMotion.Close;
+  Visible := False;
+  {$IFDEF ANDROID}
+  if View <> nil then View.setTranslationY(0);
+  {$ELSE}
+  Top := FTop;
+  {$ENDIF}
+  if Assigned(FOnClose) then FOnClose(Self);
+end;
+
+function TBottomSheet.Opened: Boolean;
+begin
+  Result := FMotion.IsOpen;
+end;
+
+procedure TBottomSheet.MotionPlace(Sender: TObject);
+begin
+  {$IFDEF ANDROID}
+  if View <> nil then View.setTranslationY(FMotion.Travel * Scale);
+  {$ELSE}
+  Top := FTop + FMotion.Travel;
+  {$ENDIF}
+end;
+
+procedure TBottomSheet.MotionShut(Sender: TObject);
+begin
+  Close;
+end;
+
+{ a drag on the sheet where none of its controls lies - its handle's strip above them - moves it }
+procedure TBottomSheet.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseDown(Button, Shift, X, Y);
+  if Opened then FMotion.Start(FMotion.FormPos(Self, X, Y, True));
+end;
+
+procedure TBottomSheet.MouseMove(Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseMove(Shift, X, Y);
+  if Opened and (ssLeft in Shift) then FMotion.Move(FMotion.FormPos(Self, X, Y, True));
+end;
+
+procedure TBottomSheet.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseUp(Button, Shift, X, Y);
+  if Opened then FMotion.Finish;
+end;
+
+{ the low surface container with round top corners of 28 px; the handle, 32 x 4, 22 px from the top in the on-surface
+  variant at 40 % }
+procedure TBottomSheet.Paint;
+var
+  C: TCanvas;
+  Fill: TColor;
+begin
+  C := Canvas;
+  {$IFNDEF ANDROID}
+  { a window is not seen through: its parent's ground round the top corners (on Android the scrim shows there) }
+  C.Brush.Style := bsSolid;
+  C.Brush.Color := GroundOf(Self);
+  C.FillRect(Rect(0, 0, AreaWidth, AreaHeight));
+  {$ENDIF}
+  Fill := Colors.SurfaceOr(RoleColor(trSurfaceContainerLow));
+  Box(C, Rect(0, 0, AreaWidth, AreaHeight + 28), Fill, clNone, 1, 28);
+  if FDragHandle then
+    Box(C, Rect(AreaWidth div 2 - 16, 22, AreaWidth div 2 + 16, 26), Mix(RoleColor(trOnSurfaceVariant), Fill, 40), clNone, 1, 2);
 end;
 
 { ---- TAppBarAction, TAppBarActions ---- }
@@ -2952,6 +4847,161 @@ begin
   if AComponent = FDrawer then FDrawer := nil;
   if AComponent = FImages then FImages := nil;
 end;
+{$ENDIF}
+
+{ ---- TMaterialPicker, TMaterialDatePicker, TMaterialTimePicker ---- }
+
+{$IFDEF ANDROID}
+{ the dialog's answer: its listener sets FChosen before the dialog goes; its going ends the wait }
+function TMaterialPicker.Run(D: JDialog): Boolean;
+begin
+  FChosen := False;
+  FState := TModalState.Create;
+  try
+    D.setOnDismissListener(Self);
+    D.show;
+    ModalLoop(FState);
+  finally
+    FState := nil;
+  end;
+  Result := FChosen;
+end;
+
+procedure TMaterialPicker.onDismiss(D: JDialogInterface);
+begin
+  if FState <> nil then EndModal(FState, 1);
+end;
+{$ELSE}
+{ Picker 12 px in, OK and Cancel (88 x 26) under it at its right, the dialog centred on the screen }
+function TMaterialPicker.Run(const ACaption: string; Picker: TWinControl): Boolean;
+var
+  F: TForm;
+  Ok, Cancel: TButton;
+  W: Integer;
+begin
+  F := TForm.CreateNew(nil);
+  try
+    F.BorderStyle := bsDialog;
+    F.Caption := ACaption;
+    F.Position := poScreenCenter;
+    Picker.Parent := F;
+    Picker.HandleNeeded;
+    Picker.SetBounds(12, 12, Picker.Width, Picker.Height);
+    W := Picker.Width + 24;
+    if W < 12 + 88 + 8 + 88 + 12 then W := 12 + 88 + 8 + 88 + 12;
+    F.ClientWidth := W;
+    Ok := TButton.Create(F);
+    Ok.Parent := F;
+    Ok.Caption := 'OK';
+    Ok.ModalResult := mrOk;
+    Ok.Default := True;
+    Ok.SetBounds(W - 12 - 88 - 8 - 88, Picker.Top + Picker.Height + 12, 88, 26);
+    Cancel := TButton.Create(F);
+    Cancel.Parent := F;
+    Cancel.Caption := 'Cancel';
+    Cancel.ModalResult := mrCancel;
+    Cancel.Cancel := True;
+    Cancel.SetBounds(W - 12 - 88, Ok.Top, 88, 26);
+    F.ClientHeight := Ok.Top + 26 + 12;
+    Result := F.ShowModal = mrOk;
+    if Result then Take(Picker);
+  finally
+    F.Free;
+  end;
+end;
+{$ENDIF}
+
+constructor TMaterialDatePicker.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FDate := Trunc(Now);
+end;
+
+{$IFDEF ANDROID}
+{ Android's date picker dialog, the limits as Java's milliseconds since 1970 }
+function TMaterialDatePicker.Execute: Boolean;
+var
+  Y, M, D: Word;
+  Dlg: JDatePickerDialog;
+begin
+  DecodeDate(FDate, Y, M, D);
+  Dlg := JDatePickerDialog.Create(AndroidActivity, Self, Y, M - 1, D);
+  if FMinDate > 0 then Dlg.getDatePicker.setMinDate(Round((Trunc(FMinDate) - 25569) * 86400000.0));
+  if FMaxDate > 0 then Dlg.getDatePicker.setMaxDate(Round((Trunc(FMaxDate) - 25569) * 86400000.0));
+  Result := Run(Dlg);
+end;
+
+procedure TMaterialDatePicker.onDateSet(View: JDatePicker; Year, Month, DayOfMonth: Integer);
+begin
+  FDate := EncodeDate(Year, Month + 1, DayOfMonth);
+  FChosen := True;
+end;
+{$ELSE}
+{ Windows' month calendar }
+function TMaterialDatePicker.Execute: Boolean;
+var
+  M: TMonthCalendar;
+begin
+  M := TMonthCalendar.Create(nil);
+  M.AutoSize := True;
+  if FMinDate > 0 then M.MinDate := Trunc(FMinDate);
+  if FMaxDate > 0 then M.MaxDate := Trunc(FMaxDate);
+  M.Date := Trunc(FDate);
+  Result := Run('Select a Date', M);
+end;
+
+procedure TMaterialDatePicker.Take(Picker: TWinControl);
+begin
+  FDate := Trunc(TMonthCalendar(Picker).Date);
+end;
+{$ENDIF}
+
+{$IFDEF ANDROID}
+{ Android's time picker dialog }
+function TMaterialTimePicker.Execute: Boolean;
+var
+  H, N, S, Ms: Word;
+  Clock24: Boolean;
+begin
+  DecodeTime(FTime, H, N, S, Ms);
+  case FClock of
+    pc12Hour: Clock24 := False;
+    pc24Hour: Clock24 := True;
+  else
+    Clock24 := JDateFormat.is24HourFormat(AndroidActivity);
+  end;
+  Result := Run(JTimePickerDialog.Create(AndroidActivity, Self, H, N, Clock24));
+end;
+
+procedure TMaterialTimePicker.onTimeSet(View: JTimePicker; HourOfDay, Minute: Integer);
+begin
+  FTime := EncodeTime(HourOfDay, Minute, 0, 0);
+  FChosen := True;
+end;
+{$ELSE}
+{ Windows' time picker }
+function TMaterialTimePicker.Execute: Boolean;
+var
+  P: TDateTimePicker;
+begin
+  P := TDateTimePicker.Create(nil);
+  P.Kind := dtkTime;
+  P.Width := 120;
+  P.Time := Frac(FTime);
+  Result := Run('Select a Time', P);
+end;
+
+procedure TMaterialTimePicker.Take(Picker: TWinControl);
+begin
+  FTime := Frac(TDateTimePicker(Picker).Time);
+end;
+{$ENDIF}
+
+{$IFNDEF ANDROID}
+initialization
+
+finalization
+  OtherFaces.Free;
 {$ENDIF}
 
 end.

@@ -87,10 +87,11 @@ Setup changes Delphi 7's own folder:
   their run-time package goes into `Projects\Bpl\Win64` and its units into `Components\W11\Win64`,
   which D7 Studio's Win64 builds find (built with RAD Studio's dcc64, they suit that RAD Studio
   version). Uninstalling takes all of it out again.
-- **The Material controls** of Android forms - switch, slider, text field, card, chips, floating action
-  button, progress circle, bottom navigation, tab bar, app bar, snackbar and navigation drawer, units of the Android runtime -
-  on the palette page Android [Material], so that the Form Designer draws them as the device does: `MaterialControls70.bpl`
-  with its `.dcp` and `dclMaterialControls70.bpl` into `Projects\Bpl`, added to Delphi 7's installed packages, their
+- **The Material controls** of Android forms - switch, slider, text field, search bar, card, chips, segmented button,
+  floating action button, progress circle, list, badges, bottom navigation, tab bar, app bar, snackbar, navigation drawer,
+  bottom sheet, and date and time pickers, units of the Android runtime -
+  on the palette page Material Controls, so that the Form Designer draws them as the device does: the packages Material
+  Controls for D7 Studio, `MaterialControls70.bpl` with its `.dcp` and `dclMaterialControls70.bpl`, into `Projects\Bpl`, added to Delphi 7's installed packages, their
   units into `Components\Material`, which Setup adds to Delphi 7's library path - Windows programs can use them too.
   Uninstalling takes them out again.
   Setup's **Components** page lists the two experts, the Windows 11 components and the Material controls, each on by
@@ -129,8 +130,9 @@ Windows update or `sfc /scannow` may put the stub back; installing D7 Studio aga
 viewer back.
 
 **Font.** Setup installs **JetBrains Mono** (SIL Open Font License 1.1) for all users, into Windows' `Fonts`
-folder: it is the default font of the code editor and of the AI Assistant's conversation. Uninstalling D7 Studio leaves
-it installed, as other programs may use it.
+folder: it is the default font of the code editor and of the AI Assistant's conversation. With the Material controls it
+installs **Roboto** (the same license), Android's typeface, in which they draw their texts in the form designer and in
+Win32 programs when their font is MS Sans Serif or another raster font; other fonts are drawn as they are. Uninstalling D7 Studio leaves both installed, as other programs may use them.
 
 Uninstalling D7 Studio puts Delphi 7's `Bin`, `Lib` and `Source` back as they were:
 - The patched files get Borland's back from the backup; the files Setup added go.
@@ -337,7 +339,8 @@ compiler into Android's bytecode and a signed package, `<project>.apk` - no RAD 
 Android SDK; *File ▸ New ▸ Android Application* makes such a project. Run installs the package on
 the device Android's `adb` reaches and starts it (`adb` from Android's platform tools, on the PATH or in the
 Android SDK) - with several attached, the one chosen in *Run ▸ Android Device* -; *View ▸ Debug Windows ▸ Logcat*
-shows the device's log. *Project ▸ Options ▸ Android* has the package's name, label, versions, SDK levels (Android 7.0
+shows the device's log, and *Run ▸ Apply Form Changes* gives the running program what you changed on its forms, its
+state kept. *Project ▸ Options ▸ Android* has the package's name, label, versions, SDK levels (Android 7.0
 and later by default), permissions and a release keystore on its *General* page, the theme (the device's light or dark one by default), the controls' look (as designed, or the device's own widgets grown to their heights) and the top app bar on *Appearance*;
 without one, D7 Studio's debug key signs it. A check box there
 writes the App Bundle (`.aab`) Google Play takes beside the package. A `library` builds an Android library (`.aar`)

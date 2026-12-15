@@ -9,7 +9,7 @@
 {**********************************************************}
 package dclMaterialControls;
 
-{ The Material controls, design-time part: their palette page, Android [Material].
+{ The Material controls, design-time part: their palette page, Material Controls.
   Requires MaterialControls. }
 
 {$R 'MaterialReg.dcr'}
@@ -33,7 +33,7 @@ package dclMaterialControls;
 {$VARSTRINGCHECKS ON}
 {$WRITEABLECONST OFF}
 {$MINENUMSIZE 1}
-{$IMAGEBASE $400000}{$DESCRIPTION 'Material Controls'}
+{$IMAGEBASE $400000}{$DESCRIPTION 'Material Controls for D7 Studio'}
 {$LIBSUFFIX '70'}
 {$DESIGNONLY}
 {$IMPLICITBUILD OFF}

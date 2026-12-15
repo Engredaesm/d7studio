@@ -220,6 +220,9 @@ type
     function ClassCount: Integer;
     function ClassAt(I: Integer): TDexClass;
     function Build: string;
+    { the file of the classes of Java package Pkg alone ('a/b'), what they refer to elsewhere left to the class loader:
+      a part loaded beside a running program }
+    function BuildPackage(const Pkg: string): string;
     { Into (sorted, each once): what the code refers to outside the file - Java's classes, their methods and fields -, a
       line each: 'T Lcls;', 'M Lcls;->name(..)R', 'F Lcls;->name:T'; and for a class of the file's that derives from one
       of Java's or implements one of Java's interfaces, each method as 'O Ljava;->name(..)R' - where Java's class has a
@@ -1833,6 +1836,24 @@ begin
     Result := W.Build;
   finally
     W.Free;
+  end;
+end;
+
+function TDexFile.BuildPackage(const Pkg: string): string;
+var
+  All, Part: TList;
+  I: Integer;
+begin
+  All := FClasses;
+  Part := TList.Create;
+  try
+    for I := 0 to All.Count - 1 do
+      if SameText(Copy(TDexClass(All[I]).Desc, 1, Length(Pkg) + 2), 'L' + Pkg + '/') then Part.Add(All[I]);
+    FClasses := Part;
+    Result := Build;
+  finally
+    FClasses := All;
+    Part.Free;
   end;
 end;
 

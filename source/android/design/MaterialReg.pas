@@ -9,7 +9,7 @@
 {**********************************************************}
 unit MaterialReg;
 
-{ The design-time part of the Material controls: the palette page Android [Material],
+{ The design-time part of the Material controls: the palette page Material Controls,
   the controls first, then the components that show themselves at run time. }
 
 interface
@@ -22,8 +22,9 @@ uses Classes, MaterialCtrls;
 
 procedure Register;
 begin
-  RegisterComponents('Android [Material]', [TSwitch, TSlider, TTextField, TCard, TChip, TChipGroup, TFloatingActionButton,
-    TCircularProgress, TBottomNavigation, TTabBar, TAppBar, TSnackbar, TNavigationDrawer]);
+  RegisterComponents('Material Controls', [TSwitch, TSlider, TTextField, TSearchBar, TCard, TChip, TChipGroup,
+    TSegmentedButton, TFloatingActionButton, TCircularProgress, TMaterialList, TBadge, TBottomNavigation, TTabBar,
+    TBottomSheet, TAppBar, TSnackbar, TNavigationDrawer, TMaterialDatePicker, TMaterialTimePicker]);
 end;
 
 end.

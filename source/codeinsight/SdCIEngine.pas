@@ -1330,7 +1330,9 @@ begin
   begin
     if (D.Ancestors <> nil) and (D.Ancestors.Count > 0) then
       AncName := D.Ancestors[0]
-    else if IsRootType(D) then
+    { a Java class or interface that names no ancestor is a root of Java's (Android's JObject, under which TObject
+      lies): nothing of Delphi's above it }
+    else if IsRootType(D) or D.IsJava then
       AncName := ''
     else if D.Kind = tyClass then
       AncName := 'TObject'

@@ -15,6 +15,7 @@ Note: Android programs are experimental: what D7 Studio builds may change from o
 # The topics of this book
 
 - [[android_first]]: making, building and running a program.
+- [[android_form_changes]]: a running program's forms changed without building it again.
 - [[prj_android]] and [[prj_android_appearance]]: the package's options and the program's look.
 - [[android_forms]] and [[android_input]]: the controls on the device; several forms, dialogs, the application's events, drawing, touch and keys.
 - [[android_language]]: Delphi 7's Pascal on Android - what is there, what is not, what differs.
@@ -40,10 +41,33 @@ Any program becomes an Android program when *Target platform* on the [[prj_appli
 
 # Compile, Build and Run
 
-Compile, Build and Run compile the sources as the editor and the designer have them, saved or not. Compile and Build write the project's `.apk` into its output folder. Run, and Run Without Debugging, build the package, install it on the device and start it; what `adb` writes appears in Messages. Run starts it under the integrated debugger ([[android_debugging]]); Run Without Debugging starts it alone. Run|Android Device chooses the device when several are attached ([[logcat_view]]).
+Compile, Build and Run compile the sources as the editor and the designer have them, saved or not. Compile and Build write the project's `.apk` into its output folder. Run, and Run Without Debugging, build the package, install it on the device and start it; what `adb` writes appears in Messages. Run starts it under the integrated debugger ([[android_debugging]]); Run Without Debugging starts it alone. Run|Android Device chooses the device when several are attached ([[logcat_view]]). While the program runs, Run|Apply Form Changes gives it what you changed on its forms, without building and installing it again ([[android_form_changes]]).
 
 A console program's `Writeln` lines show on the device's screen and in Android's log under the tag `D7` (`adb logcat -s D7`, or the [[logcat_view]]).
 
+@topic android_form_changes
+@title Applying form changes to a running program
+@where Run|Apply Form Changes
+@keywords Apply Form Changes command; form changes, applying while the program runs; Android programs, changing forms while they run; forms, changing while the program runs
+@see android_first; android_forms; edit_continue
+
+While your Android program runs on the device - started by Run or Run Without Debugging -, you can change its forms in the Form Designer and see the changes in the program at once, without building and installing it again: choose Run|Apply Form Changes (Shift+Alt+F10). The program keeps its state - what was typed, checked or chosen stays -, and its forms change where they are.
+
+D7 Studio compares the forms, as the designer and the editor have them, saved or not, with the forms the running program was built with. It compiles only the properties that changed into a small part of the program, puts it into the program's files on the device and tells the program to load it. Every form the program has made, and every frame on them, takes the new values and is laid out again. The status bar says how many forms changed, or *No form changes to apply.*
+
+Some changes need a new package. D7 Studio then says which and offers to run the program again:
+
+- a component added, removed, renamed, moved into another parent or of another class;
+- a property set back to its default value (the form's text no longer gives it);
+- another picture, glyph or image list;
+- an event given another method;
+- a form or frame that the running program does not have.
+
+Under the debugger the program takes the changes too; to see a change that needs a new package, reset the program and run it again.
+
+Note: Apply Form Changes changes the forms only: changes to the code take effect at the next Run. A property's new value replaces the one the program gave it: a changed Caption replaces the text the program wrote there, changed Items replace the list's items.
+
+Note: The program must be debuggable (Debuggable on the [[prj_android|Android General page]], the default): only such a program lets D7 Studio write into its files.
 @topic prj_android
 @title Android General page (Project Options)
 @where Project|Options
@@ -107,7 +131,7 @@ Use the Appearance page under Android in Project Options to choose how an Androi
 | Subtitle | A second, smaller line under the title, in the title's colour, on every form. Empty: none. |
 | Elevation (dp) | The shadow under the bar, in density-independent pixels; 0 draws none. Empty: the theme's shadow. |
 
-The title is the caption of the form shown, and changes when the form's Caption does. A form shown over the main one gets a back arrow at the left of the bar: a tap closes the form, as the Back key does. A TAppBar on a form (the palette page Android [Material], [[android_material]]) gives the bar its own title, subtitle, menu or back icon and actions while that form is shown.
+The title is the caption of the form shown, and changes when the form's Caption does. A form shown over the main one gets a back arrow at the left of the bar: a tap closes the form, as the Back key does. A TAppBar on a form (the palette page Material Controls, [[android_material]]) gives the bar its own title, subtitle, menu or back icon and actions while that form is shown.
 
 @topic android_forms
 @title Forms and controls on Android
@@ -147,7 +171,7 @@ A program follows the phone's theme (*Theme* on the [[prj_android_appearance|App
 - ComCtrls' TToolBar and its TToolButtons (ButtonWidth x ButtonHeight each, a drop-down 15 pixels wider; Images, ShowCaptions and List; tbsCheck and Grouped stay down; a tap on a drop-down's arrow opens its DropdownMenu, on a MenuItem's button that item's items), TTabControl (Tabs and TabIndex; a tap on a tab: OnChanging, OnChange; its controls lie under the tabs), THeaderControl (its Sections' texts; a tap is OnSectionClick, a drag of a section's right edge sizes it - OnSectionTrack, OnSectionResize), TMonthCalendar (a tap on a day sets Date and calls OnClick, the arrows turn the month; FirstDayOfWeek, ShowToday) and TRichEdit (a memo whose SelAttributes - Color, Name, Size, Style - colour, size and style the selected text; DefAttributes the whole text; Paragraph's Alignment; FindText). A rich edit's Lines are its text: formatting is not kept when they are read or set, and no file of rich text format is read;
 - Mask's TMaskEdit (EditMask as Delphi 7's: what is typed goes into the mask's places, its literals stay; Text without them when the mask says so, EditText with them, ValidateEdit) and MaskUtils' FormatMaskText; ValEdit's TValueListEditor (its Strings' Name=Value lines in a grid under TitleCaptions; Keys, Values, FindRow, InsertRow, DeleteRow; a value edited in its cell changes its line);
 - Dialogs' TOpenDialog and TSaveDialog (Android's document picker, for the types of the Filter's masks at FilterIndex; ofAllowMultiSelect picks several), TColorDialog (Windows' basic colours and the 16 of CustomColors), TFontDialog (face, style, size and - with fdEffects - strikeout, underline and colour, a sample), TFindDialog and TReplaceDialog (modeless: OnFind, OnReplace with frFindNext, frReplace or frReplaceAll in Options, the form beneath still in use); a colour box's Custom... opens the colour dialog;
-- the controls of the palette page Android [Material] - switch, slider, text field, card, chips, floating action button, progress circle, bottom navigation, tab bar, snackbar and navigation drawer: see [[android_material]];
+- the controls of the palette page Material Controls - switch, slider, text field, search bar, card, chips, segmented button, floating action button, progress circle, list, badges, bottom navigation, tab bar, snackbar, navigation drawer, bottom sheet, and date and time pickers: see [[android_material]];
 - MPlayer's TMediaPlayer: FileName - a file, or an http:// or https:// address - opened, played, paused, stopped, moved through (Position and Length in milliseconds; Step and Back by Frames, a tenth of the length unless set), Notify and OnNotify, a video shown in Display (DisplayRect, else fitted in its proportions), its buttons with AutoEnable's states. Recording, Eject and Save are not available.
 
 A document the open dialog picks is copied into the program's cache folder: FileName and Files are the copies' paths, so `LoadFromFile` and `TFileStream` read them as on Windows. FileName of the save dialog is a file in that folder too, and each time the program has written and closed it - `SaveToFile`, a `TFileStream` freed - its bytes go to the document the user chose. InitialDir and Title are kept but not shown: the picker remembers the folder used last.
@@ -160,30 +184,40 @@ A `TFrame` of your project works as in Delphi 7: put it on a form from the palet
 
 @topic android_material
 @title Material controls
-@keywords Material controls; TSwitch; TSlider; TTextField; TCard; TChip; TChipGroup; TFloatingActionButton; TCircularProgress; TBottomNavigation; TTabBar; TAppBar; TSnackbar; TNavigationDrawer; TMaterialColors; Colors (Material controls); Android programs, Material controls; app bar, Android; navigation drawer, Android
+@keywords Material controls; TSwitch; TSlider; TTextField; TSearchBar; TCard; TChip; TChipGroup; TSegmentedButton; TFloatingActionButton; TCircularProgress; TMaterialList; TBadge; TBottomNavigation; TTabBar; TAppBar; TSnackbar; TNavigationDrawer; TBottomSheet; TMaterialDatePicker; TMaterialTimePicker; badges, Android; bottom sheet, Android; search bar, Android; date picker, Android; time picker, Android; TMaterialColors; Colors (Material controls); Android programs, Material controls; app bar, Android; navigation drawer, Android
 @see android_material_own; android_forms; android_programs
 
-The palette page *Android [Material]* holds controls that Android programs have and Delphi 7 has not, drawn as Material 3 draws them in the phone's colours, light or dark. They are units of the Android runtime, `MaterialCtrls` and `MaterialRoles`, compiled with the program like the others. Setup installs them for Windows too - the packages that put them on the palette, their units on the library path -, so the Form Designer shows each as the device does, and a Windows program can use them as well. Their texts take the form's font.
+The palette page *Material Controls* holds controls that Android programs have and Delphi 7 has not, drawn as Material 3 draws them in the phone's colours, light or dark. They are units of the Android runtime, `MaterialCtrls` and `MaterialRoles`, compiled with the program like the others. Setup installs them for Windows too - the packages that put them on the palette, their units on the library path -, so the Form Designer shows each as the device does, and a Windows program can use them as well, at any scale of the screen. Their texts take the form's font; on Windows a form's MS Sans Serif is drawn in Roboto, Android's typeface, which Setup installs with them.
 
 # The controls
 
 - TSwitch: an on / off switch at the right with its Caption at the left (Alignment taRightJustify: the switch first); a tap turns Checked and calls OnClick;
 - TSlider: a value between Min and Max (Position), dragged or tapped; Frequency steps it, ShowValue shows it over the thumb while it is dragged; OnChange;
 - TTextField: an outlined text field whose Caption is its label - inside the field while it is empty, small on its frame once it has the focus or a text -; Text and OnChange, Edit the edit inside;
+- TSearchBar: a rounded bar for a query - its LeadingIcon (the magnifier by default; a tap calls OnLeadingClick), Caption as the hint while it is empty, an x that clears the query once it has one; Text and OnChange, and OnSearch when Enter or the keyboard's search key is pressed;
 - TCard: a rounded surface that holds controls - Kind ckElevated (a shadow under it), ckFilled or ckOutlined;
 - TChip: a compact choice - Kind chAssist (an action with an Icon), chFilter (Checked, a check mark while on), chInput (its x calls OnRemove) or chSuggestion; OnClick;
 - TChipGroup: a row of filter chips, one per line of Items - ItemIndex the one chosen, or with MultiSelect any of them, Checked[Index]; OnChange;
+- TSegmentedButton: two to five choices side by side in one outlined button, its Items each a caption and an Icon (or ImageIndex of Images) - ItemIndex the one chosen, a check mark in front of it, or with MultiSelect any of them, Checked[Index]; OnChange;
 - TFloatingActionButton: the round button of a screen's main action, its Icon (miAdd by default) or an image of Images, with a Caption beside it when it has one; OnClick;
 - TCircularProgress: a progress circle - Position of Max -, or turning while Indeterminate;
+- TMaterialList: a list of Items, each a headline (Caption), a supporting Text under it, an Icon (or ImageIndex of Images) at its left and a Trailing text or Badge at its right; Dividers draws lines between them. A drag scrolls the list when its rows are taller than it; a tap sets ItemIndex and calls OnItemClick with the item's index;
+- TBadge: a small red badge to lie over another control's corner - Value 0 a dot, else the number (999+ above 999);
 - TBottomNavigation: the bar of a program's destinations at the form's foot, its Items each a caption and an Icon (or ImageIndex of Images); a tap sets ItemIndex, shows the page of that index of its PageControl and calls OnChange;
 - TTabBar: Material's tabs, one per line of Tabs; a tap sets TabIndex, shows that page of its PageControl and calls OnChange;
 - TAppBar: the top app bar of the form it is on (below);
 - TSnackbar: a short message at the foot of the form - Show shows its Text, ShowText another - with ActionCaption's action (OnAction), gone after Duration milliseconds;
-- TNavigationDrawer: the sheet of destinations at the form's left (below).
+- TNavigationDrawer: the sheet of destinations at the form's left (below);
+- TBottomSheet: a sheet of controls that slides up from the form's foot (below);
+- TMaterialDatePicker and TMaterialTimePicker: Execute shows the phone's own date or time picker and waits for the answer - True when one was chosen, Date or Time -; MinDate and MaxDate limit the days, Clock gives the time picker 12 or 24 hours (pcDevice: the phone's setting). In a Windows program they show Windows' calendar and time picker.
+
+The items of a bottom navigation, a navigation drawer, a list and an app bar's actions have a Badge as well: -1 (the default) none, 0 a dot, else the number - on the item's icon, at the right of a drawer's or a list's item.
+
+TSwitch, TChip and TFloatingActionButton take an Action, as Delphi's controls do: the action's Caption, Enabled, Hint and Visible become the control's, a switch and a filter chip follow its Checked - an AutoCheck action turns with them -, the button its ImageIndex, and a tap runs it.
 
 The icons are TMaterialIcon's: miAdd, miClose, miCheck, miMenu, miSearch, miHome, miEdit, miDelete, miShare, miSettings, miFavorite, miPerson, miBack, miForward and miRefresh.
 
-A page control whose sheets all have TabVisible off shows no tabs, as on Windows: a TBottomNavigation or TTabBar then turns its pages. The MaterialDemo in `Demos\D7Studio\AndroidDemo` is a task list made of them.
+A page control whose sheets all have TabVisible off shows no tabs, as on Windows: a TBottomNavigation or TTabBar then turns its pages. The MaterialDemo in `Demos\D7Studio\AndroidDemo\Material` is a task list made of them.
 
 # Colours
 
@@ -196,6 +230,10 @@ A TAppBar gives the bar Android shows above the form it is on, while that form i
 # The navigation drawer
 
 Open slides a TNavigationDrawer's sheet over its form from the left - Header at its top, then Items, the chosen one on a pill - and dims the rest; Close takes it away (OnOpen, OnClose). A tap on an item sets ItemIndex, closes it and calls OnChange; a tap beside it closes it. Its sheet follows a drag: let go past half its width, or flung to the left, it closes, else it stays open. With SwipeOpen (the default) a swipe from the middle of the form's left edge pulls it out - Android keeps that part of the edge from its own Back gesture -, and Back closes an open drawer before it closes the form.
+
+# The bottom sheet
+
+A TBottomSheet is designed on the form like a panel - put its controls on it - and is hidden while the program runs until Open slides it up at the form's foot, as wide as the form and as tall as designed, over the dimmed form; Close takes it away (OnOpen, OnClose). Its drag handle (DragHandle) shows it can be dragged: a drag down past half its height, or flung down, closes it, else it goes back up. A tap on the dimmed form closes it, and Back closes it before it closes the form.
 @topic android_material_own
 @title Writing a Material control of your own
 @keywords Material controls, your own; TMaterialControl; TMaterialComponent; custom controls, Android; components of your own, Android
@@ -209,7 +247,9 @@ Override Paint and draw on Canvas in the control's pixels. The base gives what M
 
 - Colors (TMaterialColors): AccentOr(trPrimary) - your Colors.Accent, else the primary colour -, OnAccentOr(trOnPrimary) for what lies on it, Container and OnContainer for a faint fill of the accent and what lies on that, SurfaceOr for your own ground; RoleColor(Role) for any other of Material's roles;
 - Ground, the colour behind the control; Faded(Color, Percent) for the disabled state - 38 for texts and marks, 12 for frames and fills; TextColorOf(Role), a text's colour, Font.Color when it is set;
-- FillBox (a box with round corners, a fill and a frame), FillShadow (an elevated box's shadow), WriteText and WriteTextCentred, DrawIcon (a TMaterialIcon).
+- FillBox (a box with round corners, a fill and a frame), FillShadow (an elevated box's shadow), WriteText and WriteTextCentred, DrawIcon (a TMaterialIcon); DrawBadge and DrawIconBadge for a badge, BadgeSize its size.
+
+Three bases serve common kinds of control: TMaterialEditControl holds an edit - its Text, OnChange, EditFocused; you place the edit in PlaceEdit - as the text field and the search bar do; TMaterialChoice keeps which of its items are checked - ItemIndex, MultiSelect, Checked, OnChange; you give ItemCount and call Toggle on a tap - as the chip group and the segmented button do; and TSheetMotion moves a sheet with the finger - drags, flings, the dimmed form under it and Back - for the navigation drawer and the bottom sheet.
 
 Call Redraw from the setters of the properties that change the picture, and override MouseDown, MouseMove and MouseUp for the touches - on Android a touch keeps coming to the control until the finger is lifted, and a tap is its Click. Use the units of the Android runtime only ([[android_units]]); `{$IFDEF ANDROID}` marks what differs.
 

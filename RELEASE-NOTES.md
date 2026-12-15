@@ -11,6 +11,74 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [2.2.2.0]
+
+> **Android forms, live and exactly as designed.** *Run ▸ Apply Form Changes* gives the program running on the phone
+> what you change on its forms in seconds, its state kept - no new package, no new install. The Material controls look in
+> the Form Designer and in Win32 programs as they do on the phone - smooth, at Android's text sizes, at any scale - and gain a search bar,
+> segmented buttons, lists, badges, a bottom sheet and the phone's date and time pickers. And the new Crash Reports window
+> gathers your programs' exception reports, the same crash grouped, its stack named from the build archive.
+
+### Added
+
+- **IDE**
+  - Material controls - more on the palette page *Material Controls*, and actions:
+    - TSearchBar: a query with its leading icon, a hint and an x; OnSearch on Enter or the keyboard's search key;
+    - TSegmentedButton: choices side by side in one outlined button, one or several checked;
+    - TMaterialList: items with a headline, supporting text, an icon and a trailing text or badge, dividers; it scrolls
+      with a drag;
+    - badges: TBadge on its own, and Badge on the items of the bottom navigation, the drawer, the list and the app bar's
+      actions;
+    - TBottomSheet: a sheet of controls that slides up from the form's foot, dragged or swiped down, closed by Back or a
+      tap beside it;
+    - TMaterialDatePicker and TMaterialTimePicker: the phone's own date and time pickers, Execute waiting for the answer;
+    - controls of your own: TMaterialEditControl (an edit inside), TMaterialChoice (items checked by taps) and
+      TSheetMotion (a sheet that follows the finger) as bases;
+    - Action on TSwitch, TChip and TFloatingActionButton: the action's caption, Enabled, Hint and Visible, the switch's
+      and a filter chip's Checked (AutoCheck too), the button's ImageIndex; a tap runs it.
+  - Exception reports:
+    - *View ▸ Analysis Windows ▸ Crash Reports*: the reports of the active project's program and of report files
+      opened or dropped, the same crash's grouped with their count, versions and last time; stacks, the exceptions
+      before, threads; Go to Code, Copy, Save As, Delete;
+    - the build archive: each build with *Report unhandled exceptions*, and each library or package with a detailed
+      map, keeps its map, so the Crash Reports window names the frames a report left unnamed from exactly that build.
+  - Android programs: *Run ▸ Apply Form Changes* (Shift+Alt+F10) gives the program running on the device what you changed
+    on its forms in seconds, without building and installing it again, its state kept; a change that needs a new package
+    - a component added or removed, a picture - offers a new Run.
+- **Setup**
+  - Roboto, Android's typeface, installed with the Material controls: a Material control whose font is MS Sans Serif or
+    another raster font has its text drawn in Roboto in the form designer and in Win32 programs; other fonts are drawn as
+    they are.
+
+### Changed
+
+- **IDE**
+  - Exception reports: a report says whether the code or the processor raised the exception.
+  - Material controls: their palette page is *Material Controls* (*Android [Material]* before), their packages are
+    described as Material Controls for D7 Studio.
+- **Form designer**
+  - Zoom: a selection or a step of a drag on a zoomed form paints again only what moved - quick also with controls that
+    are slow to paint.
+- **Demos**
+  - MaterialDemo: its tasks in a Material list with a search bar, a bottom sheet to mark a task done or delete it, the
+    priority as a segmented button, a due date from the date and time pickers, the open tasks' count as badges.
+
+### Fixed
+
+- **IDE**
+  - Material controls in the form designer and in Win32 programs drawn as on the phone: shapes and icons smooth, their
+    text at Android's sizes (MS Sans Serif in Roboto), the same picture at every DPI; a frame at a control's edge is no
+    longer cut off; on a page control's page they no longer sit on a box of another grey.
+  - Android programs:
+    - TCollection.GetItem is protected, as in Delphi 7, so a collection's typed Items can call it;
+    - text drawn on a canvas - the Material controls', a TPaintBox's, a grid's - is as wide as its font; it came out
+      narrower.
+- **Code editor**
+  - Error Insight in Android programs: undeclared names are reported - in every unit, in a form's methods too -,
+    with the quick fix that adds the runtime unit declaring them, such as AndroidApi for AndroidActivity or a Java class.
+- **Form designer**
+  - Snap lines: a quick drag of a control on a page control's page no longer leaves pieces of them on it.
+
 ## [2.2.1.0]
 
 > **Material controls for Android forms.** A new palette page, *Android [Material]*, holds Android's own controls - switches,
@@ -2299,7 +2367,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.1.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.0...HEAD
+[2.2.2.0]: https://github.com/iznoguuud/d7studio/compare/v2.2.1.0...v2.2.2.0
 [2.2.1.0]: https://github.com/iznoguuud/d7studio/compare/v2.2.0.0...v2.2.1.0
 [2.2.0.0]: https://github.com/iznoguuud/d7studio/compare/v2.1.0.0...v2.2.0.0
 [2.1.0.0]: https://github.com/iznoguuud/d7studio/compare/v2.0.0.0...v2.1.0.0

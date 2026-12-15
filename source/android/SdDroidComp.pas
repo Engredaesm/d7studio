@@ -34,6 +34,11 @@ interface
 uses
   SysUtils, Classes, SdPasLex, SdPasCheck, SdDex, SdDroidSyms, SdHash, SdDroidForms, SdFileNames, SdDroidRules;
 
+const
+  { the unit of Run | Apply Form Changes, and its Java package }
+  ReloadUnit = 'D7SFormReload';
+  ReloadPackage = 'd7sformreload';
+
 type
   EDroid = class(Exception)
   public
@@ -87,6 +92,7 @@ type
     FTotalLines: Integer;          // the lines of the units read so far
     FLibrary: Boolean;             // the program is a library (an Android library, .aar)
     FExportNode: Integer;          // its exports clause's node (-1 none)
+    FReloadFile, FReloadText: string; // the unit of Apply Form Changes, made by ReloadUnitText
     procedure MakeBuiltins;
     function NewType(Kind: TDTypeKind; const Name, Desc: string): TDType;
     { T = type Base: a type of its own, Base's representation }
@@ -121,6 +127,10 @@ type
     { a library's class D7Exports: init - the units' initialization and the library's block, once - and a static method
       for each export that calls its routine }
     procedure GenerateExports;
+    { the unit of Apply Form Changes: for each form or frame of FormTexts that ReloadFrom's text differs from, a routine
+      that gives a running one the changes, ApplyForms calling them through Forms.ApplyFormChanges; '' when nothing
+      changed or ReloadWhy says why the program must be built and run again }
+    function ReloadUnitText: string;
   public
     SearchPath: TStringList;
     { the texts of the sources the program that compiles holds (nil: the files) }
@@ -144,6 +154,15 @@ type
     ErrorText: string;
     ErrorFile: string;
     ErrorLine, ErrorCol: Integer;
+    { the program's forms and frames after a compile: unit names, their .dfm texts as TDroidAsset objects (owned), in the
+      order their units were read }
+    FormTexts: TStringList;
+    { Run | Apply Form Changes: the texts of FormTexts the running program was built with (nil: a program is compiled).
+      CompileProgram's Dex is then a part loaded beside the running program - the package ReloadPackage, its unit's
+      ApplyForms -, or '' when ReloadCount is 0: no change, or ReloadWhy }
+    ReloadFrom: TStrings;
+    ReloadWhy: string;
+    ReloadCount: Integer;           // the forms and frames changed
     { true types the generated code needs }
     TInt, TCard, TInt64, TByte, TWord, TShortInt, TSmallInt, TBool, TChar, TDouble, TSingle, TStr, TNil, TPChar, TVariant, TUntyped,
       TJObject, TJClass, TJThrowable, TObj: TDType;
@@ -562,6 +581,7 @@ begin
   SearchPath := TStringList.Create;
   LibExports := TStringList.Create;
   Assets := TStringList.Create;
+  FormTexts := TStringList.Create;
   Defines := TStringList.Create;
   Defines.Add('ANDROID');
   Defines.Add('D7DROID');
@@ -587,6 +607,8 @@ begin
   SearchPath.Free;
   for I := 0 to Assets.Count - 1 do Assets.Objects[I].Free;
   Assets.Free;
+  for I := 0 to FormTexts.Count - 1 do FormTexts.Objects[I].Free;
+  FormTexts.Free;
   Defines.Free;
   inherited;
 end;
@@ -808,6 +830,11 @@ end;
 
 function TDroidCompiler.SourceText(const FileName: string): string;
 begin
+  if (FReloadFile <> '') and SameText(FileName, FReloadFile) then
+  begin
+    Result := FReloadText;
+    Exit;
+  end;
   if not Assigned(SourceFunc) or not SourceFunc(FileName, Result) then Result := ReadFileU(FileName);
   { the IDE's text is UTF-8: a BOM goes }
   if Copy(Result, 1, 3) = #$EF#$BB#$BF then Delete(Result, 1, 3);
@@ -843,6 +870,8 @@ begin
           RaiseAt(U, U.Tree.Directives[I].Token, 'The form is saved in binary: save it as text (the form''s menu, Text DFM)');
         Loader := DfmLoaderText(Arg, Assets, U.DfmClass, Err);
         if Err <> '' then RaiseAt(U, U.Tree.Directives[I].Token, ExtractFileName(Dfm) + ': ' + Err);
+        FormTexts.AddObject(U.Name, TDroidAsset.Create);
+        TDroidAsset(FormTexts.Objects[FormTexts.Count - 1]).Data := Arg;
         Impl := U.Tree.Nodes[U.Tree.Nodes[0].Child].Next;
         if U.Tree.Nodes[Impl].Last >= U.Tree.Nodes[Impl].First then
           Ofs := U.Tree.Token(U.Tree.Nodes[Impl].Last).Start + U.Tree.Token(U.Tree.Nodes[Impl].Last).Len
@@ -882,7 +911,8 @@ begin
   if InPath <> '' then
   begin
     F := InPath;
-    if not FileExists(F) and not (Assigned(SourceFunc) and SourceFunc(F, Held)) then F := '';
+    if not FileExists(F) and not (Assigned(SourceFunc) and SourceFunc(F, Held)) and not SameText(F, FReloadFile) then
+      F := '';
   end;
   if F = '' then F := FindFile(Name);
   if F = '' then RaiseAt(FCur, Tok, Format('File not found: ''%s.pas''', [Name]));
@@ -9527,14 +9557,113 @@ begin
   Dispatch('dispatchTouchEvent', 'Landroid/view/MotionEvent;', '_TouchEvent');
 end;
 
+function TDroidCompiler.ReloadUnitText: string;
+var
+  I, K, J: Integer;
+  U: TDroidUnit;
+  Names, Frames: TStringList;
+  Body, Calls, Stmts, FormClass, Why, Err: string;
+
+  procedure AddUse(const Name: string);
+  begin
+    if not SameText(Name, 'System') and not SameText(Name, 'SysInit') and (Names.IndexOf(Name) < 0) then
+      Names.Add(Name);
+  end;
+
+  { the statements of FormTexts[I]'s changes; False with ReloadWhy }
+  function Changes(I: Integer; Frames: TStrings): Boolean;
+  begin
+    Result := False;
+    K := ReloadFrom.IndexOf(FormTexts[I]);
+    if K < 0 then
+    begin
+      ReloadWhy := Format('%s has a new form', [FormTexts[I]]);
+      Exit;
+    end;
+    Stmts := DfmReloadText(TDroidAsset(ReloadFrom.Objects[K]).Data, TDroidAsset(FormTexts.Objects[I]).Data, Frames,
+      FormClass, Why, Err);
+    if Err <> '' then Why := Err;
+    if Why <> '' then ReloadWhy := FormTexts[I] + ': ' + Why;
+    Result := Why = '';
+  end;
+
+begin
+  Result := '';
+  Names := TStringList.Create;
+  Frames := TStringList.Create;
+  try
+    for I := 0 to ReloadFrom.Count - 1 do
+      if FormTexts.IndexOf(ReloadFrom[I]) < 0 then
+      begin
+        ReloadWhy := Format('the form of %s is no longer in the program', [ReloadFrom[I]]);
+        Exit;
+      end;
+    { the forms and frames whose own texts changed: a frame's placed on a form gets all the form gives it again }
+    for I := 0 to FormTexts.Count - 1 do
+    begin
+      if not Changes(I, nil) then Exit;
+      if Stmts <> '' then Frames.Add(FormClass);
+    end;
+    AddUse('Classes');
+    AddUse('Forms');
+    Body := '';
+    Calls := '';
+    { a unit's form after those of the units it reads (its frames, its ancestor), which were read after it }
+    for I := FormTexts.Count - 1 downto 0 do
+    begin
+      if not Changes(I, Frames) then Exit;
+      if Stmts = '' then Continue;
+      Inc(ReloadCount);
+      U := TDroidUnit(FUnits.Objects[FUnits.IndexOf(FormTexts[I])]);
+      for J := 0 to U.IntfUses.Count - 1 do AddUse(TDroidUnit(U.IntfUses[J]).Name);
+      for J := 0 to U.ImplUses.Count - 1 do AddUse(TDroidUnit(U.ImplUses[J]).Name);
+      AddUse(U.Name);
+      { the statements' strings may hold a '%': no Format }
+      Body := Body + 'procedure Change' + IntToStr(ReloadCount) + '(F: ' + FormClass + ');'#13#10'begin'#13#10'  with F do'#13#10 +
+        '  begin'#13#10'    ' + Stmts + #13#10'  end;'#13#10'end;'#13#10#13#10;
+      Calls := Calls + Format('  if C is %s then Change%d(%s(C));'#13#10, [FormClass, ReloadCount, FormClass]);
+    end;
+    if ReloadCount = 0 then Exit;
+    Result := 'unit ' + ReloadUnit + ';'#13#10#13#10'interface'#13#10#13#10'procedure ApplyForms;'#13#10#13#10 +
+      'implementation'#13#10#13#10'uses'#13#10'  ' + StringReplace(Trim(Names.Text), #13#10, ', ', [rfReplaceAll]) +
+      ';'#13#10#13#10 + Body + 'procedure Change(C: TComponent);'#13#10'begin'#13#10 + Calls + 'end;'#13#10#13#10 +
+      'procedure ApplyForms;'#13#10'begin'#13#10'  ApplyFormChanges(Change);'#13#10'end;'#13#10#13#10'end.'#13#10;
+  finally
+    Frames.Free;
+    Names.Free;
+  end;
+end;
 function TDroidCompiler.CompileProgram(const FileName: string; out Dex: string): Boolean;
 var
   U: TDroidUnit;
   I: Integer;
-  Changed: Boolean;
+
+  procedure DeclareAll;
+  var
+    I: Integer;
+    Changed: Boolean;
+  begin
+    repeat
+      Changed := False;
+      for I := 0 to FUnits.Count - 1 do
+        if not TDroidUnit(FUnits.Objects[I]).ImplDone then
+        begin
+          DeclareImpl(TDroidUnit(FUnits.Objects[I]));
+          Changed := True;
+          Break;
+        end;
+    until not Changed;
+  end;
+
 begin
   Result := False;
   Dex := '';
+  for I := 0 to FormTexts.Count - 1 do FormTexts.Objects[I].Free;
+  FormTexts.Clear;
+  ReloadWhy := '';
+  ReloadCount := 0;
+  FReloadFile := '';
+  FReloadText := '';
   ErrorText := '';
   ErrorFile := '';
   ErrorLine := 0;
@@ -9562,16 +9691,20 @@ begin
     NameUnit(U);
     FUnits.AddObject(U.Name, U);
     DeclareIntf(U);
-    repeat
-      Changed := False;
-      for I := 0 to FUnits.Count - 1 do
-        if not TDroidUnit(FUnits.Objects[I]).ImplDone then
-        begin
-          DeclareImpl(TDroidUnit(FUnits.Objects[I]));
-          Changed := True;
-          Break;
-        end;
-    until not Changed;
+    DeclareAll;
+    { Apply Form Changes: the unit of the changes, beside the program's (none changed: no DEX) }
+    if ReloadFrom <> nil then
+    begin
+      FReloadText := ReloadUnitText;
+      if FReloadText = '' then
+      begin
+        Result := True;
+        Exit;
+      end;
+      FReloadFile := ExtractFilePath(U.FileName) + ReloadUnit + '.pas';
+      LoadUnit(ReloadUnit, -1, FReloadFile);
+      DeclareAll;
+    end;
     if FLibrary then ResolveExports;
     MarkAddressed;
     FOrder.Clear;
@@ -9581,7 +9714,7 @@ begin
       FOrder.Add(FUnits.Objects[I]);
     end;
     GenerateMain;
-    Dex := FDex.Build;
+    if ReloadFrom <> nil then Dex := FDex.BuildPackage(ReloadPackage) else Dex := FDex.Build;
     Result := True;
   except
     on E: EDroid do

@@ -101,6 +101,13 @@ type
     property Cache: TSdCompileCache read FCache;
   end;
 
+  { what Run | Apply Form Changes' compile found (TSdBuildJob.FormReload) }
+  TSdFormChanges = class
+  public
+    Forms: Integer;                // the forms and frames changed: their part is in DroidReloadDexFile
+    Why: string;                   // what needs the program built and run again ('' nothing)
+  end;
+
   TSdBuildJob = class
   private
     FBuilder: TSdBuilder;
@@ -153,6 +160,9 @@ type
     { Edit and Continue's shadow build: the program and its units built anew into the folder ShadowDir with Run's
       debug information and a detailed map, the project's own program and units untouched; no build events }
     ShadowDir: string;
+    { Run | Apply Form Changes' compile of an Android program: the changes of its forms since the program on the device
+      was built (DroidFormReload) into this; no package, no build events (nil: a compile) }
+    FormReload: TSdFormChanges;
     constructor Create(Builder: TSdBuilder; P: TSdProject);
     destructor Destroy; override;
     { the compiler and the build configuration - a configuration whose unit folder holds another one's
@@ -1156,7 +1166,7 @@ function TSdBuildJob.Compile: Boolean;
 var
   P: TSdProject;
   Compiler: TSdCompiler;
-  Args, Switches, Dir, Exe, Map, RunMap: string;
+  Args, Switches, Dir, Exe, Map, RunMap, Archive: string;
   Notes, Commands: TStringList;
   ResOk, HighText, Room, ModuleDebug: Boolean;
   Major, Minor: Word;
@@ -1264,11 +1274,16 @@ begin
         P.HeaderVersion(Major, Minor);
         { exception reports: the symbol table of the detailed map the linker wrote beside the program }
         if (HostDir = '') and P.ExceptionReports then Map := ChangeFileExt(Exe, '.map') else Map := '';
+        { the build archive keeps that map, and a library's or package's detailed map: their reports' frames are
+          named from it later (SdCrashReports) }
+        Archive := Map;
+        if (HostDir = '') and (P.IsLibrary or P.IsPackage) and (P.OptInt('Linker', 'MapFile', 0) = 3) then
+          Archive := ChangeFileExt(Exe, '.map');
         { room for Edit and Continue: the section, and the detailed map kept beside the TD32 information - taken from
           beside the program unless the project asks for a detailed map there }
         if Room then RunMap := ChangeFileExt(Exe, '.map') else RunMap := '';
         Compiler.FinishNextRun(Exe, Major, Minor, (ForDebug or ModuleDebug) and (P.OptInt('Linker', 'DebugInfo', 0) = 0),
-          Map, Room, RunMap, Room and (P.OptInt('Linker', 'MapFile', 0) <> 3) and not P.ExceptionReports);
+          Map, Room, RunMap, Room and (P.OptInt('Linker', 'MapFile', 0) <> 3) and not P.ExceptionReports, Archive);
         QueueEvents;
       end;
       Result := FBuilder.Host.RunCompiler(Self, FDcc, Args, FolderArg(P.Dir));
@@ -1425,7 +1440,7 @@ begin
     FDroid := O;
     FDroidLines := Lines;
     { the build events (Project | Options | Build Events) around the compile, in its dialog; then AfterBuild }
-    QueueEvents;
+    if FormReload = nil then QueueEvents;
     if Assigned(AfterBuild) then FBuilder.Compiler.ThenNextRun(AfterBuild);
     try
       Result := FBuilder.Host.RunCompiler(Self, '', '', FolderArg(P.Dir), AndroidWork);
@@ -1462,7 +1477,8 @@ var
   Dir, Summary: string;
 begin
   Dir := FolderArg(FProject.Dir);
-  R := DroidBuild(FDroid);
+  if FormReload <> nil then R := DroidFormReload(FDroid, FormReload.Forms, FormReload.Why)
+  else R := DroidBuild(FDroid);
   if not R.Ok then
   begin
     if R.ErrorFile <> '' then
@@ -1470,6 +1486,17 @@ begin
     else
       FDroidLines.Add('Fatal: ' + R.ErrorText);
     Result := FBuilder.Compiler.Report(FDroidLines, Dir, False, '');
+  end
+  else if FormReload <> nil then
+  begin
+    if FormReload.Why <> '' then
+      Summary := Format('%s: the form changes need a new Run - %s', [ExtractFileName(FProject.FileName), FormReload.Why])
+    else if FormReload.Forms = 0 then
+      Summary := Format('%s: no form changes', [ExtractFileName(FProject.FileName)])
+    else
+      Summary := Format('%s: %s changed, %s %d bytes', [ExtractFileName(FProject.FileName),
+        CountText(FormReload.Forms, 'form'), ExtractFileName(DroidReloadDexFile(FDroid.OutApk)), R.DexSize]);
+    Result := FBuilder.Compiler.Report(FDroidLines, Dir, True, Summary);
   end
   else
   begin

@@ -22,6 +22,7 @@ The integrated debugger lets you follow your program from inside D7 Studio: it s
 | Show Execution Point | Opens the file of the line where the program stands and shows that line. |
 | Program Pause | Stops the running program wherever it is. |
 | Apply Code Changes | While the program is stopped: writes the routines you changed into the running program, which goes on with them (Alt+F10): [[edit_continue]]. |
+| Apply Form Changes | While an Android program runs on the device: gives it what you changed on its forms, without building it again (Shift+Alt+F10): [[android_form_changes]]. |
 | Restart Routine | While the program is stopped: the routine it stands in begins again, in its newest code: [[edit_continue]]. |
 | Program Reset | Ends the program (Ctrl+F2). |
 | Detach From Program | Takes the debugger away from the program, which runs on without it. The status bar says *Process detached.* |
@@ -1813,3 +1814,38 @@ The view is filled again at every stop and is empty while the program runs. Eval
 | Type Cast | Asks for a type and inspects the expression as that type: `TButton(Sender)`. |
 
 The context menu ends with the dock's commands ([[docking]]).
+
+@topic crash_reports_view
+@title Crash Reports window
+@keywords Crash Reports window; crash reports, reading; exception reports, reading; crash.txt, opening; build archive; map file, archive
+@f1 TCrashReportsView
+@see exception_reports; memory_leaks; prj_linker
+
+Choose View|Analysis Windows|Crash Reports to display the Crash Reports window. It reads the reports of the active project's program - a program built with *Report unhandled exceptions* ([[exception_reports]]) writes them to `<program>.crash.txt` beside it, or in the user's local application data -, and the report files you open with Open Reports or drop on the window: a report a user sent you, say. Its tab is red while it shows reports.
+
+Reports of the same crash - the same exception class, the same message, and the same top of the stack in the same build of the program - make one row, with how many there are, the program's versions they came from, and when the newest was written; the newest crash comes first. Under it is each report, and under a report its stack, the exceptions raised before it and the program's other threads, each frame with its routine and source line.
+
+| Column | Meaning |
+|---|---|
+| Count | The reports of the crash. |
+| Version | The versions of the program that wrote them. |
+| Time | When the report - the newest of a crash - was written. Point at it to read the program and the report's file. |
+| Where | The first line of your program's code in the stack, or the frame's line. Point at a frame's to read its module and offset. |
+
+# The build archive
+
+A report names the routines and lines of the program itself. When D7 Studio builds a program with *Report unhandled exceptions*, or a library or package with a detailed map file (*Map file* on the Linker page), it also keeps the map in its build archive - a folder of your local application data, the last 50 builds of each program -, under the program file's checksum and size, which every report records for each module. The Crash Reports window names the frames a report left without a routine or a line - a library's, a package's - from the map of exactly the build that wrote it, even after you have built the project again. A module whose build is not in the archive is looked up in the map beside it, while it is still the same build.
+
+# Commands
+
+The window's tool bar and context menu have these commands:
+
+| Command | Description |
+|---|---|
+| Go to Code | Opens the first line of your program's code at or below the row chosen (double-click or Enter does the same). A file the report names without its folder is looked for in the project's folders and search path. |
+| Refresh | Reads the reports of the active project's program and of the files opened again. |
+| Open Reports | Opens report files and shows their reports with the others. |
+| Expand All, Collapse All | Open or close every row. |
+| Copy | Copies the reports of the row chosen as text - a crash's, a report's. |
+| Save As | Saves the reports of the row chosen in a file. |
+| Delete | Takes the reports of the row chosen out of their files, after a question (Del does the same). |

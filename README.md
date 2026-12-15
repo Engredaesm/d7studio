@@ -51,7 +51,7 @@ It needs:
 A newer setup updates an installed D7 Studio in place and keeps its settings; D7 Studio finds a
 newer release itself (*Help | Check for Updates*, and once a day at start-up), downloads its setup,
 checks its SHA-256 and starts it, and shows the release notes at the new version's first start (and
-from *Help | Release Notes*). Setup also installs the JetBrains Mono font, the code editor's default, for all users.
+from *Help | Release Notes*). Setup also installs the JetBrains Mono font, the code editor's default, and Roboto, Android's, for all users.
 Uninstalling D7 Studio gives Delphi 7 its own files back (the font stays). Packages built while it was
 installed keep loading in Delphi 7 unless they call the modernized RTL/VCL's own routines; those built
 with 2.0.0.0 or earlier need building again in Delphi 7.
@@ -89,16 +89,17 @@ Uninstalling takes the packages and library paths out again.
     and components that come only as Delphi 7 DCUs do not carry over.
   - **Android**: Delphi 7 Pascal built into a signed Android package by D7 Studio's own compiler - no RAD
     Studio, Free Pascal or Android SDK -, its forms designed with Delphi 7's components and shown as Android's
-    own views - lists, combo boxes, images, menus, trees, grids, pickers, Align and Anchors -, Material 3's own controls on a palette page of their own (switches, sliders, text fields, cards, chips, a floating action button, bottom navigation, tabs, a snackbar, a navigation drawer, the top app bar's actions), Delphi 7's sockets and Indy's TCP and UDP components, Indy's HTTP client over http:// and https://, Delphi 7's ADO components and data-aware controls on SQLite, its XML documents, actions, tool bars, rich and masked edits, the common dialogs, a media player, a web browser, the device's sensors, location, camera, notifications and speech, a place in Android's share sheet, work in the background, Bluetooth and NFC, with a runtime of `SysUtils`, `Classes`,
+    own views - lists, combo boxes, images, menus, trees, grids, pickers, Align and Anchors -, Material 3's own controls on a palette page of their own (switches, sliders, text fields, a search bar, cards, chips, segmented buttons, a floating action button, lists, badges, bottom navigation, tabs, a snackbar, a navigation drawer, a bottom sheet, date and time pickers, the top app bar's actions), Delphi 7's sockets and Indy's TCP and UDP components, Indy's HTTP client over http:// and https://, Delphi 7's ADO components and data-aware controls on SQLite, its XML documents, actions, tool bars, rich and masked edits, the common dialogs, a media player, a web browser, the device's sensors, location, camera, notifications and speech, a place in Android's share sheet, work in the background, Bluetooth and NFC, with a runtime of `SysUtils`, `Classes`,
     `Math`, `DateUtils`, `IniFiles` and more; installed on the device or emulator chosen and debugged there from Run
-    (Evaluate/Modify and conditional breakpoints too), its log in a Logcat view; a `library` builds an Android library (`.aar`) for the apps Android Studio makes; `d7build` builds it too. The language without `asm` or Windows API
+    (Evaluate/Modify and conditional breakpoints too), its forms' changes applied to it while it runs, its log in a Logcat view; a `library` builds an Android library (`.aar`) for the apps Android Studio makes; `d7build` builds it too. The language without `asm` or Windows API
     ([source/ANDROID.md](source/ANDROID.md)).
   - **Data Explorer**: your database connections and those of your forms - ADO, dbExpress, InterBase
     Express and the BDE - with their tables, fields and procedures; SQL files run on them, their rows in a Query
     Results view; a table, field or procedure dragged onto a form brings its components along.
   - **Exception reports**: the unhandled exceptions of the programs it builds reported with every
     thread's stack down to the routine and source line, the modules and the system, linked in at the
-    compile without touching the sources.
+    compile without touching the sources; a Crash Reports window reads them back, the same crash's
+    grouped, and names every frame from the map each build keeps in a build archive.
   - **Debugger**: Edit and Continue - code changed while the program stands applied to it, which goes
     on with the new code and its state; remote debugging of programs on other computers down to Windows XP; the values of
     a stop at the lines' ends; visualizers for dates, colours, string lists, Variants, sets, lists

@@ -29,7 +29,7 @@ uses
   SdCustomizeDlg, SdKeymaps, SdCpuView, SdDebugInspector, SdWatchViewFrame, SdTodo, SdAddTodoDlg, SdNewCompDlg, SdPackageViewFrame,
   SdPackageAddDlg, SdNavHistory, SdOptionsDlg, SdOtaCore, SdMessageView, SdResourceViewFrame, SdResources,
   SdResImage, SdResPage, SdOtaPalette, SdPaletteEngine, SdPaletteBar, SdOtaViews, SdOtaToDo, SdNavBar, SdPageBar, SdZoom, SdHistory,
-  SdHistoryFrame, SdUpdate, SdRefactor, SdRefactorGen, SdRefactorClean, SdRefactorMove, SdRefactorView, SdMetrics, SdMetricsView, SdProfile, SdProfSampler, SdProfilerView, SdTests, SdTestView, SdTestExplorer, SdDataTools, SdUpdater, SdDesktops, SdResTools, SdPackageTools, SdRefactorTools, SdFormTools, SdStructTools, SdRunTools, SdEncTools, SdNewTestDlg, SdCoverage, SdDbgLeaks, SdLeaksView, SdProcStats, SdDiagView, SdCallHierarchyFrame, SdTypeHierarchyFrame, SdTypeHierarchy,
+  SdHistoryFrame, SdUpdate, SdRefactor, SdRefactorGen, SdRefactorClean, SdRefactorMove, SdRefactorView, SdMetrics, SdMetricsView, SdProfile, SdProfSampler, SdProfilerView, SdTests, SdTestView, SdTestExplorer, SdDataTools, SdUpdater, SdDesktops, SdResTools, SdPackageTools, SdRefactorTools, SdFormTools, SdStructTools, SdRunTools, SdEncTools, SdFormReload, SdNewTestDlg, SdCoverage, SdDbgLeaks, SdLeaksView, SdProcStats, SdDiagView, SdCallHierarchyFrame, SdTypeHierarchyFrame, SdTypeHierarchy,
   SdRefactorDlg, SdRefactorListDlg, SdChangeParamsDlg, SdMacros, SdMacrosView, SdBookmarksView, SdLogcatView, SdMacroPlayDlg, SdFileExplorer, SdDataExplorer, SdDataDrivers, SdDataDrop, SdQueryResults, SdSqlScript, SdRichView, SdInsight, SdCodeLens, SdUnitIndex, SdQuickFix, SdSpell,
   SdUnitGraph, SdDiagram, SdCaptionBar, SdHash, SdPanels;
 
@@ -411,6 +411,7 @@ type
     RunPauseCommand: TAction;
     RunResetCommand: TAction;
     aApplyCodeChanges: TAction;
+    aApplyFormChanges: TAction;
     aRestartRoutine: TAction;
     RunEvalModCommand: TAction;
     RunAddWatchCommand: TAction;
@@ -982,6 +983,7 @@ type
     miViewMetrics: TMenuItem;
     miViewProfiler: TMenuItem;
     miViewLeaks: TMenuItem;
+    miViewCrashReports: TMenuItem;
     miViewHeap: TMenuItem;
     miViewDiagTools: TMenuItem;
     miViewBookmarks: TMenuItem;
@@ -1038,6 +1040,7 @@ type
     aViewMetrics: TAction;
     aViewProfiler: TAction;
     aViewLeaks: TAction;
+    aViewCrashReports: TAction;
     aViewHeap: TAction;
     aViewDiagTools: TAction;
     aViewLogcat: TAction;
@@ -1616,6 +1619,7 @@ type
     FRun: TSdRunTools; // the program the IDE runs: profiler, Diagnostic Tools, leaks (SdRunTools)
     FTests: TSdTestExplorer; // the Test Explorer: its tests, runs, marks and commands (SdTestExplorer)
     FEnc: TSdEncTools; // Edit and Continue: Run | Apply Code Changes (SdEncTools)
+    FReload: TSdFormReload; // Run | Apply Form Changes of an Android program (SdFormReload)
     FBrowserFresh: Boolean; // just built (Browse Symbol): showing it builds nothing
     FBrowserStale: Boolean; // a unit of the active project was saved since the Browser was built
     FBrowserPosted: Boolean; // WM_SDBROWSERREBUILD is on its way
@@ -2101,7 +2105,6 @@ type
     procedure LoadCompTemplates;
     procedure CreateCompTemplate;
     function RunWithoutDebugging: Boolean;
-    function RunOnDevice(Debug: Boolean): Boolean;
     function DeployToDevice: Boolean;
     { debugger callbacks }
     procedure DebugLocation(const FileName: string; Line: Integer);
@@ -2301,6 +2304,14 @@ type
     function FirstNameOf(const FileName: string; const Names: array of string): Integer;
     { the experts hear of a compile (IOTAIDENotifier: they can cancel it) around CompileNow }
     function CompileProject(P: TSdProject; Build, ForDebug, SyntaxOnly: Boolean; ForRun: Boolean = False): Boolean;
+    { an Android project's Run (Debug: with the debugger) }
+    function RunOnDevice(Debug: Boolean): Boolean;
+    { adb and the device an Android Run goes to - the one chosen in Run | Android Device, else the one attached -, which
+      every adb the IDE starts goes to from then on (ANDROID_SERIAL); False: Error says why there is none }
+    function DeviceAdb(out Adb, Error: string): Boolean;
+    { Commands for a device run one after another in the Compiling dialog, each with its title of Titles - adb's lines
+      the compile's messages -; False when one fails or Cancel stopped them }
+    function RunDeviceSteps(P: TSdProject; Commands, Titles: TStrings): Boolean;
     function StartProgram(P: TSdProject; const Exe: string; out Process: THandle; const Env: string = '';
       Hidden: Boolean = False; const Dir: string = ''): Boolean;
     { what P's Run | Parameters give the program Exe: its parameters and its folder (Dir: another one) }
@@ -4794,6 +4805,7 @@ begin
     Manager's group }
   FTests := TSdTestExplorer.Create(Self, FMsgView, FDock, FProjPanel);
   FEnc := TSdEncTools.Create(Self);
+  FReload := TSdFormReload.Create(Self);
   FData.MakeMessages(FMsgView);
   { Delphi's package editors: one view for each open package, the first made now for the arrangement to place }
   FPkgs.MakeViews;
@@ -4835,7 +4847,7 @@ begin
   FBottomPanels[BT_TODO].PopupMenu := FTodoView.TodoPopup;
   AddDockItems([FTests.View.TestPopup, FProjView.ProjPopup, FCodeExp.ExpPopup, FObjTree.ObjTreePopup, FInspector.InspPopup, FCompBar.CompPopup, FWatchView.WatchPopup, FDebugInsp.DebugInspPopup,
     MsgHintsPopup, FBrowser.BrowserPopup, FCallView.CallPopup, FTypeView.TypePopup, FTypeLibView.TypeLibPopup, FRes.View.ResPopup, MsgPopup, FBreakView.BreakPopup,
-    FBreakView.BreakItemPopup, StackPopup, LocalsPopup, LogPopup, FTodoView.TodoPopup, FCpuView.CpuPopup, FRefs.View.RefPopup, FMacroView.MacroPopup, FMetricsView.MetricsPopup, FRun.ProfView.ProfPopup, FRun.LeaksView.LeakPopup, FRun.HeapView.HeapPopup, FRun.DiagView.DiagPopup, FBookmarkView.BookmarkPopup, FLogcatView.LogcatPopup, FFileExp.FxPopup, FData.Explorer.DxPopup, FData.Results.ResultsPopup, DockPopup]);
+    FBreakView.BreakItemPopup, StackPopup, LocalsPopup, LogPopup, FTodoView.TodoPopup, FCpuView.CpuPopup, FRefs.View.RefPopup, FMacroView.MacroPopup, FMetricsView.MetricsPopup, FRun.ProfView.ProfPopup, FRun.LeaksView.LeakPopup, FRun.CrashView.CrashPopup, FRun.HeapView.HeapPopup, FRun.DiagView.DiagPopup, FBookmarkView.BookmarkPopup, FLogcatView.LogcatPopup, FFileExp.FxPopup, FData.Explorer.DxPopup, FData.Results.ResultsPopup, DockPopup]);
   { a view without a menu of its own - an expert's, made later too - has the dock's commands alone
     on its caption, its tab and its auto-hide tab (TSdDock.CaptionMenu) }
   FDock.CaptionMenu := DockPopup;
@@ -7075,6 +7087,7 @@ begin
   FGroup.Free;
   FTests.Free;
   FEnc.Free;
+  FReload.Free;
   FData.Free;
   FUpdater.Free;
   FResRecreated.Free;
@@ -8230,6 +8243,7 @@ begin
     L.Add('profiler=' + FRun.ProfView.DebugText);
     FTests.DumpState(L);
     L.Add('leaks=' + FRun.LeaksView.DebugText);
+    L.Add('crashes=' + FRun.CrashView.DebugText);
     L.Add('heap=' + FRun.HeapView.DebugText);
     L.Add('diag=' + FRun.DiagView.DebugText);
     if ActivePage <> nil then
@@ -9008,6 +9022,7 @@ begin
   RunPauseCommand.Enabled := Dbg and not Paused;
   RunResetCommand.Enabled := Dbg;
   aApplyCodeChanges.Enabled := FEnc.CanApply;
+  aApplyFormChanges.Enabled := FReload.CanApply;
   aRestartRoutine.Enabled := Paused;
   RunEvalModCommand.Enabled := Paused;
   RunInspectCommand.Enabled := Paused;
@@ -16408,6 +16423,10 @@ begin
     { an Android Run: the package deployed in the compile's dialog }
     if (FDeployProject = P) and (P.Platform = spAndroid) then
       Job.AfterBuild := DeployToDevice;
+    { Apply Form Changes: the forms' changes sent to the program on the device }
+    Job.FormReload := FReload.Pending;
+    if Job.FormReload <> nil then
+      Job.AfterBuild := FReload.SendChanges;
     if not Job.Start(Err, Status) then
     begin
       Refuse(Err, Status);
@@ -16451,7 +16470,7 @@ begin
       { the icon and the version information Project Options gave and the project has not saved yet,
         as Delphi 7 writes them at a compile; then Version Info: the version resource of the .res (the
         build number first goes up) - after the .res exists, also the one the first compile creates }
-      if not SyntaxOnly and (Job.HostDir = '') and (Job.ShadowDir = '') then
+      if not SyntaxOnly and (Job.HostDir = '') and (Job.ShadowDir = '') and (Job.FormReload = nil) then
       begin
         P.WriteResChanges;
         UpdateVersionInfo(P, True);
@@ -21671,6 +21690,11 @@ begin
     ViewDockPanel(FRun.ProfPanel)
   else if Sender = aViewLeaks then
     ViewDockPanel(FRun.LeaksPanel)
+  else if Sender = aViewCrashReports then
+  begin
+    ViewDockPanel(FRun.CrashPanel);
+    FRun.CrashView.Refresh;
+  end
   else if Sender = aViewHeap then
     ViewDockPanel(FRun.HeapPanel)
   else if Sender = aViewDiagTools then
@@ -22504,42 +22528,37 @@ begin
   end;
 end;
 
-{ an Android Run's steps after its compile, in the Compiling dialog: the package installed on the device adb reaches,
-  its activity started - Debug: waiting for the debugger, whose session attaches (TDebugController.RunAndroid);
-  adb's lines are the compile's messages, a command that fails fails it; Cancel stops it between the steps }
-function TAppBuilder.DeployToDevice: Boolean;
+function TAppBuilder.DeviceAdb(out Adb, Error: string): Boolean;
 var
-  P: TSdProject;
-  Adb, Dir, Serial, Error: string;
-  Commands, Titles, One, Lines, Dirs: TStringList;
+  Serial: string;
+begin
+  Result := False;
+  Adb := AdbExe;
+  if Adb = '' then
+  begin
+    Error := 'Android''s adb.exe was found neither on the PATH nor in the Android SDK''s platform-tools: install ' +
+      'Android''s platform tools to run the program on a device';
+    Exit;
+  end;
+  { the device chosen in Run | Android Device, else the one attached: every adb the IDE starts goes to it }
+  Serial := AdbTarget(Adb, Settings.ReadString('Android', 'Device', ''), Error);
+  if Serial = '' then
+    Exit;
+  SetEnvironmentVariable('ANDROID_SERIAL', PChar(Serial));
+  Result := True;
+end;
+
+function TAppBuilder.RunDeviceSteps(P: TSdProject; Commands, Titles: TStrings): Boolean;
+var
+  One, Lines: TStringList;
+  Dir: string;
   I: Integer;
 begin
   Result := False;
-  P := FDeployProject;
   Dir := FolderArg(P.Dir);
-  Commands := TStringList.Create;
-  Titles := TStringList.Create;
   One := TStringList.Create;
   Lines := TStringList.Create;
   try
-    Adb := AdbExe;
-    if Adb = '' then
-    begin
-      Lines.Add('Fatal: Android''s adb.exe was found neither on the PATH nor in the Android SDK''s platform-tools: ' +
-        'install Android''s platform tools to run the program on a device (the package is ' + P.ExeName + ')');
-      FCompiler.Append(Lines, Dir);
-      Exit;
-    end;
-    { the device chosen in Run | Android Device, else the one attached: every adb the IDE starts goes to it }
-    Serial := AdbTarget(Adb, Settings.ReadString('Android', 'Device', ''), Error);
-    if Serial = '' then
-    begin
-      Lines.Add('Fatal: ' + Error + ' (the package is ' + P.ExeName + ')');
-      FCompiler.Append(Lines, Dir);
-      Exit;
-    end;
-    SetEnvironmentVariable('ANDROID_SERIAL', PChar(Serial));
-    AdbRunCommands(Adb, P.ExeName, AndroidPackage(P), FDeployDebug, Commands, Titles);
     for I := 0 to Commands.Count - 1 do
     begin
       if not FCompiler.Stage('Deploying:', Titles[I]) then
@@ -22553,6 +22572,38 @@ begin
       end;
     end;
     FCompiler.Append(Lines, Dir);
+    Result := True;
+  finally
+    Lines.Free;
+    One.Free;
+  end;
+end;
+
+{ an Android Run's steps after its compile, in the Compiling dialog: the package installed on the device adb reaches,
+  its activity started - Debug: waiting for the debugger, whose session attaches (TDebugController.RunAndroid);
+  adb's lines are the compile's messages, a command that fails fails it; Cancel stops it between the steps }
+function TAppBuilder.DeployToDevice: Boolean;
+var
+  P: TSdProject;
+  Adb, Error: string;
+  Commands, Titles, Lines, Dirs: TStringList;
+begin
+  Result := False;
+  P := FDeployProject;
+  Commands := TStringList.Create;
+  Titles := TStringList.Create;
+  Lines := TStringList.Create;
+  try
+    if not DeviceAdb(Adb, Error) then
+    begin
+      Lines.Add('Fatal: ' + Error + ' (the package is ' + P.ExeName + ')');
+      FCompiler.Append(Lines, FolderArg(P.Dir));
+      Exit;
+    end;
+    AdbRunCommands(Adb, P.ExeName, AndroidPackage(P), FDeployDebug, Commands, Titles);
+    if not RunDeviceSteps(P, Commands, Titles) then
+      Exit;
+    DroidProgramStarted(P.ExeName);
     FLogcatView.ProgramStarted;
     if not FDeployDebug then
     begin
@@ -22571,12 +22622,10 @@ begin
     end;
   finally
     Lines.Free;
-    One.Free;
     Titles.Free;
     Commands.Free;
   end;
 end;
-
 procedure TAppBuilder.ActRun(Sender: TObject);
 var
   P: TEditorPage;
@@ -22657,6 +22706,8 @@ begin
     FDebug.Stop
   else if Sender = aApplyCodeChanges then
     FEnc.Apply(False)
+  else if Sender = aApplyFormChanges then
+    FReload.Apply
   else if Sender = aRestartRoutine then
     FEnc.RestartRoutine
   else if Sender = RunEvalModCommand then

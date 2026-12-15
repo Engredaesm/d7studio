@@ -210,8 +210,9 @@ type
     FItems: TList;
     FUpdateCount, FNextID: Integer;
     function GetCount: Integer;
-    function GetItem(Index: Integer): TCollectionItem;
   protected
+    { the item at Index (Items; protected as Delphi 7's: a descendant's typed Items calls it) }
+    function GetItem(Index: Integer): TCollectionItem;
     { an item changed (nil: the items themselves): what shows them shown again }
     procedure Update(Item: TCollectionItem); virtual;
     procedure Changed;

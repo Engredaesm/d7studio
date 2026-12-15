@@ -22,7 +22,7 @@ look and the phone's own colours, light or dark as the phone's theme is.
 | `Media` | MediaDemo | TMediaPlayer: a sound or a video chosen in the open dialog, or a tone the program writes, a track bar following it |
 | `Library` | LibraryDemo | An Android library (.aar) for the apps Android Studio makes: Roman numerals, a word count, temperatures, title case, leap years |
 | `Web` | WebDemo | A web browser - TWebBrowser with an address box, Back, Forward, Reload and Stop -, and a share target: what other apps share opens in it |
-| `Material` | MaterialDemo | The Material controls of the palette page Android [Material] as a task list: an app bar, a bottom navigation and a drawer, a tab bar, a text field, a floating action button, a snackbar, chips, switches, a slider and progress circles |
+| `Material` | MaterialDemo | The Material controls of the palette page Material Controls as a task list: an app bar, a bottom navigation and a drawer, a tab bar, a text field, a floating action button, a snackbar, chips, switches, a slider and progress circles |
 
 ## Build and run
 
@@ -132,14 +132,17 @@ which OnCommandStateChange enables, *Reload* and *Stop*; a thin progress bar whi
 line. The program is a share target (AndroidShare): in another app - the browser, a message - choose *Share* and *Web Demo*,
 and a link in what was shared opens in the browser, any other text is shown as a page.
 
-**MaterialDemo.** A task list made of the controls of the palette page *Android [Material]* (MaterialCtrls). The app bar (TAppBar) shows how
+**MaterialDemo.** A task list made of the controls of the palette page *Material Controls* (MaterialCtrls). The app bar (TAppBar) shows how
 many tasks are done under its title; its menu icon opens the navigation drawer, its actions clear the tasks done and show
-the settings. The bottom navigation turns the pages of a page control whose tabs are hidden, and so do the drawer's items. Type a
-task into the text field - its label moves onto its frame - and tap the floating action button: the snackbar says it was
-added, and its *Undo* takes it back. The tab bar shows all tasks, the open ones or those done; tick one in the list. On
-*Labels* the chip group sets the priority of the tasks added, the filter chip hides the tasks done, the input chips go
-with their x, and *Clear tasks done* asks first while *Ask before clearing* is on. *Settings* has switches, a slider and
-the progress circles - the share of tasks done, and one turning while *Sync with the cloud* is on -; *Your colours* gives
+the settings. The bottom navigation turns the pages of a page control whose tabs are hidden, and so do the drawer's items;
+a badge on its *Tasks* counts the open tasks. Type a task into the text field - its label moves onto its frame - and tap
+the floating action button: the snackbar says it was added, and its *Undo* takes it back. The tasks are a Material list:
+the tab bar shows all of them, the open ones or those done, and the search bar those whose text has what you type; tap a
+task and a bottom sheet comes up to mark it done or open, or to delete it - drag it down or tap beside it to close it. On
+*Labels* the segmented button sets the priority of the tasks added, the filter chip hides the tasks done, the input chips
+go with their x, *Clear tasks done* asks first while *Ask before clearing* is on, and *Pick a due date* gives the tasks
+added a due date from the date and time pickers. *Settings* has switches, a slider and the progress circles - the share
+of tasks done with a badge of the open ones, and one turning while *Sync with the cloud* is on -; *Your colours* gives
 the app bar and the floating action button colours of the program's own. The bar's title is centred by the app bar's own
 *Style*, `asCenterAligned`. Drag the drawer to close it, swipe from the middle of the left edge to pull it out, and Back closes it.
 

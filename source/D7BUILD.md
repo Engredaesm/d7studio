@@ -42,7 +42,7 @@ version.
 | `-make` | Compiles only what changed. Without it every unit is compiled again (a clean build). |
 | `-config <name>` | Builds the build configuration `<name>` of each project. A project without one of that name fails. |
 | `-all-configs` | Builds every build configuration of each project, one after another. |
-| `-platform <p>` | Builds for `Win32`, `Win64` (RAD Studio's dcc64 - not a Community Edition's or a trial's, which does not compile from the command line) or `Android` (D7 Studio's own compiler: the project's `.apk`, signed by its keystore - its password from the environment variable `D7BUILD_KEYSTORE_PASSWORD` - or by D7 Studio's debug key - and its `.aab`, the App Bundle for Google Play, when the project's *Also write an App Bundle* is on; an Android library's `.aar`), whatever the projects' target platform; without it each project's own. The `.dof` is written back as it was. |
+| `-platform <p>` | Builds for `Win32`, `Win64` (RAD Studio's dcc64 - not a Community Edition's or a trial's, which does not compile from the command line) or `Android` (D7 Studio's own compiler: the project's `.apk`, signed by its keystore - its password from the environment variable `D7BUILD_KEYSTORE_PASSWORD` - or by D7 Studio's debug key - and its `.aab`, the App Bundle for Google Play, when the project's *Also write an App Bundle* is on; an Android library's `.aar`; a debuggable package's `.forms` beside it, the texts of its forms, which the IDE's *Run ▸ Apply Form Changes* compares with), whatever the projects' target platform; without it each project's own. The `.dof` is written back as it was. |
 | `-tests` | Runs the DUnit tests of the group's test projects after their build. |
 | `-coverage` | Runs the tests and measures which lines of the projects' other units ran. |
 | `-junit <file>` | Writes the test results as JUnit XML (runs the tests). |
@@ -117,6 +117,10 @@ Coverage Results), GitLab (`artifacts:reports`) and GitHub's test-report and cov
   Options | Build Events*) as the IDE does, in the project's folder, their output in the log and their
   errors as messages. A command that fails fails the build.
 - The test hosts, in D7 Studio's data folder; Run's debug information, beside D7 Studio's settings.
+- The build archive, in D7 Studio's data folder: a program built with *Report unhandled exceptions*, and a library or
+  package with a detailed map file, keeps its map there under its checksum and size, so that the IDE's Crash Reports
+  window names the frames of that build's reports later. A library's or package's checksum is set when the linker left
+  none.
 
 ## Examples
 

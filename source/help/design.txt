@@ -1025,7 +1025,7 @@ Note: Turn the option off for a program that runs code from data memory - its ow
 @topic exception_reports
 @title Exception reports
 @keywords Report unhandled exceptions; exception reports; crash report; unhandled exception; crash.txt; call stack, program; symbol table; source line, crash report
-@see prj_linker; modern_header
+@see prj_linker; modern_header; crash_reports_view
 @link prj_linker Linker page
 
 *Report unhandled exceptions* on the Linker page of Project Options makes a program you build write a report when an exception reaches the top without a handler of its own: in a form's event, in the main block of a console program, or in a thread started with BeginThread. The option is off by default; it is not for libraries or packages. It works for Win32 and Win64 programs alike (see [[target_platform|Target platform]]).
@@ -1047,6 +1047,8 @@ The report is added to `<program>.crash.txt` beside the program; when that folde
 After the report a program with windows goes on, as without the option; a console program or a thread ends the program with exit code 1.
 
 Note: A program that sets its own Application.OnException, or has a TApplicationEvents with an OnException, handles its exceptions itself, and they get no report.
+
+The [[crash_reports_view|Crash Reports window]] reads the reports of the active project's program and the report files you open: it groups the reports of one crash, and names the frames a report left without a routine or a line - a library's, a package's - from the build archive, where D7 Studio keeps the map of each build.
 
 @topic target_platform
 @title Target platform (Win64)

@@ -616,7 +616,9 @@ begin
   FPen := TPen.Create;
   FBrush := TBrush.Create;
   FFont := TFont.Create;
-  FPaint := JPaint.Create(PAINT_ANTI_ALIAS);
+  { a canvas is scaled by its form (a control's is the form's scale): text laid out at its own size would round each
+    glyph's advance there and come out narrower than the font is - as the Form Designer draws it }
+  FPaint := JPaint.Create(PAINT_ANTI_ALIAS or PAINT_LINEAR_TEXT or PAINT_SUBPIXEL_TEXT);
   if StrokeStyle = nil then
   begin
     StrokeStyle := JPaintStyle.valueOf('STROKE');

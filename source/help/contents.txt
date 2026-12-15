@@ -204,6 +204,7 @@
 1 Android programs
 2 Android programs=android_programs
 2 Your first Android program=android_first
+2 Applying form changes=android_form_changes
 2 Android General page=prj_android
 2 Android Appearance page=prj_android_appearance
 2 Forms and controls=android_forms
@@ -259,6 +260,7 @@
 2 FPU window=fpu_window
 2 Memory Leaks window=memory_leaks
 2 Recording allocation stacks=leaks_record_stacks
+2 Crash Reports window=crash_reports_view
 2 Heap Snapshots window=heap_snapshots
 2 Diagnostic Tools window=diagnostic_tools
 2 Debugger options

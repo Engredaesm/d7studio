@@ -24,6 +24,8 @@ procedure AdbDevices(const Adb: string; Into: TStrings);
 { the device a Run goes to: Chosen when it is attached - none chosen: the one the environment variable ANDROID_SERIAL
   names, as adb takes it -, else the one device attached; '' with Error when none is, or several are and none was chosen }
 function AdbTarget(const Adb, Chosen: string; out Error: string): string;
+{ the program of Package runs on the device Serial }
+function AdbProgramRunning(const Adb, Serial, Package: string): Boolean;
 
 implementation
 
@@ -100,6 +102,16 @@ begin
   finally
     Devices.Free;
   end;
+end;
+
+
+function AdbProgramRunning(const Adb, Serial, Package: string): Boolean;
+var
+  Output: string;
+  Code: Cardinal;
+begin
+  Result := RunConsoleTool(Format('"%s" -s %s shell pidof %s', [Adb, Serial, Package]), ExtractFilePath(Adb), Output,
+    Code) and (Code = 0) and (Trim(Output) <> '');
 end;
 
 end.

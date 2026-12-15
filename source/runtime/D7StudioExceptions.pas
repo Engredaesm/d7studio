@@ -419,6 +419,9 @@ end;
 function MakeReport(E: TObject; Addr: Pointer; Fatal: Boolean; out Stack: string): string;
 const
   Outcomes: array[Boolean] of string = ('continued', 'ended');
+  { the address: the faulting instruction, or the return address of the raise's call - a reader of the report's
+    frames without symbols looks up the call before it then }
+  RaisedBy: array[Boolean] of string = ('by the processor', 'by the code');
 var
   C: PStackCapture;
 {$IFDEF CPUX64}
@@ -461,6 +464,7 @@ begin
     Format('Build:     checksum %.8x, size %.8x', [PeField(HInstance, 88), PeField(HInstance, 80)]) + #13#10 +
     'Exception: ' + StringReplace(ExceptionTitle(E), #13#10, ' ', [rfReplaceAll]) + #13#10 +
     'Address:   ' + FrameLine(TCodeAddr(Addr), RaisedAfterCall(C)) + #13#10 +
+    'Raised:    ' + RaisedBy[RaisedAfterCall(C)] + #13#10 +
     Format('Thread:    %d%s', [GetCurrentThreadId, ThreadName]) + #13#10 +
     'Outcome:   ' + Outcomes[Fatal] + #13#10 +
     #13#10'Stack:'#13#10 + Stack +

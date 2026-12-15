@@ -35,6 +35,8 @@ type
   JTypedArray = class;
   {$JAVA 'android/app/ActionBar$LayoutParams'}
   JActionBarLayoutParams = class;
+  {$JAVA 'android/widget/TextView'}
+  JTextView = class;
   {$JAVA 'android/content/Context'}
   JContext = class;
   {$JAVA 'android/view/Menu'}
@@ -471,6 +473,23 @@ type
   public
     { the program's launcher icon's resource }
     icon: Integer;
+    { FLAG_DEBUGGABLE (2) ... }
+    flags: Integer;
+  end;
+
+  {$JAVA 'java/lang/ClassLoader'}
+  JClassLoader = class(JObject)
+  public
+    { the class of the Java name Name ('a.b.C'), the parent's first }
+    function loadClass(Name: string): JClass;
+  end;
+
+  {$JAVA 'dalvik/system/DexClassLoader'}
+  JDexClassLoader = class(JClassLoader)
+  public
+    { the classes of the DEX or APK files of DexPath (read only on Android 14 and later) over Parent's; Optimized: a
+      folder of the program's own (Android 7 uses it), Libraries the native libraries' folders }
+    constructor Create(DexPath, Optimized, Libraries: string; Parent: JClassLoader);
   end;
 
   {$JAVA 'android/content/pm/PackageManager'}
@@ -490,6 +509,8 @@ type
     function getColor(Id: Integer): Integer;
     function getFilesDir: JFile;
     function getCacheDir: JFile;
+    function getCodeCacheDir: JFile;
+    function getClassLoader: JClassLoader;
     function getAssets: JAssetManager;
     { one of the system's services by its name ('vibrator', 'clipboard', 'location' ...) }
     function getSystemService(Name: string): JObject;
@@ -1170,6 +1191,12 @@ type
     constructor Create(Ctx: JContext);
   end;
 
+  { the keyboard's action key (Done, Search ...) in a text view: ActionId EditorInfo's IME_ACTION_..., E the key's event (nil from a soft keyboard); True: taken }
+  {$JAVA 'android/widget/TextView$OnEditorActionListener'}
+  JOnEditorActionListener = interface
+    function onEditorAction(V: JTextView; ActionId: Integer; E: JKeyEvent): Boolean;
+  end;
+
   {$JAVA 'android/widget/TextView'}
   JTextView = class(JView)
   public
@@ -1201,6 +1228,9 @@ type
     function getSelectionEnd: Integer;
     { the colour Android selects text in }
     function getHighlightColor: Integer;
+    { the keyboard's action key: what it shows (Options, EditorInfo's IME_ACTION_...), what it does }
+    procedure setImeOptions(Options: Integer);
+    procedure setOnEditorActionListener(L: JOnEditorActionListener);
   end;
 
   {$JAVA 'android/widget/Button'}
@@ -1299,6 +1329,12 @@ type
   end;
 
   { a key in a dialog's window that its views did not take (Back among them) }
+  { a dialog gone - its button chosen, cancelled or dismissed }
+  {$JAVA 'android/content/DialogInterface$OnDismissListener'}
+  JDialogOnDismissListener = interface
+    procedure onDismiss(D: JDialogInterface);
+  end;
+
   {$JAVA 'android/content/DialogInterface$OnKeyListener'}
   JDialogOnKeyListener = interface
     function onKey(D: JDialogInterface; KeyCode: Integer; E: JKeyEvent): Boolean;
@@ -1324,6 +1360,7 @@ type
     procedure setCancelable(Flag: Boolean);
     procedure setCanceledOnTouchOutside(Cancel: Boolean);
     procedure setOnKeyListener(L: JDialogOnKeyListener);
+    procedure setOnDismissListener(L: JDialogOnDismissListener);
     function getWindow: JWindow;
     function getCurrentFocus: JView;
     procedure show;
@@ -1441,6 +1478,9 @@ const
   GRAVITY_TOP_LEFT = 51;
   CHOICE_MODE_SINGLE = 1;
   PAINT_ANTI_ALIAS = 1;
+  { a text's glyphs at their exact advances, also on a scaled canvas (unhinted, at fractions of a pixel) }
+  PAINT_LINEAR_TEXT = 64;
+  PAINT_SUBPIXEL_TEXT = 128;
   SHAPE_OVAL = 1;
   OPACITY_TRANSLUCENT = -3;
   { android.R.attr's states, for JStateListDrawable }
