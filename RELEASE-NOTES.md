@@ -11,6 +11,44 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [2.2.2.1]
+
+> **Text that lines up.** The Form Designer's snap lines now align a control with the text of the Material controls and
+> the Windows 11 components, as with Delphi's own. The AI Assistant knows the newest models and keeps your own list of
+> them current, and a form that starts maximized keeps its controls' anchors.
+
+### Changed
+
+- **IDE**
+  - Project ▸ Options: the Android pages can be set for a project of any platform, not only once it targets Android.
+- **Form designer**
+  - Snap lines: a moved control also snaps onto the text baseline of the Material controls and the Windows 11
+    components, and onto where their text begins. A Material control of your own gives the first text its `Paint`
+    writes (or its edit, `TextLineControl`); a control of any package can answer the message `D7Studio.TextLine`.
+- **Experts**
+  - AI Assistant
+    - The list of models brought up to date: OpenAI's GPT-6.3 Astra, the default for OpenAI and OpenRouter, in place
+      of GPT-6.2 Astra; Qwen 4 and Qwen 3.8 for OpenRouter, Ollama and LM Studio, GLM 5.4, Devstral Small 2 and Kimi
+      K3.1 Pro in Ollama's cloud.
+    - Your own list of providers and models takes the changes of a newer version's list - new models and providers,
+      removed ones, new defaults and prices - and keeps what you changed; a message box says what came in.
+- **Components**
+  - Windows 11 components: their line of text for D7 Studio's snap lines - the first text a control draws, a header
+    above a field left out (`wtAside`); `TW11Control.TextLine` and `TW11PaintEngine.TextBaseline` for controls and
+    engines of your own.
+
+### Fixed
+
+- **IDE**
+  - Environment Options ▸ Palette: the components' list follows a column of its header resized, and a text too long
+    for its column ends with an ellipsis instead of running into the next one.
+  - Menus of experts drawn in the XP style (Devart's DataSet Manager's) open at once instead of painting item after
+    item.
+- **RTL/VCL**
+  - A form that starts maximized (`WindowState = wsMaximized`) keeps its controls' anchors, also on panels aligned to
+    its edges: a control anchored right or bottom follows the form's edge when maximized and is back in place when
+    restored. Such a form restores to the size and place it has when it opens normal, also on a scaled monitor.
+
 ## [2.2.2.0]
 
 > **Android forms, live and exactly as designed.** *Run ▸ Apply Form Changes* gives the program running on the phone
@@ -2367,7 +2405,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.1...HEAD
+[2.2.2.1]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.0...v2.2.2.1
 [2.2.2.0]: https://github.com/iznoguuud/d7studio/compare/v2.2.1.0...v2.2.2.0
 [2.2.1.0]: https://github.com/iznoguuud/d7studio/compare/v2.2.0.0...v2.2.1.0
 [2.2.0.0]: https://github.com/iznoguuud/d7studio/compare/v2.1.0.0...v2.2.0.0
