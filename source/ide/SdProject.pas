@@ -84,6 +84,7 @@ type
     FDescription: string;                    // {$DESCRIPTION} of a package
     FRunOnly: Boolean;                       // {$RUNONLY}
     FLibrary: Boolean;                       // the source starts with "library"
+    FUsesClx: Boolean;                       // the source uses a unit of Delphi 7's CLX or requires a CLX package
     FRequires: TStringList;                  // the requires clause of a package
     FResScripts: TObjectList;                // TProjectResScript: the resource scripts
     function GetUnit(Index: Integer): TProjectUnit;
@@ -160,6 +161,9 @@ type
     function TargetExt: string;              // ... the extension of a program or library (no dot)
     function IsLibrary: Boolean;             // of the source last parsed (Load, ParseSource)
     function IsPackage: Boolean;             // a .dpk
+    { a CLX project (of the source last parsed): its uses clause names a unit of Delphi 7's CLX (DelphiClxDir), or
+      it requires one of Delphi 7's CLX packages }
+    function UsesClx: Boolean;
     function IsRunOnly: Boolean;             // a package with {$RUNONLY}: cannot be installed
     function IsDesignPackage: Boolean;       // a Win32 package: the IDE can install it (a Win64 build never is one)
     { the folders of a package's .bpl and .dcp: the options (Directories), else Delphi 7's
@@ -2676,6 +2680,8 @@ begin
 end;
 
 procedure TSdProject.ParseSource(const Source: string; const E: TSdEncoding);
+const
+  ClxPackages: array[0..3] of string = ('visualclx', 'visualdbclx', 'dclclxstd', 'dclclxdb');   // Delphi 7's
 var
   Names, Paths, Forms: TStringList;
   RunOnly: string;
@@ -2694,6 +2700,9 @@ begin
   FRunOnly := FRunOnly and (RunOnly <> 'OFF') and (RunOnly <> '-');
   FRequires.Clear;
   DpkGetRequires(Source, FRequires);
+  FUsesClx := False;
+  for I := 0 to High(ClxPackages) do
+    if FRequires.IndexOf(ClxPackages[I]) >= 0 then FUsesClx := True;
   FUnits.Clear;
   FUnitFiles.Clear;
   FUnitNames.Clear;
@@ -2706,7 +2715,12 @@ begin
       name's characters are its bytes - a file name is D7 Studio's text (EditorToAnsi) }
     for I := 0 to Names.Count - 1 do
     begin
-      if (I >= Paths.Count) or (Paths[I] = '') then Continue;    // library unit, not a project file
+      if (I >= Paths.Count) or (Paths[I] = '') then
+      begin
+        { a library unit, not a project file: CLX's makes it a CLX project }
+        if not FUsesClx and FileExistsU(DelphiClxDir + Names[I] + '.pas') then FUsesClx := True;
+        Continue;
+      end;
       U := TProjectUnit.Create;
       U.Name := Names[I];
       U.FileName := FullPath(EditorToAnsi(Paths[I], E));
@@ -2760,6 +2774,11 @@ end;
 function TSdProject.IsPackage: Boolean;
 begin
   Result := IsPackageFile(FFileName);
+end;
+
+function TSdProject.UsesClx: Boolean;
+begin
+  Result := FUsesClx;
 end;
 
 function TSdProject.IsRunOnly: Boolean;

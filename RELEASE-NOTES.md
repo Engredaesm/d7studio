@@ -11,6 +11,26 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [2.2.2.3]
+
+> **Quieter hints, cleaner completion.** The parameter hint marks the current parameter on a plain highlighted
+> background, completion no longer offers Delphi 7's CLX names outside CLX projects, and the Object Inspector shows its
+> scroll bar only when its rows do not fit.
+
+### Changed
+
+- **Code editor**
+  - Parameter hints: the current parameter is on a highlighted background with no frame, and only when the routine has
+    more than one parameter.
+- **Form designer**
+  - Object Inspector: its scroll bar shows only while the properties or events do not fit, and the values get its room
+    otherwise.
+
+### Fixed
+
+- **Code editor**
+  - Completion no longer offers the names of Delphi 7's CLX units (QForms, QGraphics, Qt ...) outside CLX projects.
+
 ## [2.2.2.2]
 
 > **Delphi 7 Professional supported.** Setup now installs into Delphi 7 Professional with Update 1 as well as
@@ -2432,7 +2452,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.2...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.3...HEAD
+[2.2.2.3]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.2...v2.2.2.3
 [2.2.2.2]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.1...v2.2.2.2
 [2.2.2.1]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.0...v2.2.2.1
 [2.2.2.0]: https://github.com/iznoguuud/d7studio/compare/v2.2.1.0...v2.2.2.0

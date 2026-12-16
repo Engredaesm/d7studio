@@ -33,6 +33,10 @@ function DelphiRoot: string;
 { the folder of the files Delphi 7 keeps in its Bin, with a trailing backslash: DelphiRoot + 'Bin\' }
 function DelphiBin: string;
 
+{ the folder of Delphi 7's CLX sources (QForms, QControls, Qt ...), with a trailing backslash: DelphiRoot +
+  'Source\Clx\' }
+function DelphiClxDir: string;
+
 { S with $(DELPHI) and $(BDS) (any case) replaced by DelphiRoot without its trailing backslash }
 function ExpandDelphiMacros(const S: string): string;
 
@@ -170,6 +174,11 @@ end;
 function DelphiBin: string;
 begin
   Result := DelphiRoot + 'Bin\';
+end;
+
+function DelphiClxDir: string;
+begin
+  Result := DelphiRoot + 'Source\Clx\';
 end;
 
 function ExpandDelphiMacros(const S: string): string;
