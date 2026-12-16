@@ -40,8 +40,12 @@ The setup is on the [Releases](https://github.com/iznoguuud/d7studio/releases/la
 `D7Studio-<version>-setup.exe`, with its SHA-256 in `D7Studio-<version>-setup.exe.sha256`.
 
 It needs:
-- an installed Delphi 7 with Update 1 (Delphi 7.1: Help | About shows "Version 7.0 (Build 8.1)");
-  Setup checks every file it patches and changes nothing when one is not Update 1's;
+- an installed Delphi 7 Enterprise or Professional with Update 1 (Delphi 7.1: Help | About shows "Version 7.0 (Build 8.1)"),
+  installed with Update 1's revised installer (`d7_pro_upd1_1.exe`, `d7_ent_upd1_1.exe`) - the first one leaves a package
+  at a level Setup does not accept;
+  Setup checks every file it patches and changes nothing when one is not Update 1's - it then names
+  each such file with its version and SHA-256: report them in an [issue](https://github.com/iznoguuud/d7studio/issues)
+  with your edition of Delphi 7, and the patch can be made for them too;
 - for Win64 programs only: RAD Studio (Delphi XE2 or later) with its 64-bit compiler, in an edition that
   compiles from the command line (not the Community Edition or a trial);
 - for running Android programs from the IDE only: Android's platform tools (`adb`);
@@ -194,7 +198,7 @@ Setup installs the first five, the notices and the license into Delphi 7's `Bin`
   installs them into Delphi 7's `Bin` with the release notes, `RELEASE-NOTES.md` at the root.
 - `patch\` - the modernized RTL/VCL as Setup installs it, in two variants, `Update1\` and
   `Update1b\`, each built on a Delphi 7 Update 1 whose files differ: for each of its files that the
-  patch replaces, the difference from it (`Delta\`); the new units whole (`New\`); `manifest.txt`
+  patch replaces, the difference from it (`Delta\`; Delphi 7 Professional's `vcldb70.bpl` has one of its own); the new units whole (`New\`); `manifest.txt`
   with every file's SHA-256. Beside them `patch.ps1`, which applies the variant whose files an
   installed Delphi 7 has and takes the patch back.
 - `demos\` - the demos: `modern` (ModernDemo), a tour of the modernized RTL/VCL - per-monitor DPI, Unicode,

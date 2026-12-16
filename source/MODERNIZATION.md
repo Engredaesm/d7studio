@@ -27,9 +27,12 @@ Uninstalling D7 Studio gives Delphi 7 its own files back.
 - **Delphi 7 Update 1.** The RTL/VCL is Borland's Update 1 (Delphi 7.1, build 8.1), changed. D7
   Studio's installer patches only a Delphi 7 whose runtime packages are Update 1's (`rtl70`,
   `vcl70`, `vcldb70` 7.0.8.1, `dbrtl70` 7.0.8.2; `vcldb70` 7.0.8.3 with the Database
-  supplemental). The patch comes in two variants, `Update1` and `Update1b`, one for each Delphi 7
+  supplemental) - as Update 1's revised installer (`d7_pro_upd1_1.exe`, `d7_ent_upd1_1.exe`) leaves
+  them; the first Update 1 installer leaves `dbrtl70` at 7.0.8.1. The patch comes in two variants, `Update1` and `Update1b`, one for each Delphi 7
   Update 1 build whose RTL/VCL files differ, built on that Delphi 7 from the same sources; the one
-  whose files the Delphi 7 has is applied. Borland compiled its runtime packages apart from its
+  whose files the Delphi 7 has is applied. `Update1` takes Delphi 7 Enterprise and Professional with
+  Update 1 alike: Professional's `vcldb70.bpl`, which differs in its resources' time stamps only, has
+  a delta of its own. Borland compiled its runtime packages apart from its
   units in `Lib`, which the patch links as they are: some routines of Borland's packages (in
   `FMTBcd`, `TypInfo`, `ComObj` ...) therefore differ from the patched packages' in register use and
   instruction choice, not in what they do. A `TPanel` takes its parent's background while the visual
@@ -53,7 +56,8 @@ Uninstalling D7 Studio gives Delphi 7 its own files back.
   (`SysWOW64`), it patches them there too: Windows looks there before the `PATH`, so a program
   outside Delphi 7's `Bin` built with runtime packages would load the unpatched ones.
   It refuses, with Delphi 7 unchanged, while a program runs from Delphi 7's `Bin` or when a file
-  is not Update 1's as shipped, and backs up what it replaces into `<Delphi 7>\D7Studio\Backup`, as the
+  is not Update 1's as shipped - naming each such file with its version, size and SHA-256, which
+  are what an issue report needs for the patch to support that file -, and backs up what it replaces into `<Delphi 7>\D7Studio\Backup`, as the
   installer does (the installer runs this same script). A copy that fails puts Delphi 7 back.
   Run again with a newer patch, it takes the earlier patch back and applies the new one. `-Restore`
   works from the copy of the script it keeps in `<Delphi 7>\D7Studio`, and refuses while D7

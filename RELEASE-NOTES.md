@@ -11,6 +11,33 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [2.2.2.2]
+
+> **Delphi 7 Professional supported.** Setup now installs into Delphi 7 Professional with Update 1 as well as
+> Enterprise, names the revised Update 1 installer it needs, and says which of your Delphi 7's files it cannot patch.
+> Opening a project no longer opens all of its units when an expert asks for them.
+
+### Added
+
+- **Setup**
+  - Delphi 7 Professional with Update 1 is supported: its `vcldb70.bpl`, which differs from the Enterprise one, has a
+    difference of its own in the patch, and Setup no longer refuses it.
+
+### Changed
+
+- **Setup**
+  - When a file of your Delphi 7 is not one the patch was made for, Setup's message names it with its version, size
+    and SHA-256 and asks you to report them with your edition of Delphi 7, so that the patch can be made for it too.
+  - The requirements and Setup's message for run-time packages below Update 1's level name Update 1's revised
+    installer (`d7_pro_upd1_1.exe`, `d7_ent_upd1_1.exe`): the first one leaves `dbrtl70.bpl` at 7.0.8.1.
+
+### Fixed
+
+- **IDE**
+  - Opening a project or package no longer opens all of its units in the editor when an expert asks for their modules
+    (Devart's DataSet Manager does it for every project opened).
+  - A project source changed while it is not open (a unit added or removed) gets no tab until you show it.
+
 ## [2.2.2.1]
 
 > **Text that lines up.** The Form Designer's snap lines now align a control with the text of the Material controls and
@@ -2405,7 +2432,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.1...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.2...HEAD
+[2.2.2.2]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.1...v2.2.2.2
 [2.2.2.1]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.0...v2.2.2.1
 [2.2.2.0]: https://github.com/iznoguuud/d7studio/compare/v2.2.1.0...v2.2.2.0
 [2.2.1.0]: https://github.com/iznoguuud/d7studio/compare/v2.2.0.0...v2.2.1.0

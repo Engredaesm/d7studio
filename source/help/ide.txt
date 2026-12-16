@@ -146,7 +146,7 @@ Note: The help opens in Windows' WinHelp viewer. Windows 10 and later have only 
 D7 Studio's Setup installs D7 Studio into the installed Delphi 7 and patches Delphi 7's RTL and VCL in place. Uninstalling D7 Studio puts Delphi 7 back as it was.
 
 # Requirements
-- An installed Delphi 7 with Update 1 (Delphi 7.1: Delphi 7's Help|About shows "Version 7.0 (Build 8.1)"), with or without the Database supplemental. Setup finds it through its registry key and stops, with Delphi 7 unchanged, when there is none, when its runtime packages are not Update 1's, or when a file it patches is not the file Borland shipped.
+- An installed Delphi 7 Enterprise or Professional with Update 1 (Delphi 7.1: Delphi 7's Help|About shows "Version 7.0 (Build 8.1)"), with or without the Database supplemental, installed with Update 1's revised installer (d7_pro_upd1_1.exe, d7_ent_upd1_1.exe): the first Update 1 installer leaves dbrtl70.bpl at 7.0.8.1, which Setup does not accept. Setup finds it through its registry key and stops, with Delphi 7 unchanged, when there is none, when its runtime packages are not Update 1's, or when a file it patches is not the file Borland shipped. Its message then names each such file with its version, size and SHA-256: report those lines with your edition of Delphi 7 as an issue of D7 Studio's public repository, and the patch can be made for those files too.
 - Windows 10 version 1903 or later, with the visual styles on. D7 Studio runs with UTF-8 as its code page.
 - Administrator rights.
 - No other D7 Studio installed. A D7 Studio that Setup installed into the same Delphi 7 is updated in place; any other one Setup offers to remove first.

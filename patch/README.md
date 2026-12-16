@@ -32,7 +32,7 @@ Borland's files with the patched ones on your own disk, and reports the audit ma
 | Item | What it is |
 |---|---|
 | `Update1\`, `Update1b\` | The two variants, each with the three items below. |
-| `<variant>\Delta\<path>.delta` | For each modernized file that replaces one of that Delphi 7's: the difference that turns its file into the modernized one. `<path>` is relative to Delphi 7's folder (`Bin\rtl70.bpl`, `Lib\Forms.dcu`, `Source\Vcl\Forms.pas` ...). |
+| `<variant>\Delta\<path>.delta` | For each modernized file that replaces one of that Delphi 7's: the difference that turns its file into the modernized one. `<path>` is relative to Delphi 7's folder (`Bin\rtl70.bpl`, `Lib\Forms.dcu`, `Source\Vcl\Forms.pas` ...). `<path>.<16 digits>.delta`: the same from another Delphi 7 Update 1 build's file at that path (Delphi 7 Professional's `vcldb70.bpl`). |
 | `<variant>\New\<path>` | Files Delphi 7 does not have, whole: this project's new units and include files, as sources and compiled, with the resources and DLLs built from them. None of them is part of Delphi 7. |
 | `<variant>\manifest.txt` | One line per file: its kind, its path, the SHA-256 of the file of that Delphi 7 it is made from (deltas only), its own SHA-256 and its size. |
 | `patch.ps1` | Applies the variant whose files the installed Delphi 7 has, and takes the patch back. |
@@ -101,6 +101,15 @@ keys, registration or licensing, and it is no way to obtain Delphi 7.
 3. **`original\<variant>\`**: that Delphi 7's own copies of the files that the build replaces,
    kept so that the deltas are always made against the same files. A list per variant names them
    with their SHA-256.
+4. **Other builds' files** (`original\Update1-Pro\`, listed in `update1-pro.sha256`): files that
+   another Delphi 7 Update 1 has at a path where the variant has its own. So far one: the
+   `vcldb70.bpl` of Delphi 7 Professional with Update 1, which differs from Borland's Enterprise
+   one only in the time stamps of its resource directories. It was made from Embarcadero's
+   published files alone, with Borland's own tools: the Professional Update 1 installer
+   (`d7_pro_upd1_1.exe`) carries a Windows Installer patch whose binary delta for `vcldb70.bpl`
+   was applied with Windows' `mspatcha.dll` to the Professional release's `vcldb70.bpl` of
+   Embarcadero's Delphi 7 Professional CD image, exactly as that installer applies it. Nothing was
+   decompiled; the file itself is not published.
 
 ## The steps
 
@@ -109,8 +118,8 @@ keys, registration or licensing, and it is no way to obtain Delphi 7.
 Every file in a variant's list must be in `original\<variant>\` with exactly its listed SHA-256. A
 missing file is copied from that installation first. The six runtime packages (`rtl70.bpl`,
 `vcl70.bpl`, `vclx70.bpl`, `dbrtl70.bpl`, `vcldb70.bpl`, `vclactnband70.bpl`) must also carry
-Borland's version information with Update 1's file versions. If any check fails, the build stops before anything is
-written.
+Borland's version information with Update 1's file versions. The other builds' files are checked
+the same way. If any check fails, the build stops before anything is written.
 
 ### 2. Compile the units
 
@@ -169,7 +178,9 @@ handled in one of four ways, into `out\Patch\<variant>\`:
   executable mode, which allows for addresses that shift between two builds of a program, so that
   a routine that moved does not make every reference to it a difference. The result is a smaller
   delta, not a description of the code. The delta is then applied to Borland's file at once, and
-  the result must equal the compiled file byte for byte. If it does not, the build fails.
+  the result must equal the compiled file byte for byte. If it does not, the build fails. For each
+  other build's file at that path, a second delta is made and checked the same way
+  (`Delta\<path>.<the first 16 digits of that file's SHA-256>.delta`, an `alt` line in the manifest).
 - **It is new to Delphi 7.** It is copied whole to `New\`.
 - **It would replace a Borland file that the list does not name.** The build stops, because the
   patch would otherwise contain a Borland file's replacement whole. With `-CopyOriginal`, that
@@ -206,7 +217,7 @@ changes anything, it:
 
 - checks that the six packages have Update 1's versions;
 - picks the variant whose manifest names, for every file it applies a delta to, the SHA-256 that
-  Delphi 7's file has;
+  Delphi 7's file has (its own build's or another's), and takes that file's delta;
 - applies every delta of that variant in a temporary folder and checks each result's SHA-256.
 
 Only then does it back up the Borland files into `<Delphi 7>\D7Studio\Backup` and write the new

@@ -22,11 +22,16 @@ current Windows API.
 ## Installing
 
 Requirements:
-- An installed Delphi 7 with Update 1 (Delphi 7.1: Help | About shows "Version 7.0 (Build 8.1)";
-  the Database supplemental may be on it too). Setup finds it through its registry key
+- An installed Delphi 7 Enterprise or Professional with Update 1 (Delphi 7.1: Help | About shows
+  "Version 7.0 (Build 8.1)"; the Database supplemental may be on it too), installed with Update 1's
+  revised installer (`d7_pro_upd1_1.exe`, `d7_ent_upd1_1.exe`): the first Update 1 installer leaves
+  `dbrtl70.bpl` at 7.0.8.1, which Setup does not accept. Setup finds it through its registry key
   (`RootDir`) and stops, with Delphi 7 unchanged, when there is none, when its runtime packages
   are not Update 1's, or when a file it patches (packages, DCUs, DCPs, sources) is not byte for
-  byte the file of one of the Delphi 7 Update 1 builds the patch is made for, as shipped.
+  byte the file of one of the Delphi 7 Update 1 builds the patch is made for, as shipped. Its
+  message then names each such file with its version, size and SHA-256: report those lines with
+  your edition of Delphi 7 (Professional, Enterprise ...) as an issue at
+  https://github.com/iznoguuud/d7studio/issues, and the patch can be made for those files too.
 - No other D7 Studio installed. Setup finds an installed one in Windows' list of programs:
   - A D7 Studio that Setup installed into the same Delphi 7 is updated in place: its settings
     stay (`D7Studio.ini` and the other files it keeps in `Bin`,

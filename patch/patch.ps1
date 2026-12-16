@@ -7,8 +7,11 @@
     manifest.txt        a line per file of Bin, Lib and Source (lines that begin with ";" are
                         comments):
                           delta|<path below Delphi 7's folder>|<SHA-256 of that Delphi 7's file>|<SHA-256>|<size>
+                          alt|<path>|<SHA-256 of another build's file there>|<SHA-256>|<size>   (after the path's
+                            delta line: Delphi 7 Professional with Update 1's vcldb70.bpl, for one)
                           new|<path>||<SHA-256>|<size>
     Delta\<path>.delta  what makes the file from that Delphi 7's (Windows' msdelta.dll)
+    Delta\<path>.<16>.delta  the same from the alt line's file (<16>: its SHA-256's first 16 digits)
     New\<path>          a file Delphi 7 does not have
   D7 Studio's Setup runs it too: -Check before its wizard, the patch as it installs, -Restore as
   it uninstalls.
@@ -16,7 +19,8 @@
   Usage:  powershell -File patch.ps1 [-Delphi <Delphi 7 folder>] [-Check | -Restore]
     (none)    the patch. Before Delphi 7 changes, its six run-time packages must have Update 1's
               versions, and every file a delta applies to must be, byte for byte, the file of
-              one variant's Delphi 7 - that variant is applied -, and every file the patch installs
+              one variant's Delphi 7 or one of the alt lines' files of its path - that variant
+              is applied, each file from its own delta -, and every file the patch installs
               is made in a temporary folder and must have the manifest's SHA-256. Then each file of
               Delphi 7 it replaces is backed up, and the files are copied. A copy that fails puts
               Delphi 7 back. Over an earlier patch, that one is taken back once the new files are
@@ -82,6 +86,23 @@ function Limit-List([string[]]$Items) {
 }
 
 function Get-Sha256([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+
+# a file's version information, its file version as "a.b.c.d" (0.0.0.0 without one) and whether it has one
+function Get-FileVersion([string]$Path) {
+  $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($Path)
+  [pscustomobject]@{
+    Info = $v
+    Text = '{0}.{1}.{2}.{3}' -f $v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart, $v.FilePrivatePart
+    Has = [bool]($v.FileMajorPart -or $v.FileMinorPart -or $v.FileBuildPart -or $v.FilePrivatePart)
+  }
+}
+
+# "<path>: version <v>, <size> bytes, SHA-256 <hash>": what identifies a file of Delphi 7 that no variant was built on
+function Get-FileFacts([string]$Path, [string]$Hash) {
+  $fv = Get-FileVersion $Path
+  $size = (Get-Item -LiteralPath $Path).Length
+  "${Path}: " + $(if ($fv.Has) { "version $($fv.Text), " } else { '' }) + "$size bytes, SHA-256 $Hash"
+}
 
 function New-PathSet { New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase) }
 
@@ -272,11 +293,22 @@ try {
     foreach ($l in [IO.File]::ReadAllLines($manifest)) {
       if (-not $l.Trim() -or $l.StartsWith(';')) { continue }
       $f = $l.Split('|')
-      if ($f.Count -ne 5 -or $f[0] -notin 'delta', 'new' -or $f[1] -notmatch '^(Bin|Lib|Source)\\' -or $f[1] -match '\.\.|:' -or
-          $f[3] -notmatch '^[0-9a-f]{64}$' -or ($f[0] -eq 'delta' -and $f[2] -notmatch '^[0-9a-f]{64}$')) {
+      if ($f.Count -ne 5 -or $f[0] -notin 'delta', 'alt', 'new' -or $f[1] -notmatch '^(Bin|Lib|Source)\\' -or $f[1] -match '\.\.|:' -or
+          $f[3] -notmatch '^[0-9a-f]{64}$' -or ($f[0] -in 'delta', 'alt' -and $f[2] -notmatch '^[0-9a-f]{64}$')) {
         Stop-Patch 1 @("${manifest}: not a line of the patch: $l")
       }
-      $list.Add([pscustomobject]@{ Kind = $f[0]; Rel = $f[1]; BaseHash = $f[2]; Hash = $f[3] })
+      $e = [pscustomobject]@{ Kind = $f[0]; Rel = $f[1]; BaseHash = $f[2]; Hash = $f[3] }
+      if ($e.Kind -eq 'delta') {
+        # the files a path's deltas apply to, by SHA-256, and each one's delta below the variant's folder
+        $e | Add-Member Bases ([ordered]@{ $e.BaseHash = "Delta\$($e.Rel).delta" })
+        $list.Add($e)
+      }
+      elseif ($e.Kind -eq 'alt') {
+        $d = $list | Where-Object { $_.Kind -eq 'delta' -and $_.Rel -eq $e.Rel } | Select-Object -Last 1
+        if (-not $d -or $d.Hash -ne $e.Hash -or $d.Bases.Contains($e.BaseHash)) { Stop-Patch 1 @("${manifest}: not a line of the patch: $l") }
+        $d.Bases[$e.BaseHash] = "Delta\$($e.Rel).$($e.BaseHash.Substring(0, 16)).delta"
+      }
+      else { $list.Add($e) }
     }
     $v | Add-Member Entries $list
   }
@@ -311,14 +343,14 @@ try {
   foreach ($name in $update1.Keys) {
     $path = Find-Original "Bin\$name.bpl"
     if (-not $path) { $problems.Add("$name.bpl: Delphi 7's is neither in $bin nor in $systemX86"); continue }
-    $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
-    $version = '{0}.{1}.{2}.{3}' -f $v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart, $v.FilePrivatePart
-    if ($v.CompanyName -ne 'Borland Software Corporation') { $problems.Add("${path}: no version information of Borland's") }
+    $fv = Get-FileVersion $path
+    $version = $fv.Text
+    if ($fv.Info.CompanyName -ne 'Borland Software Corporation') { $problems.Add("${path}: no version information of Borland's") }
     elseif ($version -notin $update1[$name]) { $problems.Add("${path}: version $version, Update 1's is " + ($update1[$name] -join ' or ')) }
   }
   if ($problems.Count) {
     Stop-Patch 1 (@("The run-time packages of Delphi 7 are not Delphi 7 Update 1's:") + $problems +
-      "The modernized run-time packages and units are made from Update 1's (Delphi 7.1, build 8.1) and replace only those: install Delphi 7 Update 1 first. Delphi 7 was not changed.")
+      "The modernized run-time packages and units are made from Update 1's (Delphi 7.1, build 8.1) and replace only those: install Delphi 7 Update 1 first, with its revised installer (d7_pro_upd1_1.exe, d7_ent_upd1_1.exe or d7_arch_upd1_1.exe) - the first Update 1 installer leaves dbrtl70.bpl at 7.0.8.1. Delphi 7 was not changed.")
   }
   # the variant: every file one of its deltas applies to is that variant's Delphi 7's, as shipped
   $hashes = @{}
@@ -330,16 +362,18 @@ try {
       $base = Find-Original $e.Rel
       if (-not $base) { $mismatch.Add((Join-Path $Delphi $e.Rel) + ': missing'); continue }
       if (-not $hashes.ContainsKey($base)) { $hashes[$base] = Get-Sha256 $base }
-      if ($hashes[$base] -ne $e.BaseHash) { $mismatch.Add($base) }
+      if (-not $e.Bases.Contains($hashes[$base])) { $mismatch.Add($base) }
     }
     $v | Add-Member Mismatch $mismatch
     if (-not $mismatch.Count) { $variant = $v; break }
     if (-not $closest -or $mismatch.Count -lt $closest.Mismatch.Count) { $closest = $v }
   }
   if (-not $variant) {
+    $facts = @($closest.Mismatch | ForEach-Object { if ($hashes.ContainsKey($_)) { Get-FileFacts $_ $hashes[$_] } else { $_ } })
     Stop-Patch 1 (@("Delphi 7's files are those of none of the Delphi 7 Update 1 builds the patch is made for. These differ from the files of variant $($closest.Name):") +
-      (Limit-List $closest.Mismatch.ToArray()) +
-      "The modernized files are made from those files, each as shipped, and their differences. Delphi 7 was not changed.")
+      (Limit-List $facts) +
+      "The modernized files are made from those files, each as shipped, and their differences. Delphi 7 was not changed." +
+      "To have a variant made for these files, report these lines and your edition of Delphi 7 at https://github.com/iznoguuud/d7studio/issues.")
   }
   $entries = $variant.Entries
   $deltas = @($entries | Where-Object { $_.Kind -eq 'delta' })
@@ -348,7 +382,7 @@ try {
   "Patch: $patchDir, for $($variant.Title) ($($variant.Name): $($deltas.Count) deltas, $($news.Count) new files)"
   # the patch's own files
   foreach ($e in $entries) {
-    $src = if ($e.Kind -eq 'delta') { Join-Path $variant.Dir "Delta\$($e.Rel).delta" } else { Join-Path $variant.Dir "New\$($e.Rel)" }
+    $src = if ($e.Kind -eq 'delta') { Join-Path $variant.Dir $e.Bases[$hashes[$e.Base]] } else { Join-Path $variant.Dir "New\$($e.Rel)" }
     $e | Add-Member Source $src
     if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { $problems.Add("$src`: missing") }
     elseif ($e.Kind -eq 'new' -and (Get-Sha256 $src) -ne $e.Hash) { $problems.Add("$src`: not the file manifest.txt names") }

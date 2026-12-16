@@ -670,14 +670,15 @@ begin
   Result := TSdOtaWriter.Create(Self, True);
 end;
 
+{ a page without a tab has no view, as Delphi 7's module opened without one }
 function TSdOtaSourceEditor.GetEditViewCount: Integer;
 begin
-  if Ed <> nil then Result := 1 else Result := 0;
+  if (Ed <> nil) and OtaHost.PageHasTab(Page) then Result := 1 else Result := 0;
 end;
 
 function TSdOtaSourceEditor.GetEditView(Index: Integer): IOTAEditView;
 begin
-  if (Index = 0) and (Ed <> nil) then Result := View else Result := nil;
+  if (Index = 0) and (GetEditViewCount = 1) then Result := View else Result := nil;
 end;
 
 function TSdOtaSourceEditor.View: IOTAEditView;
@@ -1426,9 +1427,10 @@ begin
   OtaHost.ExecuteAction(Name);
 end;
 
+{ the next or the previous page with a tab }
 procedure TSdOtaEditView.OtherPage(Delta: Integer);
 var
-  I, N: Integer;
+  I, K, N: Integer;
 begin
   if OtaHost = nil then Exit;
   N := OtaHost.PageCount;
@@ -1436,7 +1438,11 @@ begin
   for I := 0 to N - 1 do
     if OtaHost.Pages(I) = OtaHost.ActivePage then
     begin
-      OtaHost.ShowPage(OtaHost.Pages((I + Delta + N) mod N));
+      K := I;
+      repeat
+        K := (K + Delta + N) mod N;
+      until (K = I) or OtaHost.PageHasTab(OtaHost.Pages(K));
+      OtaHost.ShowPage(OtaHost.Pages(K));
       Exit;
     end;
 end;
