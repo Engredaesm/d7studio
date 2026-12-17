@@ -1249,6 +1249,7 @@ procedure TPropGrid.AddProp(const Prop: IProperty);
 var
   Row: TInspRow;
   Ref: IReferenceProperty;
+  IsEvent: Boolean;
 begin
   { the host form of a data module or frame has properties its guest does not have; the instance
     of a custom module's class (TFormDesigner.Module) has the root's others - not those the host
@@ -1266,8 +1267,10 @@ begin
   Row := TInspRow.Create;
   Row.Prop := Prop;
   Row.IsRef := Supports(Prop, IReferenceProperty, Ref);
+  IsEvent := False;
   try
     Row.Name := Prop.GetName;
+    IsEvent := (Prop.GetPropType <> nil) and (Prop.GetPropType^.Kind in tkMethods);
     Row.Wide := (Prop.GetPropType <> nil) and (Prop.GetPropType^.Kind = tkWString);
     Row.WideEdit := Row.Wide and (Prop.GetAttributes * [paDialog, paValueList] = []);
     Row.Attrs := RowAttrs(Row);
@@ -1280,6 +1283,14 @@ begin
   { the Events page's second pass keeps only component references (References | Show on
     events page) }
   if FRefsOnly and not Row.IsRef then
+  begin
+    Row.Free;
+    Exit;
+  end;
+  { a referenced component's members come as one list (TComponentProperty.GetProperties asks
+    for tkAny): the Properties page keeps its properties, the Events page its events and its
+    component references (References | Show on events page) }
+  if AddInRef and (IsEvent <> FEvents) and not (FEvents and Row.IsRef and OIOptions.RefOnEvents) then
   begin
     Row.Free;
     Exit;

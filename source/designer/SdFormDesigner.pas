@@ -1560,16 +1560,19 @@ begin
     Bar := BarRect;
     { the menu bar of the visual style (white on Windows 10/11, not COLOR_MENUBAR): a part of
       Windows Vista's MENU class, which Delphi 7's element list does not name - by number,
-      through the VCL's theme of the class }
+      through the VCL's theme of the class. It covers the bar but its last row: SM_CYMENU holds
+      that row too, which Windows paints under a window's menu bar as a line in COLOR_3DFACE }
+    R := Rect(Bar.Left, Bar.Top, Bar.Right, Bar.Bottom - 1);
     if ThemeServices.ThemesEnabled then
     begin
       D.Element := teMenu;
       D.Part := 7;                  // MENU_BARBACKGROUND
       D.State := 1;                 // MB_ACTIVE
-      ThemeServices.DrawElement(DC, D, Bar);
+      ThemeServices.DrawElement(DC, D, R);
     end
     else
-      FillRect(DC, Bar, GetSysColorBrush(COLOR_MENUBAR));
+      FillRect(DC, R, GetSysColorBrush(COLOR_MENUBAR));
+    FillRect(DC, Rect(Bar.Left, Bar.Bottom - 1, Bar.Right, Bar.Bottom), GetSysColorBrush(COLOR_3DFACE));
     SetBkMode(DC, TRANSPARENT);
     Rects := BarItemRects(DC, Bar);
     for I := 0 to High(Rects) do

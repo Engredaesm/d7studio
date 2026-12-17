@@ -80,7 +80,8 @@ clipboard, sorting and formatting.
 - `Utf8Mode` (new) detects the mode and redirects the A functions Windows does not convert (GDI
   text, `CompareStringA`, the locale functions, the keyboard message loop) to shims that call the
   W functions — in every Delphi module of the process, packages loaded later included. Its font
-  shims create MS Sans Serif as Microsoft Sans Serif. `D7_UTF8_SHIMS=0` in a program's environment
+  shims create MS Sans Serif as Microsoft Sans Serif, at the size Windows gives MS Sans Serif, so a
+  form keeps the size it has in Delphi 7 whatever its font height. `D7_UTF8_SHIMS=0` in a program's environment
   leaves all the shims out.
 - Typed characters and an input method's (IME: Chinese, Japanese, Korean) reach the VCL's edits as
   the characters they are; `OnKeyPress` sees their UTF-8 bytes, one call per byte.

@@ -693,14 +693,93 @@ end;
   classic controls measure it in MS Sans Serif's widths: a button centred a Greek caption wrongly
   and pushed it past its right edge. Microsoft Sans Serif is its TrueType version: the same design
   and, measured, the same metrics (height, ascent and the width of the alphabet at 8, 10 and 12
-  points), with Greek, Cyrillic and more. In UTF-8 mode it takes MS Sans Serif's place. }
+  points), with Greek, Cyrillic and more. In UTF-8 mode it takes MS Sans Serif's place.
+  It takes MS Sans Serif's sizes too. The bitmap font comes in a few sizes only (8, 10, 12, 14, 18
+  and 24 points), and Windows gives a height between or below them the nearest size it has, where
+  the TrueType font takes the height as asked: a form of Font.Height -4 measured a text height of 5
+  instead of 13, and the VCL, which compares it with the form's saved TextHeight, scaled the form
+  and its controls to 5/13 as it was read. Microsoft Sans Serif is therefore made at the size the
+  bitmap font gets (RasterSansSerifHeight): its character height (cell less internal leading), as
+  the cell alone gives the TrueType font more leading and smaller characters (at 8 points 10 pixels
+  for 11). }
 const
   LegacySansSerif = 'MS Sans Serif';
   TrueTypeSansSerif = 'Microsoft Sans Serif';
+  { the requested heights whose bitmap size is kept, both signs }
+  RasterHeightCache = 255;
+
+var
+  { the cell height MS Sans Serif gets for a requested height; 0: not measured yet }
+  RasterHeights: array[-RasterHeightCache..RasterHeightCache] of Integer;
 
 function IsLegacySansSerif(Face: PAnsiChar): Boolean;
 begin
   Result := (Face <> nil) and (lstrcmpiA(Face, LegacySansSerif) = 0);
+end;
+
+{ The cell height of LogFont's font on the screen and its internal leading; 0: it cannot be made }
+function ScreenFontCell(const LogFont: TLogFontA; out Leading: Integer): Integer;
+var
+  Font, Old: HFONT;
+  DC: HDC;
+  TM: TTextMetricW;
+begin
+  Result := 0;
+  Leading := 0;
+  Font := Orig_CreateFontIndirectA(LogFont);
+  if Font = 0 then Exit;
+  DC := GetDC(0);
+  try
+    Old := SelectObject(DC, Font);
+    if GetTextMetricsW(DC, TM) then
+    begin
+      Result := TM.tmHeight;
+      Leading := TM.tmInternalLeading;
+    end;
+    SelectObject(DC, Old);
+  finally
+    ReleaseDC(0, DC);
+    DeleteObject(Font);
+  end;
+end;
+
+{ The lfHeight Microsoft Sans Serif is made with for MS Sans Serif of LogFont: of the bitmap font's
+  character height, LogFont's own height and the bitmap font's cell height, the first that gives
+  Microsoft Sans Serif the bitmap font's cell on the screen - what Delphi 7 measures for it. 0 (the
+  default size) and a font that cannot be made keep LogFont's height. }
+function RasterSansSerifHeight(const LogFont: TLogFontA): Integer;
+var
+  H, Cell, Leading, Unused, I: Integer;
+  L: TLogFontA;
+  Tries: array[0..2] of Integer;
+begin
+  H := LogFont.lfHeight;
+  Result := H;
+  if H = 0 then Exit;
+  if (Abs(H) <= RasterHeightCache) and (RasterHeights[H] <> 0) then
+  begin
+    Result := RasterHeights[H];
+    Exit;
+  end;
+  Cell := ScreenFontCell(LogFont, Leading);
+  if Cell <= 0 then Exit;
+  Tries[0] := Leading - Cell;
+  Tries[1] := H;
+  Tries[2] := Cell;
+  Result := Cell;
+  L := LogFont;
+  FillChar(L.lfFaceName, SizeOf(L.lfFaceName), 0);
+  lstrcpyA(L.lfFaceName, TrueTypeSansSerif);
+  for I := 0 to High(Tries) do
+  begin
+    L.lfHeight := Tries[I];
+    if ScreenFontCell(L, Unused) = Cell then
+    begin
+      Result := Tries[I];
+      Break;
+    end;
+  end;
+  if Abs(H) <= RasterHeightCache then RasterHeights[H] := Result;
 end;
 
 function Shim_CreateFontIndirectA(const LogFont: TLogFontA): HFONT; stdcall;
@@ -711,6 +790,7 @@ begin
   if IsLegacySansSerif(LogFont.lfFaceName) then
   begin
     L := LogFont;
+    L.lfHeight := RasterSansSerifHeight(LogFont);
     FillChar(L.lfFaceName, SizeOf(L.lfFaceName), 0);
     lstrcpyA(L.lfFaceName, TrueTypeSansSerif);
     Result := Orig_CreateFontIndirectA(L);
@@ -731,8 +811,22 @@ function Shim_CreateFontA(nHeight, nWidth, nEscapement, nOrientaion, fnWeight: I
   fdwQuality, fdwPitchAndFamily: DWORD; lpszFace: PAnsiChar): HFONT; stdcall;
 var
   B: TWideBuf;
+  L: TLogFontA;
 begin
-  if IsLegacySansSerif(lpszFace) then lpszFace := TrueTypeSansSerif;
+  if IsLegacySansSerif(lpszFace) then
+  begin
+    FillChar(L, SizeOf(L), 0);
+    L.lfHeight := nHeight;
+    L.lfWidth := nWidth;
+    L.lfWeight := fnWeight;
+    L.lfItalic := Byte(fdwItalic);
+    L.lfCharSet := Byte(fdwCharSet);
+    L.lfOutPrecision := Byte(fdwOutputPrecision);
+    L.lfPitchAndFamily := Byte(fdwPitchAndFamily);
+    lstrcpyA(L.lfFaceName, LegacySansSerif);
+    nHeight := RasterSansSerifHeight(L);
+    lpszFace := TrueTypeSansSerif;
+  end;
   if WantsWide(lpszFace, -1) then
   begin
     ToWide(B, lpszFace, -1);

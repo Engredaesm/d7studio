@@ -11,6 +11,22 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [2.2.2.4]
+
+> **Forms as in Delphi 7.** Forms in MS Sans Serif at a size that font lacks keep their Delphi 7 size in the designer
+> and in UTF-8 programs, the Object Inspector lists only a linked component's properties or events, and the designed
+> menu bar ends in Windows' grey line.
+
+### Fixed
+
+- **Form designer**
+  - Object Inspector: a linked component expanded on the Properties tab lists only its properties, on the Events tab
+    only its events and its own links, as in Delphi 7; both tabs listed all of them.
+  - A form's menu bar ends in the grey line Windows draws under it in the running program; the designer drew it white.
+- **RTL/VCL**
+  - A form whose font is MS Sans Serif at a size that font does not have (Font.Height -4, 9 points ...) keeps the size
+    it has in Delphi 7, in the form designer and in programs for the UTF-8 code page; its controls were shrunk or grown.
+
 ## [2.2.2.3]
 
 > **Quieter hints, cleaner completion.** The parameter hint marks the current parameter on a plain highlighted
@@ -2452,7 +2468,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.3...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.4...HEAD
+[2.2.2.4]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.3...v2.2.2.4
 [2.2.2.3]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.2...v2.2.2.3
 [2.2.2.2]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.1...v2.2.2.2
 [2.2.2.1]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.0...v2.2.2.1
