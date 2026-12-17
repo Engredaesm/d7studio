@@ -11,6 +11,22 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [2.2.3.0]
+
+> **PNG images.** Pictures load PNG files and draw them with their transparency, form files hold them as RAD Studio
+> does, and image lists take PNG files as their images for the display scale.
+
+### Added
+
+- **RTL/VCL**
+  - PNG images: `Graphics.TPngImage`, registered for `.png` - pictures load PNG files and draw them with their
+    transparency, form files hold them as RAD Studio does, `Bitmap.Assign(Png)` keeps the alpha; a PNG picture stored
+    by another library's class the program does not link (TBX's, `pngimage`'s) loads too.
+  - Image lists take PNG files as their images for the display scale (`LoadImageListResolutions`).
+- **Demos**
+  - ModernDemo: a PNG card on the Look page - a picture with alpha over a checkerboard at two sizes, Open PNG and Save
+    as PNG.
+
 ## [2.2.2.4]
 
 > **Forms as in Delphi 7.** Forms in MS Sans Serif at a size that font lacks keep their Delphi 7 size in the designer
@@ -2468,7 +2484,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.4...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.3.0...HEAD
+[2.2.3.0]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.4...v2.2.3.0
 [2.2.2.4]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.3...v2.2.2.4
 [2.2.2.3]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.2...v2.2.2.3
 [2.2.2.2]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.1...v2.2.2.2

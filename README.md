@@ -147,7 +147,8 @@ Uninstalling takes the packages and library paths out again.
   The sources of both experts also build for RAD Studio's IDE, 32-bit and 64-bit, and follow its light or dark theme there.
 - **The modernized RTL/VCL**: programs built with it can run with UTF-8 as their code page, scale
   per monitor (per-monitor DPI awareness V2), use the current file and folder dialogs, task
-  dialogs and Windows' current look, and call the Windows API up to Windows 11. Its string and
+  dialogs and Windows' current look, show PNG images with their transparency (in form files as RAD
+  Studio keeps them), and call the Windows API up to Windows 11. Its string and
   memory routines are the Fastcode project's, as in later Delphi versions, its message dispatch
   is faster, and long-known Delphi 7 bugs are fixed - with thanks to Synopse's Enhanced Run-Time
   Library for Delphi 7 (Arnaud Bouchez) and VCLFixPack (Andreas Hausladen), which showed which ones

@@ -29,7 +29,10 @@ each page a few cards, and the activity at the bottom.
   *Sort* orders the words as Windows orders text.
 - **Dialogs.** Each button opens one of Windows' current dialogs through the ordinary VCL call.
 - **Look.** The list and the tree are drawn like Windows Explorer's; *Dark title bar* darkens the
-  window's title bar.
+  window's title bar. *PNG pictures with alpha* shows a picture made in code - a disc whose edge
+  fades out -, written as a PNG file and read back, over a checkerboard where its transparency
+  shows, at two sizes. *Open PNG...* shows a PNG file of yours the same way, *Save as PNG...*
+  writes the picture shown.
 - **System.** The real Windows version, the program's code page, the memory FastMM4 has given out,
   a SHA-256 and random bytes from Windows' cryptography, and every monitor with its DPI and work
   area. *Refresh* measures again.
@@ -73,6 +76,9 @@ For icons of your own program, from your own pictures, see "Images for every siz
   as strips, one per size, with as many images as the list in its order
   (`AddImageListResolution`), or from resources named `NAME_<size>` (`LoadImageListResolutions`;
   32-bit bitmaps as `RCDATA`, which brcc32 compiles).
+- A PNG picture needs nothing in the uses clause: `Graphics` has `TPngImage`, and `TPicture`,
+  `TImage` and the file dialogs' `GraphicFilter` know `.png`. `Bitmap.Assign(Png)` and
+  `Png.Assign(Bitmap)` keep a 32-bit bitmap's alpha.
 - A label on a tool bar gets the slot of a separator, as high as the buttons: give it `AutoSize =
   False`, a width and `Layout = tlCenter`, or its text sits at the top.
 - In UTF-8 mode `Length` counts bytes. Keep text beyond ASCII in the form file (as the Unicode page

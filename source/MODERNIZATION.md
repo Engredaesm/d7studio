@@ -141,7 +141,7 @@ they open on and again when moved (`WM_DPICHANGED`).
   32 pixels for 16-pixel images -, given at run time: `AddImageListResolution(List, Strip)` (as
   many images as the list, side by side, 32-bit with alpha or with a transparent colour),
   `LoadImageListResolutions(List, HInstance, 'TOOLBAR')` (resources `TOOLBAR_20`, `TOOLBAR_24` ...:
-  `RCDATA` holding a `.bmp` file - brcc32 takes no 32-bit `BITMAP` - or a `BITMAP`),
+  `RCDATA` holding a `.png` or a `.bmp` file - brcc32 takes no 32-bit `BITMAP` - or a `BITMAP`),
   `ClearImageListResolutions`. At a DPI whose size it has, the list shows those images as drawn;
   at another it scales the next larger set down. Images added, inserted, moved or deleted at run
   time follow in every set. Nothing changes in the DFM: the sets come from code.
@@ -154,21 +154,22 @@ which softens them. To show images drawn for 125, 150 and 200 % instead:
 
 1. Design the 16 x 16 images in the image list as always (the IDE's image list editor, the DFM).
 2. Draw each larger size as one strip: all the list's images side by side, in the list's order -
-   20 x 20 each for 125 %, 24 for 150 %, 32 for 200 %. Use 32-bit bitmaps with alpha, or bitmaps
-   with a transparent colour.
+   20 x 20 each for 125 %, 24 for 150 %, 32 for 200 %. Use PNG files, 32-bit bitmaps with alpha,
+   or bitmaps with a transparent colour.
 3. Give the list the strips at run time, in `FormCreate`, from resources:
    ```
-   // toolbar.rc - brcc32 takes no 32-bit BITMAP, so the .bmp files go in as RCDATA
-   TOOLBAR_20 RCDATA "toolbar20.bmp"
-   TOOLBAR_24 RCDATA "toolbar24.bmp"
-   TOOLBAR_32 RCDATA "toolbar32.bmp"
+   // toolbar.rc - brcc32 takes no 32-bit BITMAP, so the files go in as RCDATA
+   TOOLBAR_20 RCDATA "toolbar20.png"
+   TOOLBAR_24 RCDATA "toolbar24.png"
+   TOOLBAR_32 RCDATA "toolbar32.png"
    ```
    ```pascal
    {$R toolbar.res}
    ...
    LoadImageListResolutions(ImageList1, HInstance, 'TOOLBAR');
    ```
-   or from bitmaps: `AddImageListResolution(ImageList1, Strip)` for each strip.
+   or from bitmaps: `AddImageListResolution(ImageList1, Strip)` for each strip (a PNG image
+   through a bitmap: `Strip.Assign(Png)`).
 
 At a scale whose size it has, the list shows those images as drawn; at another it shrinks the next
 larger size. A strip whose count or shape does not match the list's images is refused (the
@@ -178,6 +179,41 @@ To add an image later, add it to the 16 x 16 images, draw it at each size into t
 the strips again: a strip of a size the list has replaces it. An image added at run time with
 `Add`, `AddMasked`, `AddIcon`, `Insert` or `Replace` goes into every size too, made from the image
 given - enlarged above its own size, so soft there until it is drawn for that size.
+
+### PNG images
+
+`Graphics` has `TPngImage`, a `TGraphic` for PNG files, registered with `TPicture` for `.png`:
+nothing to add to a uses clause.
+
+- **Pictures.** `Image1.Picture.LoadFromFile('logo.png')` loads it; the picture editor of Delphi 7's
+  IDE and of D7 Studio offers `.png` files, and a `TImage` holds a PNG at design time. It is drawn
+  with its alpha (per-pixel transparency) and, stretched (`Stretch`, `Proportional`,
+  `StretchDraw`), resampled by area averaging, as the image lists are.
+- **Form files shared with RAD Studio.** A form file holds the picture as RAD Studio's
+  `TPngImage` holds it: the class name `TPngImage`, then the PNG file. A form with a PNG picture made
+  in RAD Studio loads here, and one saved here loads there. A picture stored by another library's
+  PNG class that the program does not link (TBX's `TPNGBitmap`, `pngimage`'s `TPNGObject` ...)
+  loads as a `TPngImage` too, where Delphi 7 shows no picture.
+- **The file is kept.** `SaveToStream` writes the PNG file as it was read, byte for byte, so saving
+  a form changes nothing in its pictures. An image changed (`Assign`, `Width`, `Height`) is encoded
+  again: 24-bit when it is opaque, 32-bit with alpha otherwise.
+- **Bitmaps.** `Bitmap.Assign(Png)` gives a 32-bit bitmap with straight alpha, as image lists take
+  it; `Png.Assign(Bitmap)` keeps a 32-bit bitmap's alpha, and makes another bitmap opaque but for
+  its `TransparentColor` when it is `Transparent`. `Png.Assign` takes any other `TGraphic` (an
+  icon, a metafile, a JPEG) as it draws, its transparent parts included. `HasAlpha` tells whether
+  a pixel is not opaque.
+- **Resources.** `Png.LoadFromResourceName(HInstance, 'LOGO')` / `LoadFromResourceID` read a PNG
+  file from an `RCDATA` resource (`LOGO RCDATA "logo.png"`) or one of the type `PNG`. Image lists
+  take such resources as sets of their images for the display scale (above).
+- **The clipboard.** `LoadFromClipboardFormat` reads the clipboard format `PNG` that browsers and
+  Office put there, and bitmaps; `SaveToClipboardFormat` gives a bitmap (`CF_BITMAP`). `TPicture`
+  is not registered for the `PNG` format, so pasting a picture gives a `TBitmap` as before.
+- **The pixel routines** behind it are public, for 32-bit pixels with alpha: `CreateDIB32`,
+  `PremultiplyPixels`, `UnpremultiplyPixels`, `ResamplePixels` (the image lists' area averaging),
+  `BitmapToPixels`, `CreateAlphaMask`.
+- **Windows.** PNG files are read and written by the Windows Imaging Component: Windows Vista and
+  later, Windows XP with SP3 or its redistributable. Without it, loading or saving a PNG raises
+  `EInvalidGraphic`; programs that use no PNG are not affected. COM need not be initialized.
 
 ### Current Windows look and behaviour
 
@@ -353,6 +389,11 @@ Delphi 7 assumed that the desktop starts at 0,0 and that the primary monitor is 
   stays for compatibility. Use `WindowsEx.RtlGetVersion` or `GetRealWindowsVersion`.
 - New names can clash with a third-party unit that declares its own `IShellItem`,
   `TaskDialogIndirect`, `DwmSetWindowAttribute` ...: qualify the name or reorder the uses clause.
+  A third-party PNG unit (`pngimage`, with `TPNGObject` or its own `TPngImage`) keeps working: the
+  unit later in the uses clause gives the name, and the one registered last takes `.png` files and
+  its class name in form files. In the IDE that includes design packages: with TBX installed, the
+  Picture Editor stores a PNG as TBX's `TPNGBitmap` (`TBXGraphicsPNG`). A program without that unit
+  still shows it, read by `TPngImage`.
 - A thread variable cannot be used across packages: outside `vcl70.bpl`, use
   `Themes.Get/SetThemePaintDpi`, not `ThemePaintDpi`.
 - The VCL sets the theme's DPI (`ThemePaintDpi`) around `WM_PAINT`, owner-drawn items

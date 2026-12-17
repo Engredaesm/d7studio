@@ -96,6 +96,12 @@ type
     ViewsTitle: TLabel;
     AreaList: TListView;
     AreaTree: TTreeView;
+    PictureCard: TPanel;
+    PictureTitle: TLabel;
+    PictureBox: TPaintBox;
+    PictureNote: TLabel;
+    PictureOpen: TButton;
+    PictureSave: TButton;
     TitleCard: TPanel;
     DarkTitle: TCheckBox;
     SystemPage: TPanel;
@@ -126,7 +132,11 @@ type
     procedure SaveButtonClick(Sender: TObject);
     procedure FolderButtonClick(Sender: TObject);
     procedure DarkTitleClick(Sender: TObject);
+    procedure PictureBoxPaint(Sender: TObject);
+    procedure PictureOpenClick(Sender: TObject);
+    procedure PictureSaveClick(Sender: TObject);
   private
+    FPicture: TPngImage;
     FDisplayFacts: TFactsFrame;
     FSystemFacts: TFactsFrame;
     FGauge: TDpiGauge;
@@ -137,8 +147,12 @@ type
     function NewFacts(Host: TWinControl): TFactsFrame;
     procedure AddLog(const Text: string);
     procedure ShowFacts;
+    procedure MakePicture;
+    procedure ShowPicture(const Source: string);
     procedure CMDpiChanged(var Message: TMessage); message CM_DPICHANGED;
     procedure WMExitSizeMove(var Message: TMessage); message WM_EXITSIZEMOVE;
+  public
+    destructor Destroy; override;
   end;
 
 var
@@ -177,9 +191,9 @@ const
     (Title: 'Dialogs'; Units: 'Dialogs,FileCtrl';
      Intro: 'The VCL''s dialogs are Windows'' current ones: task dialogs, the Open and Save dialogs, ' +
        'the folder picker.'),
-    (Title: 'Look'; Units: 'ComCtrls,DwmApi,ModernMan';
-     Intro: 'Lists and trees look like Windows Explorer''s and draw without flicker; the title bar ' +
-       'can be dark.'),
+    (Title: 'Look'; Units: 'ComCtrls,Graphics,DwmApi,ModernMan';
+     Intro: 'Lists and trees look like Windows Explorer''s and draw without flicker, PNG pictures ' +
+       'show their transparency, the title bar can be dark.'),
     (Title: 'System'; Units: 'WindowsEx,BCrypt,System';
      Intro: 'The Windows API up to Windows 11: the real version, every monitor, cryptography, the ' +
        'FastMM4 memory manager.'));
@@ -255,8 +269,16 @@ begin
   FPanel.Parent := HostPanel;
   FPanel.Align := alClient;
   FPanel.Visible := True;
+  { 6. A PNG picture with alpha, made in code (the Look page) }
+  MakePicture;
   Nav.ItemIndex := 0;
   ShowArea(0);
+end;
+
+destructor TMainForm.Destroy;
+begin
+  inherited Destroy;
+  FPicture.Free;
 end;
 
 { The sidebar's entry of Areas[Index], and its rows in the Look page's list and tree. }
@@ -631,6 +653,131 @@ end;
 procedure TMainForm.DarkTitleClick(Sender: TObject);
 begin
   SetWindowDarkMode(Handle, DarkTitle.Checked);
+end;
+
+{ Modernized: PNG images (Graphics.TPngImage). The picture is drawn in code - a blue disc whose edge
+  fades out, in a 32-bit bitmap with alpha -, written as a PNG file into memory and read back, as a
+  file of the disk would be. }
+procedure TMainForm.MakePicture;
+const
+  Size = 96;
+var
+  Bitmap: TBitmap;
+  Stream: TMemoryStream;
+  Row: PByteArray;
+  X, Y, Alpha: Integer;
+  Distance: Double;
+begin
+  FPicture := TPngImage.Create;
+  Bitmap := TBitmap.Create;
+  Stream := TMemoryStream.Create;
+  try
+    Bitmap.PixelFormat := pf32bit;
+    Bitmap.Width := Size;
+    Bitmap.Height := Size;
+    for Y := 0 to Size - 1 do
+    begin
+      Row := Bitmap.ScanLine[Y];
+      for X := 0 to Size - 1 do
+      begin
+        { opaque inside, fading to transparent over the outer third }
+        Distance := Sqrt(Sqr(X - Size / 2 + 0.5) + Sqr(Y - Size / 2 + 0.5)) / (Size / 2);
+        Alpha := Round(255 * (1 - Distance) * 3);
+        if Alpha < 0 then Alpha := 0;
+        if Alpha > 255 then Alpha := 255;
+        Row[X * 4] := 184;                            // blue
+        Row[X * 4 + 1] := 95 + Round(100 * Y / Size);  // green, lighter towards the bottom
+        Row[X * 4 + 2] := Round(60 * X / Size);        // red
+        Row[X * 4 + 3] := Alpha;
+      end;
+    end;
+    { a 32-bit bitmap keeps its alpha in the PNG image }
+    FPicture.Assign(Bitmap);
+    FPicture.SaveToStream(Stream);
+    Stream.Position := 0;
+    FPicture.LoadFromStream(Stream);
+    ShowPicture(Format('Made in code: a PNG file of %d bytes', [Stream.Size]));
+  finally
+    Stream.Free;
+    Bitmap.Free;
+  end;
+end;
+
+procedure TMainForm.ShowPicture(const Source: string);
+const
+  Kinds: array[Boolean] of string = ('opaque', 'with alpha');
+begin
+  PictureNote.Caption := Format('%s. %d x %d pixels, %s; drawn on a checkerboard as high as ' +
+    'the box and at half that, resampled by area averaging.',
+    [Source, FPicture.Width, FPicture.Height, Kinds[FPicture.HasAlpha]]);
+  PictureBox.Invalidate;
+end;
+
+{ The picture over a checkerboard, where its transparency shows: as high as the box - which the VCL
+  scales for the DPI: at 96 DPI the made picture's own size - and at half that. Modernized: StretchDraw resamples it by area averaging (Graphics.ResamplePixels,
+  the image lists' resampler) and blends it with its alpha. }
+procedure TMainForm.PictureBoxPaint(Sender: TObject);
+var
+  C: TCanvas;
+  Cell, X, Y, Big, Small: Integer;
+  Scale: Double;
+begin
+  C := PictureBox.Canvas;
+  Cell := ScaleForDpi(8, Self);
+  for Y := 0 to PictureBox.Height div Cell do
+    for X := 0 to PictureBox.Width div Cell do
+    begin
+      if Odd(X + Y) then C.Brush.Color := $00CCCCCC else C.Brush.Color := clWhite;
+      C.FillRect(Rect(X * Cell, Y * Cell, (X + 1) * Cell, (Y + 1) * Cell));
+    end;
+  if FPicture.Empty then Exit;
+  { the larger copy fills the box's height; a picture of another shape keeps its proportions }
+  Big := PictureBox.Height;
+  Scale := Big / FPicture.Height;
+  if FPicture.Width * Scale > PictureBox.Width * 2 / 3 then
+    Scale := PictureBox.Width * 2 / 3 / FPicture.Width;
+  Small := Round(FPicture.Height * Scale / 2);
+  C.StretchDraw(Rect(0, (PictureBox.Height - Small) div 2, Round(FPicture.Width * Scale / 2),
+    (PictureBox.Height + Small) div 2), FPicture);
+  X := Round(FPicture.Width * Scale / 2) + ScaleForDpi(8, Self);
+  C.StretchDraw(Rect(X, 0, X + Round(FPicture.Width * Scale), Round(FPicture.Height * Scale)),
+    FPicture);
+end;
+
+{ Modernized: TPicture and the dialogs know .png (Graphics.GraphicFilter) }
+procedure TMainForm.PictureOpenClick(Sender: TObject);
+var
+  Dialog: TOpenDialog;
+begin
+  Dialog := TOpenDialog.Create(nil);
+  try
+    Dialog.Filter := GraphicFilter(TPngImage);
+    if not Dialog.Execute then Exit;
+    FPicture.LoadFromFile(Dialog.FileName);
+    ShowPicture('Opened: ' + ExtractFileName(Dialog.FileName));
+    AddLog('PNG opened: ' + Dialog.FileName);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+{ The PNG file as it was read - byte for byte -, or encoded anew when the picture was made }
+procedure TMainForm.PictureSaveClick(Sender: TObject);
+var
+  Dialog: TSaveDialog;
+begin
+  Dialog := TSaveDialog.Create(nil);
+  try
+    Dialog.Filter := GraphicFilter(TPngImage);
+    Dialog.DefaultExt := 'png';
+    Dialog.FileName := 'picture.png';
+    Dialog.Options := Dialog.Options + [ofOverwritePrompt];
+    if not Dialog.Execute then Exit;
+    FPicture.SaveToFile(Dialog.FileName);
+    AddLog('PNG saved: ' + Dialog.FileName);
+  finally
+    Dialog.Free;
+  end;
 end;
 
 end.

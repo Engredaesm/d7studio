@@ -677,7 +677,7 @@ object MainForm: TMainForm
         Left = 0
         Top = 0
         Width = 752
-        Height = 240
+        Height = 150
         Anchors = [akLeft, akTop, akRight, akBottom]
         BevelOuter = bvNone
         Color = clWindow
@@ -700,7 +700,7 @@ object MainForm: TMainForm
           Left = 16
           Top = 38
           Width = 452
-          Height = 190
+          Height = 100
           Anchors = [akLeft, akTop, akRight, akBottom]
           BorderStyle = bsNone
           Columns = <
@@ -722,7 +722,7 @@ object MainForm: TMainForm
           Left = 484
           Top = 38
           Width = 252
-          Height = 190
+          Height = 100
           Anchors = [akTop, akRight, akBottom]
           BorderStyle = bsNone
           Indent = 19
@@ -730,21 +730,86 @@ object MainForm: TMainForm
           TabOrder = 1
         end
       end
-      object TitleCard: TPanel
+      object PictureCard: TPanel
         Tag = 1
         Left = 0
-        Top = 252
-        Width = 752
-        Height = 56
+        Top = 162
+        Width = 560
+        Height = 146
         Anchors = [akLeft, akRight, akBottom]
         BevelOuter = bvNone
         Color = clWindow
         TabOrder = 1
         ParentBackground = False
+        object PictureTitle: TLabel
+          Left = 16
+          Top = 12
+          Width = 146
+          Height = 17
+          Caption = 'PNG pictures with alpha'
+          Font.Charset = DEFAULT_CHARSET
+          Font.Color = clWindowText
+          Font.Height = -13
+          Font.Name = 'Segoe UI Semibold'
+          Font.Style = []
+          ParentFont = False
+        end
+        object PictureBox: TPaintBox
+          Left = 16
+          Top = 38
+          Width = 168
+          Height = 96
+          OnPaint = PictureBoxPaint
+        end
+        object PictureNote: TLabel
+          Left = 200
+          Top = 40
+          Width = 344
+          Height = 54
+          Anchors = [akLeft, akTop, akRight]
+          AutoSize = False
+          Font.Charset = DEFAULT_CHARSET
+          Font.Color = clGrayText
+          Font.Height = -12
+          Font.Name = 'Segoe UI'
+          Font.Style = []
+          ParentFont = False
+          WordWrap = True
+        end
+        object PictureOpen: TButton
+          Left = 200
+          Top = 104
+          Width = 120
+          Height = 28
+          Caption = 'Open PNG...'
+          TabOrder = 0
+          OnClick = PictureOpenClick
+        end
+        object PictureSave: TButton
+          Left = 328
+          Top = 104
+          Width = 120
+          Height = 28
+          Caption = 'Save as PNG...'
+          TabOrder = 1
+          OnClick = PictureSaveClick
+        end
+      end
+      object TitleCard: TPanel
+        Tag = 1
+        Left = 572
+        Top = 162
+        Width = 180
+        Height = 146
+        Anchors = [akRight, akBottom]
+        BevelOuter = bvNone
+        Color = clWindow
+        TabOrder = 2
+        ParentBackground = False
         object DarkTitle: TCheckBox
           Left = 16
           Top = 18
-          Width = 400
+          Width = 148
           Height = 19
           Caption = 'Dark title bar'
           TabOrder = 0
