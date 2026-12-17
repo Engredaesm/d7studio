@@ -11,6 +11,17 @@ installing in [README.md](source/README.md).
 
 ## [Unreleased]
 
+## [2.2.3.1]
+
+> **Event handlers deleted from the code.** A save or a compile asks, as Delphi 7 does, whether to remove the reference
+> to a handler the unit no longer declares, instead of keeping it in the form.
+
+### Fixed
+
+- **Form designer**
+  - An event whose handler was deleted from the unit: a save or a compile asks, as Delphi 7 does, whether to remove
+    the reference; the form kept it, and the program failed reading the form.
+
 ## [2.2.3.0]
 
 > **PNG images.** Pictures load PNG files and draw them with their transparency, form files hold them as RAD Studio
@@ -2484,7 +2495,8 @@ The first release.
   - Updates in place, keeping the settings.
   - Installs Microsoft's WinHelp viewer for Delphi 7's help.
 
-[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.3.0...HEAD
+[Unreleased]: https://github.com/iznoguuud/d7studio/compare/v2.2.3.1...HEAD
+[2.2.3.1]: https://github.com/iznoguuud/d7studio/compare/v2.2.3.0...v2.2.3.1
 [2.2.3.0]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.4...v2.2.3.0
 [2.2.2.4]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.3...v2.2.2.4
 [2.2.2.3]: https://github.com/iznoguuud/d7studio/compare/v2.2.2.2...v2.2.2.3

@@ -16555,6 +16555,14 @@ begin
       project of the group is compiled) }
     if EnvOptions.AutosaveEditor and not SyntaxOnly and (Job.ShadowDir = '') then
       SaveAllPages;
+    { the forms' events, as Delphi 7 checks them at a compile: a handler the designer added and left empty
+      is not compiled, and Cancel of the question about a handler deleted from the code stops the compile }
+    for I := 0 to FPages.Count - 1 do
+      if not Pages[I].CheckHandlers then
+      begin
+        StatusBar.Panels[spMessage].Text := 'Compile cancelled.';
+        Exit;
+      end;
     { the forms that use the package are taken out of the designer with it and come back with the
       package built anew }
     if Reload <> nil then
@@ -16611,9 +16619,6 @@ begin
         AddMessage(Job.Notes[I], nil);
       StatusBar.Panels[spMessage].Text := 'Compiling ' + ExtractFileName(P.FileName) + Job.ConfigText + '...';
       StatusBar.Update;
-      { a handler the designer added and left empty is not compiled, as in Delphi }
-      for I := 0 to FPages.Count - 1 do
-        Pages[I].RemoveEmptyHandlers;
       Result := Job.Compile;
     finally
       Job.Finish(Result);

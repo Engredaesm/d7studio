@@ -199,6 +199,7 @@ Choose View|Object Inspector (F11) to display the Object Inspector, a view of th
 - A property with a plus sign holds other properties (a set, *Font*, *Constraints* ...). Click the sign, or press Right or +, to open it; Left or - closes it.
 - A Boolean value has a check box: one click switches it. Typing Yes or No works too.
 - On the Events tab, double-click an event's value to have the designer write an empty handler in the unit and show it in the Code editor; type a name first to give the handler that name. The arrow lists the methods of the form that fit the event. In an inherited form, an event whose handler is the ancestor form's gets a handler of the form's own that begins with `inherited;`.
+- When the unit is saved or compiled, a handler the designer wrote and you left empty is removed, and its event is cleared. An event whose handler you deleted from the form's class makes D7 Studio ask whether to remove the reference: *Yes* clears the event, *No* keeps it (the question comes again at the next save or compile), *Cancel* keeps it and asks no more - a compile then stops, a save goes on.
 
 When you select another component, the Object Inspector stays on the property you chose last. If the component has no such property, it selects *Caption*, else *Text*, else *Name*, and goes back to your property with the next component that has it.
 

@@ -639,8 +639,11 @@ type
     function SaveAs(const NewFileName: string): Boolean;
     { under another name, nothing written - the page modified (Delphi 7's IOTAModule.FileName) }
     procedure Rename(const NewFileName: string);
-    { Delphi drops event handlers that were never filled in when a unit is saved or compiled }
-    procedure RemoveEmptyHandlers;
+    { the form's events before a save or a compile, as Delphi 7 checks them: the handlers that were
+      never filled in go with their events; an event whose handler the form's class no longer declares
+      asks Delphi's question - Yes clears it, No keeps it, Cancel keeps it and asks no more. False:
+      Cancel (a compile stops; a save goes on) }
+    function CheckHandlers: Boolean;
     { the form as Save writes it ('' without a form); the unit's bytes are Editor.FileBytes }
     function CurrentDfm: string;
     function Modified: Boolean;
@@ -2814,9 +2817,9 @@ begin
   end;
 end;
 
-procedure TEditorPage.RemoveEmptyHandlers;
+function TEditorPage.CheckHandlers: Boolean;
 var
-  Src, Old: string;
+  Src, Old, N: string;
   Removed: TStringList;
   All: TList;
   I, J, K, Count: Integer;
@@ -2824,49 +2827,78 @@ var
   C: TComponent;
   Props: PPropList;
   M: TMethod;
+  Asking, Clear, Cleared: Boolean;
+  Line: Integer;
 begin
-  { Delphi behaviour: event handlers that were never filled in disappear on save }
+  Result := True;
   if (FDesigner = nil) or (FDesigner.Root = nil) or (FFormClass = '') then Exit;
   Src := GetSource;
   Old := Src;
   Removed := TStringList.Create;
   All := TList.Create;
   try
-    if FSRemoveEmptyMethods(Src, FFormClass, Removed) = 0 then Exit;
+    FSRemoveEmptyMethods(Src, FFormClass, Removed);
+    { a class the parser does not find (the text in the middle of an edit) declares nothing: no question then }
+    Asking := FSFindClass(Old, FFormClass, Line);
+    Cleared := False;
     { the root, the instance of a custom module's class (the root's own events), the components -
-      a placed frame's too: the form's handler of one of them goes with the others }
+      a placed frame's too: the form's handler of one of them is checked with the others; a frame's
+      own handler is no method of the root's (no name) }
     if FDesigner.Module <> nil then All.Add(FDesigner.Module);
     All.Add(FDesigner.Root);
     FDesigner.GetDesignedComponents(All);
+    for J := 0 to All.Count - 1 do
+    begin
+      C := TComponent(All[J]);
+      Count := GetPropList(C.ClassInfo, [tkMethod], nil);
+      if Count = 0 then Continue;
+      GetMem(Props, Count * SizeOf(PPropInfo));
+      try
+        GetPropList(C.ClassInfo, [tkMethod], Props);
+        for K := 0 to Count - 1 do
+        begin
+          M := GetMethodProp(C, Props^[K]);
+          N := FDesigner.GetMethodName(M);
+          if N = '' then Continue;
+          if Removed.IndexOf(N) >= 0 then
+            Clear := True
+          else if not Asking or FDesigner.MethodFromAncestor(M) or FSMethodExists(Old, FFormClass, N) then
+            Clear := False
+          else
+          begin
+            Clear := False;
+            case MessageBox(GetParentForm(Self).Handle, PChar(Format('The %s method referenced by %s.%s does not ' +
+              'exist. Remove the reference?', [N, FDesigner.GetObjectName(C), Props^[K]^.Name])), 'Error',
+              MB_YESNOCANCEL or MB_ICONERROR) of
+              IDYES:
+                Clear := True;
+              IDCANCEL:
+                begin
+                  Asking := False;
+                  Result := False;
+                end;
+            end;
+          end;
+          if Clear then
+          begin
+            M.Code := nil;
+            M.Data := nil;
+            SetMethodProp(C, Props^[K], M);
+            Cleared := True;
+          end;
+        end;
+      finally
+        FreeMem(Props);
+      end;
+    end;
     for I := 0 to Removed.Count - 1 do
     begin
       Code := FDesigner.Root.MethodAddress(Removed[I]);
-      if Code = nil then Continue;
-      for J := 0 to All.Count - 1 do
-      begin
-        C := TComponent(All[J]);
-        Count := GetPropList(C.ClassInfo, [tkMethod], nil);
-        if Count = 0 then Continue;
-        GetMem(Props, Count * SizeOf(PPropInfo));
-        try
-          GetPropList(C.ClassInfo, [tkMethod], Props);
-          for K := 0 to Count - 1 do
-          begin
-            M := GetMethodProp(C, Props^[K]);
-            if M.Code = Code then
-            begin
-              M.Code := nil;
-              M.Data := nil;
-              SetMethodProp(C, Props^[K], M);
-            end;
-          end;
-        finally
-          FreeMem(Props);
-        end;
-      end;
-      DestroySubClassMethod(FDesigner.Root, Code);
+      if Code <> nil then DestroySubClassMethod(FDesigner.Root, Code);
     end;
-    SourceEdit(Src, Old);
+    if Removed.Count > 0 then SourceEdit(Src, Old);
+    { the Object Inspector and the page show the events cleared }
+    if Cleared then FDesigner.Modified;
   finally
     All.Free;
     Removed.Free;
@@ -3117,7 +3149,7 @@ begin
   try
     if FHasForm then
     begin
-      RemoveEmptyHandlers;
+      CheckHandlers;          // Cancel stops the questions, not the save (Delphi 7)
       if (FDesigner <> nil) or FFormModified or FFormNew then
       begin
         Dfm := CurrentDfm;
